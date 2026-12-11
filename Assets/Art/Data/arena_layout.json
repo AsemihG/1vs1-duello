@@ -1,0 +1,1726 @@
+{
+ "items": [
+  {
+   "name": "Ground",
+   "prefab": "SM_Ground",
+   "position": [
+    0,
+    0.0,
+    0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_N_0",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    -17,
+    0.0,
+    14.5
+   ],
+   "rotation": [
+    0.0,
+    180,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_N_1",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    -13,
+    0.0,
+    14.5
+   ],
+   "rotation": [
+    0.0,
+    180,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_N_2",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    -9,
+    0.0,
+    14.5
+   ],
+   "rotation": [
+    0.0,
+    180,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_N_3",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    -5,
+    0.0,
+    14.5
+   ],
+   "rotation": [
+    0.0,
+    180,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_N_4",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    -1,
+    0.0,
+    14.5
+   ],
+   "rotation": [
+    0.0,
+    180,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_N_5",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    3,
+    0.0,
+    14.5
+   ],
+   "rotation": [
+    0.0,
+    180,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_N_6",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    7,
+    0.0,
+    14.5
+   ],
+   "rotation": [
+    0.0,
+    180,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_N_7",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    11,
+    0.0,
+    14.5
+   ],
+   "rotation": [
+    0.0,
+    180,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_N_8",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    15,
+    0.0,
+    14.5
+   ],
+   "rotation": [
+    0.0,
+    180,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_N_end",
+   "prefab": "SM_Wall_2m",
+   "position": [
+    18,
+    0.0,
+    14.5
+   ],
+   "rotation": [
+    0.0,
+    180,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_S_0",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    -17,
+    0.0,
+    -14.5
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_S_1",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    -13,
+    0.0,
+    -14.5
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_S_2",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    -9,
+    0.0,
+    -14.5
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_S_3",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    -5,
+    0.0,
+    -14.5
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_S_4",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    -1,
+    0.0,
+    -14.5
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_S_5",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    3,
+    0.0,
+    -14.5
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_S_6",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    7,
+    0.0,
+    -14.5
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_S_7",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    11,
+    0.0,
+    -14.5
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_S_8",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    15,
+    0.0,
+    -14.5
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_S_end",
+   "prefab": "SM_Wall_2m",
+   "position": [
+    18,
+    0.0,
+    -14.5
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_W_0",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    -18.5,
+    0.0,
+    -12
+   ],
+   "rotation": [
+    0.0,
+    90,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_W_1",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    -18.5,
+    0.0,
+    -8
+   ],
+   "rotation": [
+    0.0,
+    90,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_W_2",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    -18.5,
+    0.0,
+    -4
+   ],
+   "rotation": [
+    0.0,
+    90,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_W_3",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    -18.5,
+    0.0,
+    0
+   ],
+   "rotation": [
+    0.0,
+    90,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_W_4",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    -18.5,
+    0.0,
+    4
+   ],
+   "rotation": [
+    0.0,
+    90,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_W_5",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    -18.5,
+    0.0,
+    8
+   ],
+   "rotation": [
+    0.0,
+    90,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_W_6",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    -18.5,
+    0.0,
+    12
+   ],
+   "rotation": [
+    0.0,
+    90,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_E_0",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    18.5,
+    0.0,
+    -12
+   ],
+   "rotation": [
+    0.0,
+    -90,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_E_1",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    18.5,
+    0.0,
+    -8
+   ],
+   "rotation": [
+    0.0,
+    -90,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_E_2",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    18.5,
+    0.0,
+    -4
+   ],
+   "rotation": [
+    0.0,
+    -90,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_E_3",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    18.5,
+    0.0,
+    0
+   ],
+   "rotation": [
+    0.0,
+    -90,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_E_4",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    18.5,
+    0.0,
+    4
+   ],
+   "rotation": [
+    0.0,
+    -90,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_E_5",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    18.5,
+    0.0,
+    8
+   ],
+   "rotation": [
+    0.0,
+    -90,
+    0.0
+   ]
+  },
+  {
+   "name": "Wall_E_6",
+   "prefab": "SM_Wall_4m",
+   "position": [
+    18.5,
+    0.0,
+    12
+   ],
+   "rotation": [
+    0.0,
+    -90,
+    0.0
+   ]
+  },
+  {
+   "name": "Pillar_-18_-14",
+   "prefab": "SM_Pillar",
+   "position": [
+    -18,
+    0.0,
+    -14
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Pillar_-18_14",
+   "prefab": "SM_Pillar",
+   "position": [
+    -18,
+    0.0,
+    14
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Pillar_0_-14",
+   "prefab": "SM_Pillar",
+   "position": [
+    0,
+    0.0,
+    -14
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Pillar_0_14",
+   "prefab": "SM_Pillar",
+   "position": [
+    0,
+    0.0,
+    14
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Pillar_18_-14",
+   "prefab": "SM_Pillar",
+   "position": [
+    18,
+    0.0,
+    -14
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Pillar_18_14",
+   "prefab": "SM_Pillar",
+   "position": [
+    18,
+    0.0,
+    14
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "BlueCover_SpawnS",
+   "prefab": "SM_CrateSteel_A",
+   "position": [
+    -3.3,
+    0.0,
+    -7.8
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "OrangePen_SpawnS",
+   "prefab": "SM_CrateWood_A",
+   "position": [
+    3.3,
+    0.0,
+    -7.8
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "OrangePen_SpawnN",
+   "prefab": "SM_CrateWood_A",
+   "position": [
+    -3.3,
+    0.0,
+    7.8
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "BlueCover_SpawnN",
+   "prefab": "SM_CrateSteel_A",
+   "position": [
+    3.3,
+    0.0,
+    7.8
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "BlueCover_Mid",
+   "prefab": "SM_CrateSteel_B",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "OrangePen_MidW",
+   "prefab": "SM_CrateWood_B",
+   "position": [
+    -5.8,
+    0.0,
+    0.2
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "OrangePen_MidE",
+   "prefab": "SM_CrateWood_B",
+   "position": [
+    5.8,
+    0.0,
+    -0.2
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "BlueCover_FlankW",
+   "prefab": "SM_CrateSteel_C",
+   "position": [
+    -12.2,
+    0.0,
+    -5.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "BlueCover_FlankE",
+   "prefab": "SM_CrateSteel_C",
+   "position": [
+    12.2,
+    0.0,
+    5.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "OrangePen_FlankNW",
+   "prefab": "SM_CrateWood_C",
+   "position": [
+    -12.2,
+    0.0,
+    5.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "OrangePen_FlankSE",
+   "prefab": "SM_CrateWood_C",
+   "position": [
+    12.2,
+    0.0,
+    -5.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "OrangeStep_W",
+   "prefab": "SM_CrateWood_D",
+   "position": [
+    -2.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "OrangeStep_E",
+   "prefab": "SM_CrateWood_D",
+   "position": [
+    2.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "OrangeAngle_SW",
+   "prefab": "SM_CrateWood_E",
+   "position": [
+    -5.0,
+    0.0,
+    -4.5
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "OrangeAngle_NE",
+   "prefab": "SM_CrateWood_E",
+   "position": [
+    5.0,
+    0.0,
+    4.5
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "DamagedCar",
+   "prefab": "SM_CarWreck",
+   "position": [
+    9.0,
+    0.0,
+    -0.3
+   ],
+   "rotation": [
+    0.0,
+    -15,
+    -3.5
+   ]
+  },
+  {
+   "name": "TireStack_0",
+   "prefab": "SM_TireStack_2",
+   "position": [
+    10.2,
+    0.0,
+    2.4
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "TireStack_1",
+   "prefab": "SM_TireStack_1",
+   "position": [
+    11.1,
+    0.0,
+    3.1
+   ],
+   "rotation": [
+    0.0,
+    47,
+    0.0
+   ]
+  },
+  {
+   "name": "TireStack_2",
+   "prefab": "SM_TireStack_2",
+   "position": [
+    -9.5,
+    0.0,
+    2.6
+   ],
+   "rotation": [
+    0.0,
+    94,
+    0.0
+   ]
+  },
+  {
+   "name": "TireStack_3",
+   "prefab": "SM_TireStack_3",
+   "position": [
+    -10.3,
+    0.0,
+    -2.0
+   ],
+   "rotation": [
+    0.0,
+    141,
+    0.0
+   ]
+  },
+  {
+   "name": "TireStack_4",
+   "prefab": "SM_TireStack_2",
+   "position": [
+    7.4,
+    0.0,
+    -8.4
+   ],
+   "rotation": [
+    0.0,
+    188,
+    0.0
+   ]
+  },
+  {
+   "name": "TireStack_5",
+   "prefab": "SM_TireStack_2",
+   "position": [
+    -7.4,
+    0.0,
+    8.4
+   ],
+   "rotation": [
+    0.0,
+    235,
+    0.0
+   ]
+  },
+  {
+   "name": "TireStack_6",
+   "prefab": "SM_TireStack_2",
+   "position": [
+    14.5,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    282,
+    0.0
+   ]
+  },
+  {
+   "name": "TireStack_7",
+   "prefab": "SM_TireStack_2",
+   "position": [
+    -14.5,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    329,
+    0.0
+   ]
+  },
+  {
+   "name": "DirtMound_0",
+   "prefab": "SM_DirtMound",
+   "position": [
+    -15.5,
+    0.0,
+    -9.8
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "DirtMound_1",
+   "prefab": "SM_DirtMound",
+   "position": [
+    15.5,
+    0.0,
+    9.8
+   ],
+   "rotation": [
+    0.0,
+    70,
+    0.0
+   ]
+  },
+  {
+   "name": "DirtMound_2",
+   "prefab": "SM_DirtMound",
+   "position": [
+    -15.8,
+    0.0,
+    7.2
+   ],
+   "rotation": [
+    0.0,
+    140,
+    0.0
+   ]
+  },
+  {
+   "name": "DirtMound_3",
+   "prefab": "SM_DirtMound",
+   "position": [
+    15.2,
+    0.0,
+    -8.5
+   ],
+   "rotation": [
+    0.0,
+    210,
+    0.0
+   ]
+  },
+  {
+   "name": "DistantBuilding_0",
+   "prefab": "SM_Building_A",
+   "position": [
+    -28,
+    0.0,
+    22
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "DistantBuilding_1",
+   "prefab": "SM_Building_B",
+   "position": [
+    -12,
+    0.0,
+    26
+   ],
+   "rotation": [
+    0.0,
+    90,
+    0.0
+   ]
+  },
+  {
+   "name": "DistantBuilding_2",
+   "prefab": "SM_Building_C",
+   "position": [
+    14,
+    0.0,
+    25
+   ],
+   "rotation": [
+    0.0,
+    180,
+    0.0
+   ]
+  },
+  {
+   "name": "DistantBuilding_3",
+   "prefab": "SM_Building_B",
+   "position": [
+    28,
+    0.0,
+    -20
+   ],
+   "rotation": [
+    0.0,
+    270,
+    0.0
+   ]
+  },
+  {
+   "name": "DistantBuilding_4",
+   "prefab": "SM_Building_A",
+   "position": [
+    -27,
+    0.0,
+    -18
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "DistantBuilding_5",
+   "prefab": "SM_Building_C",
+   "position": [
+    4,
+    0.0,
+    -25
+   ],
+   "rotation": [
+    0.0,
+    90,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_0",
+   "prefab": "SM_GrassClump",
+   "position": [
+    4.741,
+    0.0,
+    -12.35
+   ],
+   "rotation": [
+    0.0,
+    99.01055461288293,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_1",
+   "prefab": "SM_GrassClump",
+   "position": [
+    13.334,
+    0.0,
+    -10.74
+   ],
+   "rotation": [
+    0.0,
+    151.89185508669735,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_2",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -15.987,
+    0.0,
+    -7.315
+   ],
+   "rotation": [
+    0.0,
+    181.92790371721046,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_3",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -16.098,
+    0.0,
+    -7.83
+   ],
+   "rotation": [
+    0.0,
+    233.95839760062836,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_4",
+   "prefab": "SM_GrassClump",
+   "position": [
+    10.521,
+    0.0,
+    -12.831
+   ],
+   "rotation": [
+    0.0,
+    290.0949306598108,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_5",
+   "prefab": "SM_GrassClump",
+   "position": [
+    15.545,
+    0.0,
+    -4.249
+   ],
+   "rotation": [
+    0.0,
+    33.38850361685325,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_6",
+   "prefab": "SM_GrassClump",
+   "position": [
+    16.086,
+    0.0,
+    -3.158
+   ],
+   "rotation": [
+    0.0,
+    198.7346272583617,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_7",
+   "prefab": "SM_GrassClump",
+   "position": [
+    2.63,
+    0.0,
+    5.319
+   ],
+   "rotation": [
+    0.0,
+    82.04337923455687,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_8",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -7.161,
+    0.0,
+    -10.925
+   ],
+   "rotation": [
+    0.0,
+    83.80471908997086,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_9",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -7.923,
+    0.0,
+    11.353
+   ],
+   "rotation": [
+    0.0,
+    233.29273868877368,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_10",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -15.909,
+    0.0,
+    -4.798
+   ],
+   "rotation": [
+    0.0,
+    96.38671535125299,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_11",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -9.827,
+    0.0,
+    11.516
+   ],
+   "rotation": [
+    0.0,
+    315.4923455301608,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_12",
+   "prefab": "SM_GrassClump",
+   "position": [
+    14.095,
+    0.0,
+    -1.07
+   ],
+   "rotation": [
+    0.0,
+    95.35685993929889,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_13",
+   "prefab": "SM_GrassClump",
+   "position": [
+    2.876,
+    0.0,
+    10.343
+   ],
+   "rotation": [
+    0.0,
+    143.784181850543,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_14",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -9.543,
+    0.0,
+    12.936
+   ],
+   "rotation": [
+    0.0,
+    183.42946572352722,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_15",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -13.909,
+    0.0,
+    -11.775
+   ],
+   "rotation": [
+    0.0,
+    39.47368692623729,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_16",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -14.84,
+    0.0,
+    -3.078
+   ],
+   "rotation": [
+    0.0,
+    358.6036968864348,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_17",
+   "prefab": "SM_GrassClump",
+   "position": [
+    0.99,
+    0.0,
+    12.248
+   ],
+   "rotation": [
+    0.0,
+    309.8806928044193,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_18",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -16.61,
+    0.0,
+    5.739
+   ],
+   "rotation": [
+    0.0,
+    245.41573284956692,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_19",
+   "prefab": "SM_GrassClump",
+   "position": [
+    15.43,
+    0.0,
+    9.772
+   ],
+   "rotation": [
+    0.0,
+    94.82005827039268,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_20",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -16.981,
+    0.0,
+    -4.572
+   ],
+   "rotation": [
+    0.0,
+    7.011627258899629,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_21",
+   "prefab": "SM_GrassClump",
+   "position": [
+    14.589,
+    0.0,
+    9.847
+   ],
+   "rotation": [
+    0.0,
+    299.3995905700246,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_22",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -6.545,
+    0.0,
+    -11.494
+   ],
+   "rotation": [
+    0.0,
+    316.0834557134546,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_23",
+   "prefab": "SM_GrassClump",
+   "position": [
+    15.196,
+    0.0,
+    -10.773
+   ],
+   "rotation": [
+    0.0,
+    174.95656679398095,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_24",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -14.647,
+    0.0,
+    6.776
+   ],
+   "rotation": [
+    0.0,
+    275.70039455051557,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_25",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -14.586,
+    0.0,
+    3.409
+   ],
+   "rotation": [
+    0.0,
+    82.41904217201558,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_26",
+   "prefab": "SM_GrassClump",
+   "position": [
+    13.784,
+    0.0,
+    9.351
+   ],
+   "rotation": [
+    0.0,
+    85.68166837283827,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_27",
+   "prefab": "SM_GrassClump",
+   "position": [
+    5.745,
+    0.0,
+    -7.43
+   ],
+   "rotation": [
+    0.0,
+    336.7851266090416,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_28",
+   "prefab": "SM_GrassClump",
+   "position": [
+    10.455,
+    0.0,
+    -8.049
+   ],
+   "rotation": [
+    0.0,
+    155.1784256662959,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_29",
+   "prefab": "SM_GrassClump",
+   "position": [
+    5.894,
+    0.0,
+    12.588
+   ],
+   "rotation": [
+    0.0,
+    35.430433614705194,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_30",
+   "prefab": "SM_GrassClump",
+   "position": [
+    14.391,
+    0.0,
+    -1.479
+   ],
+   "rotation": [
+    0.0,
+    310.085677714259,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_31",
+   "prefab": "SM_GrassClump",
+   "position": [
+    1.711,
+    0.0,
+    -11.685
+   ],
+   "rotation": [
+    0.0,
+    359.7416886285816,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_32",
+   "prefab": "SM_GrassClump",
+   "position": [
+    11.425,
+    0.0,
+    12.194
+   ],
+   "rotation": [
+    0.0,
+    333.49211388292593,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_33",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -9.733,
+    0.0,
+    -2.573
+   ],
+   "rotation": [
+    0.0,
+    136.4303228316898,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_34",
+   "prefab": "SM_GrassClump",
+   "position": [
+    16.501,
+    0.0,
+    -6.105
+   ],
+   "rotation": [
+    0.0,
+    282.265416701485,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_35",
+   "prefab": "SM_GrassClump",
+   "position": [
+    16.844,
+    0.0,
+    1.45
+   ],
+   "rotation": [
+    0.0,
+    258.62697910667737,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_36",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -15.056,
+    0.0,
+    2.189
+   ],
+   "rotation": [
+    0.0,
+    181.02613785102488,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_37",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -14.276,
+    0.0,
+    -8.169
+   ],
+   "rotation": [
+    0.0,
+    214.21263832200995,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_38",
+   "prefab": "SM_GrassClump",
+   "position": [
+    5.957,
+    0.0,
+    -6.885
+   ],
+   "rotation": [
+    0.0,
+    320.5034330865975,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_39",
+   "prefab": "SM_GrassClump",
+   "position": [
+    14.78,
+    0.0,
+    -7.689
+   ],
+   "rotation": [
+    0.0,
+    257.82904828418935,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_40",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -14.534,
+    0.0,
+    -1.085
+   ],
+   "rotation": [
+    0.0,
+    359.4435987075992,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_41",
+   "prefab": "SM_GrassClump",
+   "position": [
+    16.867,
+    0.0,
+    -11.095
+   ],
+   "rotation": [
+    0.0,
+    76.73555241613454,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_42",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -7.983,
+    0.0,
+    11.265
+   ],
+   "rotation": [
+    0.0,
+    317.11110252711825,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_43",
+   "prefab": "SM_GrassClump",
+   "position": [
+    16.566,
+    0.0,
+    4.003
+   ],
+   "rotation": [
+    0.0,
+    2.8163185747768615,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_44",
+   "prefab": "SM_GrassClump",
+   "position": [
+    14.924,
+    0.0,
+    -9.508
+   ],
+   "rotation": [
+    0.0,
+    41.5543213508768,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_45",
+   "prefab": "SM_GrassClump",
+   "position": [
+    13.781,
+    0.0,
+    8.999
+   ],
+   "rotation": [
+    0.0,
+    152.4872781229415,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_46",
+   "prefab": "SM_GrassClump",
+   "position": [
+    -7.593,
+    0.0,
+    -12.908
+   ],
+   "rotation": [
+    0.0,
+    277.60292028706573,
+    0.0
+   ]
+  },
+  {
+   "name": "Grass_47",
+   "prefab": "SM_GrassClump",
+   "position": [
+    1.757,
+    0.0,
+    -1.88
+   ],
+   "rotation": [
+    0.0,
+    27.087789626556138,
+    0.0
+   ]
+  }
+ ]
+}

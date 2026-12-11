@@ -53,3 +53,7 @@ sysinfo.txt
 crashlytics-build.properties
 .DS_Store
 Thumbs.db
+
+# Blender autosave backups
+*.blend1
+*.blend2

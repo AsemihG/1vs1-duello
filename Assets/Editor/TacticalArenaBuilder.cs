@@ -5,7 +5,6 @@ using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace TacticalArena
 {
@@ -16,7 +15,6 @@ namespace TacticalArena
         public void OnPreprocessBuild(BuildReport report)
         {
             TacticalArenaBuilder.EnsureResourcesMaterials();
-            TacticalArenaBuilder.CleanSceneForBuild();
         }
     }
 
@@ -42,64 +40,23 @@ namespace TacticalArena
             AssetDatabase.CreateAsset(m, assetPath);
         }
 
-        public static void CleanSceneForBuild()
-        {
-            // Remove inline-serialized procedural ArenaRoot from SampleScene so level0 never corrupts;
-            // GameManager.Start() builds the full URP arena cleanly at runtime!
-            GameObject oldArena = GameObject.Find("ArenaRoot");
-            if (oldArena != null)
-            {
-                UnityEngine.Object.DestroyImmediate(oldArena);
-            }
-
-            Material skyMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/TacticalSkyMat.mat");
-            if (skyMat != null)
-            {
-                RenderSettings.skybox = skyMat;
-            }
-
-            if (UnityEngine.Object.FindAnyObjectByType<GameManager>() == null)
-            {
-                GameObject gm = new GameObject("GameManager");
-                gm.AddComponent<GameManager>();
-            }
-
-            Scene active = EditorSceneManager.GetActiveScene();
-            if (active.IsValid())
-            {
-                EditorSceneManager.MarkSceneDirty(active);
-                EditorSceneManager.SaveScene(active);
-            }
-        }
-
-        [MenuItem("TacticalArena/1. Sahneyi Onizle (Edit Mode)")]
-        public static void BuildScenePreview()
-        {
-            EnsureResourcesMaterials();
-            ArenaMapBuilder.BuildArena();
-
-            if (UnityEngine.Object.FindAnyObjectByType<GameManager>() == null)
-            {
-                GameObject gm = new GameObject("GameManager");
-                gm.AddComponent<GameManager>();
-            }
-
-            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-            Debug.Log("[TacticalArena] Onizleme kuruldu. Build alirken sahne otomatik temizlenir.");
-        }
-
         [MenuItem("TacticalArena/2. Oyunu Derle (C:\\TacticalArena + Masaustu Kisayol)")]
         public static void BuildCleanWindowsGame()
         {
             EnsureResourcesMaterials();
-            CleanSceneForBuild();
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            if (!File.Exists(EditorTools.ArenaSceneBuilder.ScenePath))
+            {
+                EditorUtility.DisplayDialog("Arena sahnesi yok",
+                    "Önce 'TacticalArena/1. Arena Sahnesini Kur' menüsünü çalıştır.", "Tamam");
+                return;
+            }
 
             string outDir = @"C:\TacticalArena";
             Directory.CreateDirectory(outDir);
             string exePath = Path.Combine(outDir, "TacticalArena.exe");
 
-            Scene active = EditorSceneManager.GetActiveScene();
-            string[] scenes = { active.path };
+            string[] scenes = { EditorTools.ArenaSceneBuilder.ScenePath };
 
             BuildPlayerOptions opts = new BuildPlayerOptions
             {

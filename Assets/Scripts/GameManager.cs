@@ -55,9 +55,6 @@ namespace TacticalArena
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
 
-            if (GameObject.Find("ArenaRoot") == null)
-                ArenaMapBuilder.BuildArena();
-
             settings = GameSettingsData.Load();
             audioSys = gameObject.AddComponent<ProceduralAudio>();
             net = gameObject.AddComponent<LanNetworkManager>();
@@ -86,7 +83,7 @@ namespace TacticalArena
             cam.cullingMask &= ~(1 << WeaponSystem.ViewmodelLayer);
 
             GameObject pGo = new GameObject("Player");
-            pGo.transform.position = ArenaMapBuilder.PlayerSpawn;
+            pGo.transform.position = ArenaInfo.PlayerSpawn;
             player = pGo.AddComponent<PlayerController>();
             player.Settings = settings;
 
@@ -120,7 +117,7 @@ namespace TacticalArena
         private void SetupEnemy()
         {
             GameObject eGo = new GameObject("EnemyCharacter");
-            eGo.transform.position = ArenaMapBuilder.EnemySpawn;
+            eGo.transform.position = ArenaInfo.EnemySpawn;
 
             enemyCharacter = eGo.AddComponent<HumanCharacter>();
             enemyCharacter.Build(new Color(0.72f, 0.14f, 0.14f), "enemy", OnEnemyZoneHit);
@@ -268,13 +265,13 @@ namespace TacticalArena
             if (increment) roundNum++;
 
             bool isP1Side = currentMode != GameMode.Lan || net.IsHost;
-            Vector3 pSpawn = isP1Side ? ArenaMapBuilder.PlayerSpawn : ArenaMapBuilder.EnemySpawn;
+            Vector3 pSpawn = isP1Side ? ArenaInfo.PlayerSpawn : ArenaInfo.EnemySpawn;
             float pYaw = isP1Side ? 0f : 180f;
-            Vector3 eSpawn = isP1Side ? ArenaMapBuilder.EnemySpawn : ArenaMapBuilder.PlayerSpawn;
+            Vector3 eSpawn = isP1Side ? ArenaInfo.EnemySpawn : ArenaInfo.PlayerSpawn;
             float eYaw = isP1Side ? 180f : 0f;
 
             player.ResetAt(pSpawn, pYaw);
-            ArenaMapBuilder.ResetBreakables();
+            ArenaInfo.ResetBreakables();
 
             if (currentMode == GameMode.Bot)
             {

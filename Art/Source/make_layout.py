@@ -1,0 +1,91 @@
+"""Writes Assets/Art/Data/arena_layout.json: the single source of truth for where
+each arena prefab sits. Positions are Unity world space (x right, y up, z forward),
+measured at the prefab pivot (bottom center). Values mirror the old
+ArenaMapBuilder.cs so gameplay lines and cover stay identical.
+
+Run: python Art/Source/make_layout.py
+"""
+import json
+import os
+import random
+
+items = []
+
+
+def put(prefab, x, z, y=0.0, rot_y=0.0, name=None, tilt_z=0.0):
+    items.append({
+        "name": name or prefab,
+        "prefab": prefab,
+        "position": [round(x, 3), round(y, 3), round(z, 3)],
+        "rotation": [0.0, rot_y, tilt_z],
+    })
+
+
+# Ground (top surface at y = 0)
+put("SM_Ground", 0, 0, name="Ground")
+
+# Perimeter walls: 38 m along X (north/south), 28 m along Z (west/east)
+for side, z in (("N", 14.5), ("S", -14.5)):
+    for i, cx in enumerate(range(-17, 17, 4)):
+        put("SM_Wall_4m", cx, z, rot_y=0 if side == "S" else 180, name=f"Wall_{side}_{i}")
+    put("SM_Wall_2m", 18, z, rot_y=0 if side == "S" else 180, name=f"Wall_{side}_end")
+for side, x in (("W", -18.5), ("E", 18.5)):
+    for i, cz in enumerate(range(-12, 13, 4)):
+        put("SM_Wall_4m", x, cz, rot_y=90 if side == "W" else -90, name=f"Wall_{side}_{i}")
+
+for px in (-18, 0, 18):
+    for pz in (-14, 14):
+        put("SM_Pillar", px, pz, name=f"Pillar_{px}_{pz}")
+
+# Cover. Wood crates are penetrable (bullets pass, 25% damage); steel blocks bullets.
+cover = [
+    ("SM_CrateSteel_A", "BlueCover_SpawnS", -3.3, -7.8),
+    ("SM_CrateWood_A", "OrangePen_SpawnS", 3.3, -7.8),
+    ("SM_CrateWood_A", "OrangePen_SpawnN", -3.3, 7.8),
+    ("SM_CrateSteel_A", "BlueCover_SpawnN", 3.3, 7.8),
+    ("SM_CrateSteel_B", "BlueCover_Mid", 0.0, 0.0),
+    ("SM_CrateWood_B", "OrangePen_MidW", -5.8, 0.2),
+    ("SM_CrateWood_B", "OrangePen_MidE", 5.8, -0.2),
+    ("SM_CrateSteel_C", "BlueCover_FlankW", -12.2, -5.0),
+    ("SM_CrateSteel_C", "BlueCover_FlankE", 12.2, 5.0),
+    ("SM_CrateWood_C", "OrangePen_FlankNW", -12.2, 5.0),
+    ("SM_CrateWood_C", "OrangePen_FlankSE", 12.2, -5.0),
+    ("SM_CrateWood_D", "OrangeStep_W", -2.0, 0.0),
+    ("SM_CrateWood_D", "OrangeStep_E", 2.0, 0.0),
+    ("SM_CrateWood_E", "OrangeAngle_SW", -5.0, -4.5),
+    ("SM_CrateWood_E", "OrangeAngle_NE", 5.0, 4.5),
+]
+for prefab, name, x, z in cover:
+    put(prefab, x, z, name=name)
+
+put("SM_CarWreck", 9.0, -0.3, rot_y=-15, tilt_z=-3.5, name="DamagedCar")
+
+for i, (x, z, n) in enumerate([(10.2, 2.4, 2), (11.1, 3.1, 1), (-9.5, 2.6, 2), (-10.3, -2.0, 3),
+                                (7.4, -8.4, 2), (-7.4, 8.4, 2), (14.5, 0.0, 2), (-14.5, 0.0, 2)]):
+    put(f"SM_TireStack_{n}", x, z, rot_y=(i * 47) % 360, name=f"TireStack_{i}")
+
+for i, (x, z) in enumerate([(-15.5, -9.8), (15.5, 9.8), (-15.8, 7.2), (15.2, -8.5)]):
+    put("SM_DirtMound", x, z, rot_y=i * 70, name=f"DirtMound_{i}")
+
+buildings = [("SM_Building_A", -28, 22), ("SM_Building_B", -12, 26), ("SM_Building_C", 14, 25),
+             ("SM_Building_B", 28, -20), ("SM_Building_A", -27, -18), ("SM_Building_C", 4, -25)]
+for i, (p, x, z) in enumerate(buildings):
+    put(p, x, z, rot_y=(i % 4) * 90, name=f"DistantBuilding_{i}")
+
+# Grass clumps hugging walls and corners, away from the main firing lanes
+rng = random.Random(42)
+n = 0
+while n < 48:
+    x = rng.uniform(-17.0, 17.0)
+    z = rng.uniform(-13.0, 13.0)
+    edge = min(17.0 - abs(x), 13.0 - abs(z))
+    if edge > 3.0 and rng.random() > 0.15:
+        continue
+    put("SM_GrassClump", x, z, rot_y=rng.uniform(0, 360), name=f"Grass_{n}")
+    n += 1
+
+out = os.path.join(os.path.dirname(__file__), "..", "..", "Assets", "Art", "Data", "arena_layout.json")
+os.makedirs(os.path.dirname(out), exist_ok=True)
+with open(out, "w", encoding="utf-8") as f:
+    json.dump({"items": items}, f, indent=1)
+print(f"wrote {len(items)} items -> {os.path.normpath(out)}")

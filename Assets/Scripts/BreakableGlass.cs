@@ -25,7 +25,7 @@ namespace TacticalArena
             if (cachedRenderer != null) cachedRenderer.enabled = false;
             if (cachedCollider != null) cachedCollider.enabled = false;
 
-            ProceduralAudio.Instance?.PlayGlassShatter();
+            ProceduralAudio.Instance?.PlayGlassShatterAt(hitPoint);
 
             Material shardMat = cachedRenderer != null ? cachedRenderer.sharedMaterial : null;
             // Bounds instead of local axes: works for front, rear and side panes alike.

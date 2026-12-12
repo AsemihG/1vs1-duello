@@ -216,8 +216,7 @@ namespace TacticalArena.EditorTools
 
                 StaticEditorFlags flags = group == "Grass" ? 0
                     : group == "Details" ? StaticEditorFlags.BatchingStatic
-                    : StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic |
-                      StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ContributeGI |
+                    : StaticEditorFlags.BatchingStatic | StaticEditorFlags.ContributeGI |
                       StaticEditorFlags.ReflectionProbeStatic;
                 foreach (Transform t in go.GetComponentsInChildren<Transform>(true))
                     GameObjectUtility.SetStaticEditorFlags(t.gameObject, MovesAtRuntime(t) ? 0 : flags);
@@ -316,7 +315,6 @@ namespace TacticalArena.EditorTools
                 AssetDatabase.CreateAsset(settings, settingsPath);
             }
             settings.bakedGI = false;
-            settings.realtimeGI = false;
             Lightmapping.lightingSettings = settings;
             if (!Lightmapping.Bake())
                 Debug.LogWarning("[TacticalArena] Işık bake edilemedi; Window > Rendering > Lighting'den Generate Lighting çalıştır.");

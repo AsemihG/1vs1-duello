@@ -33,7 +33,7 @@ namespace TacticalArena
             if (IsPopped) return;
             RecordInitial();
             IsPopped = true;
-            ProceduralAudio.Instance?.PlayTireHiss();
+            ProceduralAudio.Instance?.PlayTireHissAt(hitPoint);
 
             // Deflate & flatten tire visually
             transform.localScale = Vector3.Scale(origScale, FlatScale);

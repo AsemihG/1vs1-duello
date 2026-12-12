@@ -15,6 +15,7 @@ namespace TacticalArena.EditorTools
     ///           Every model gets a SurfaceMaterial (bullet sound, impact effect, footsteps).
     /// Parts     Glass_* -> BreakableGlass, Lamp_* -> BreakableLight, Wheel_XX -> PoppableTire + Rim_XX.
     /// </summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public class ArenaAssetPostprocessor : AssetPostprocessor
     {
         public const string ModelDir = "Assets/Art/Models/Arena/";

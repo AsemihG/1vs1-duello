@@ -18,6 +18,8 @@ namespace TacticalArena
 
         public float Health { get; set; } = 100f;
         public bool IsAlive { get; set; } = true;
+        public bool HasLineOfSight { get; private set; }
+        public Action<Vector3> OnBotFired;
         public BotDifficulty Difficulty { get; private set; } = BotDifficulty.Medium;
 
         private CharacterController cc;
@@ -36,6 +38,7 @@ namespace TacticalArena
         private float fireTimer;
         private float strafeDir = 1f;
         private float walkPhase;
+        private float stepTimer;
         private int weaponIdx;
         private bool isCrouching;
         private Vector3 waypoint;
@@ -88,7 +91,9 @@ namespace TacticalArena
 
             Health = 100f;
             IsAlive = true;
+            HasLineOfSight = false;
             verticalVel = 0f;
+            stepTimer = 0f;
             seenTimer = 0f;
             fireTimer = 0.5f;
             decisionTimer = 0.2f;
@@ -156,6 +161,7 @@ namespace TacticalArena
                 }
                 if (!blockedSolid && !blockedByPenetrable) hasLOS = true;
             }
+            HasLineOfSight = hasLOS;
 
             decisionTimer -= dt;
             if (decisionTimer <= 0f)
@@ -195,6 +201,16 @@ namespace TacticalArena
                 move.Normalize();
                 walkPhase += dt * (isCrouching ? 6f : 10f);
                 moveAmt = 1f;
+
+                if (cc.isGrounded && !isCrouching)
+                {
+                    stepTimer -= dt;
+                    if (stepTimer <= 0f)
+                    {
+                        stepTimer = 0.40f;
+                        ProceduralAudio.Instance?.PlayFootstepAt(transform.position, DetectGroundSurface());
+                    }
+                }
             }
 
             if (cc.isGrounded && verticalVel < 0f) verticalVel = -2f;
@@ -229,9 +245,22 @@ namespace TacticalArena
             }
         }
 
+        private SurfaceType DetectGroundSurface()
+        {
+            if (Physics.Raycast(transform.position + Vector3.up * 0.25f, Vector3.down, out RaycastHit hit, 0.65f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                SurfaceMaterial sm = hit.collider.GetComponent<SurfaceMaterial>();
+                if (sm != null) return sm.Surface;
+                sm = hit.collider.GetComponentInParent<SurfaceMaterial>();
+                if (sm != null) return sm.Surface;
+            }
+            return SurfaceType.Dirt;
+        }
+
         private void FireAtPlayer(Vector3 origin, Vector3 dir)
         {
-            ProceduralAudio.Instance?.PlayWeaponShot(weaponIdx);
+            ProceduralAudio.Instance?.PlayWeaponShotAt(weaponIdx, origin);
+            OnBotFired?.Invoke(transform.position);
 
             RaycastHit[] hits = Physics.RaycastAll(origin, dir, 95f, ~0, QueryTriggerInteraction.Collide);
             Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
@@ -267,12 +296,15 @@ namespace TacticalArena
                 if (pen != null)
                 {
                     WeaponFX?.SpawnBulletHole(hit.point, hit.normal);
+                    ProceduralAudio.Instance?.PlaySurfaceHitAt(SurfaceType.Wood, hit.point, 0.7f);
                     dmgMult = pen.DamageMultiplier;
                     wallbanged = true;
                     continue;
                 }
 
                 WeaponFX?.SpawnBulletHole(hit.point, hit.normal);
+                SurfaceMaterial sm = hit.collider.GetComponent<SurfaceMaterial>() ?? hit.collider.GetComponentInParent<SurfaceMaterial>();
+                ProceduralAudio.Instance?.PlaySurfaceHitAt(sm != null ? sm.Surface : SurfaceType.Stone, hit.point, 0.65f);
                 endPoint = hit.point;
                 break;
             }

@@ -463,7 +463,7 @@ namespace TacticalArena
                     SpawnSurfaceImpactFX(hit.point, hit.normal, surf);
                     holePts.Add(hit.point);
                     holeNorms.Add(hit.normal);
-                    ProceduralAudio.Instance?.PlaySurfaceHit(surf);
+                    ProceduralAudio.Instance?.PlaySurfaceHitAt(surf, hit.point);
                     dmgMult = pen.DamageMultiplier; // 0.25f (%25)
                     wallbanged = true;
                     continue; // Bullet penetrates!
@@ -472,7 +472,7 @@ namespace TacticalArena
                 // Solid obstacle (wall, blue crate, car, tires, ground)
                 SpawnBulletHole(hit.point, hit.normal);
                 SpawnSurfaceImpactFX(hit.point, hit.normal, surf);
-                ProceduralAudio.Instance?.PlaySurfaceHit(surf);
+                ProceduralAudio.Instance?.PlaySurfaceHitAt(surf, hit.point);
                 holePts.Add(hit.point);
                 holeNorms.Add(hit.normal);
                 endPoint = hit.point;
@@ -539,7 +539,7 @@ namespace TacticalArena
                 SurfaceType surf = GetSurfaceType(hit.collider);
                 SpawnKnifeSlash(hit.point, hit.normal, heavy);
                 SpawnSurfaceImpactFX(hit.point, hit.normal, surf);
-                ProceduralAudio.Instance?.PlaySurfaceHit(surf);
+                ProceduralAudio.Instance?.PlaySurfaceHitAt(surf, hit.point);
                 return;
             }
         }

@@ -22,6 +22,8 @@ namespace TacticalArena
         private AudioClip shellDropClip;
         private AudioClip headshotClip;
         private AudioClip bodyHitClip;
+        private AudioClip killConfirmClip;
+        private AudioClip headshotKillClip;
         private AudioClip woodHitClip;
         private AudioClip metalHitClip;
         private AudioClip dirtHitClip;
@@ -80,6 +82,8 @@ namespace TacticalArena
             shellDropClip = GenerateShellDrop("Shell_Drop");
             headshotClip = GenerateHeadshot("Headshot_Crit");
             bodyHitClip = GenerateFleshHit("Body_FleshHit");
+            killConfirmClip = GenerateKillConfirm("Kill_Confirm", false);
+            headshotKillClip = GenerateKillConfirm("Kill_Headshot", true);
             woodHitClip = GenerateWoodHit("Surface_Wood");
             metalHitClip = GenerateMetalHit("Surface_Metal");
             dirtHitClip = GenerateDirtHit("Surface_Dirt");
@@ -590,6 +594,48 @@ namespace TacticalArena
             return clip;
         }
 
+        private AudioClip GenerateKillConfirm(string name, bool headshot)
+        {
+            int sr = 44100;
+            float dur = headshot ? 0.52f : 0.38f;
+            int len = Mathf.FloorToInt(sr * dur);
+            float[] data = new float[len];
+            // Valorant/CS2-inspired crisp harmonic kill confirmation chord
+            float f1 = headshot ? 587.33f : 440.00f;   // D5 or A4
+            float f2 = headshot ? 880.00f : 659.25f;   // A5 or E5
+            float f3 = headshot ? 1174.66f : 880.00f;  // D6 or A5
+            for (int i = 0; i < len; i++)
+            {
+                float t = i / (float)sr;
+                float env1 = Mathf.Clamp01(t / 0.006f) * Mathf.Exp(-t * (headshot ? 7.5f : 10f));
+                float env2 = t > 0.035f ? Mathf.Clamp01((t - 0.035f) / 0.008f) * Mathf.Exp(-(t - 0.035f) * 6.5f) : 0f;
+                float sub = Mathf.Sin(2f * Mathf.PI * 130f * t) * Mathf.Exp(-t * 22f) * 0.35f;
+                float tone1 = (Mathf.Sin(2f * Mathf.PI * f1 * t) * 0.42f + Mathf.Sin(2f * Mathf.PI * f2 * t) * 0.30f) * env1;
+                float tone2 = (Mathf.Sin(2f * Mathf.PI * f3 * t) * 0.35f + Mathf.Sin(2f * Mathf.PI * f2 * t) * 0.20f) * env2;
+                data[i] = Mathf.Clamp(sub + tone1 + tone2, -1f, 1f);
+            }
+            AudioClip clip = AudioClip.Create(name, len, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private void Play3DAt(AudioClip clip, Vector3 pos, float vol, float minDist, float maxDist, float pitchMin = 0.92f, float pitchMax = 1.08f)
+        {
+            if (clip == null || vol <= 0.001f) return;
+            GameObject go = new GameObject("Audio3D");
+            go.transform.position = pos;
+            AudioSource src = go.AddComponent<AudioSource>();
+            src.spatialBlend = 1.0f;
+            src.rolloffMode = AudioRolloffMode.Logarithmic;
+            src.minDistance = minDist;
+            src.maxDistance = maxDist;
+            src.dopplerLevel = 0f;
+            src.playOnAwake = false;
+            float pitch = UnityEngine.Random.Range(pitchMin, pitchMax);
+            src.pitch = pitch;
+            src.PlayOneShot(clip, vol);
+            Destroy(go, (clip.length / Mathf.Max(0.5f, pitch)) + 0.1f);
+        }
         public void PlayWeaponShot(int weaponIdx)
         {
             if (weaponIdx == 0) Play("ak_shot", akShotClip, 0.85f * weaponVol, 0.96f, 1.04f);
@@ -602,9 +648,53 @@ namespace TacticalArena
         public void PlayShellDrop() => Play("shell_drop", shellDropClip, 0.28f * weaponVol, 0.90f, 1.12f);
         public void PlayHeadshot() => Play("headshot", headshotClip, 0.75f * weaponVol, 0.96f, 1.05f);
         public void PlayBodyHit() => Play("body_hit", bodyHitClip, 0.65f * weaponVol, 0.90f, 1.10f);
+        public void PlayKillConfirm(bool headshot) => Play(headshot ? "kill_headshot" : "kill_confirm", headshot ? headshotKillClip : killConfirmClip, 0.72f * weaponVol, 0.98f, 1.03f);
         public void PlayCrateHit() => Play("hit_wood", woodHitClip, 0.68f * envVol, 0.92f, 1.08f);
         public void PlayGlassShatter() => Play("glass_shatter", glassShatterClip, 0.82f * envVol, 0.94f, 1.06f);
         public void PlayTireHiss() => Play("tire_hiss", tireHissClip, 0.78f * envVol, 0.94f, 1.06f);
+
+        // --- 3D SPATIAL AUDIO (USES RECORDED CLIPS WHEN AVAILABLE + STEREO PANNING) ---
+        public void PlayWeaponShotAt(int weaponIdx, Vector3 pos)
+        {
+            string key = weaponIdx == 0 ? "ak_shot" : (weaponIdx == 1 ? "deagle_shot" : "knife_swing");
+            AudioClip fallback = weaponIdx == 0 ? akShotClip : (weaponIdx == 1 ? deagleShotClip : karambitClip);
+            float vol = (weaponIdx == 1 ? 0.95f : (weaponIdx == 0 ? 0.90f : 0.60f)) * weaponVol;
+            Play3DAt(Recorded(key, fallback), pos, vol, 3.5f, 48f, 0.95f, 1.05f);
+        }
+
+        public void PlayFootstepAt(Vector3 pos, SurfaceType surface = SurfaceType.Dirt)
+        {
+            string key;
+            AudioClip fallback;
+            switch (surface)
+            {
+                case SurfaceType.Wood: key = "step_wood"; fallback = stepWoodClip; break;
+                case SurfaceType.Metal: key = "step_metal"; fallback = stepMetalClip; break;
+                case SurfaceType.Stone: key = "step_stone"; fallback = stepStoneClip; break;
+                default: key = "step_dirt"; fallback = stepDirtClip; break;
+            }
+            Play3DAt(Recorded(key, fallback), pos, 0.58f * envVol, 2.0f, 24f, 0.88f, 1.14f);
+        }
+
+        public void PlaySurfaceHitAt(SurfaceType surface, Vector3 pos, float volumeScale = 1f)
+        {
+            AudioClip fallback;
+            float baseVol;
+            switch (surface)
+            {
+                case SurfaceType.Wood: fallback = woodHitClip; baseVol = 0.82f; break;
+                case SurfaceType.Metal: fallback = metalHitClip; baseVol = 0.80f; break;
+                case SurfaceType.Dirt: fallback = dirtHitClip; baseVol = 0.76f; break;
+                case SurfaceType.Rubber: fallback = rubberHitClip; baseVol = 0.70f; break;
+                case SurfaceType.Glass: fallback = glassHitClip; baseVol = 0.76f; break;
+                default: fallback = stoneHitClip; baseVol = 0.72f; break;
+            }
+            string key = "hit_" + surface.ToString().ToLowerInvariant();
+            Play3DAt(Recorded(key, fallback), pos, baseVol * volumeScale * envVol, 2.5f, 38f, 0.90f, 1.12f);
+        }
+
+        public void PlayGlassShatterAt(Vector3 pos) => Play3DAt(Recorded("glass_shatter", glassShatterClip), pos, 0.90f * envVol, 3.0f, 40f, 0.94f, 1.06f);
+        public void PlayTireHissAt(Vector3 pos) => Play3DAt(Recorded("tire_hiss", tireHissClip), pos, 0.86f * envVol, 2.5f, 34f, 0.94f, 1.06f);
 
         public void PlayFootstep(SurfaceType surface = SurfaceType.Dirt, bool isLanding = false)
         {

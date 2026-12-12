@@ -23,7 +23,7 @@ namespace TacticalArena
         {
             if (IsBroken) return;
             IsBroken = true;
-            ProceduralAudio.Instance?.PlaySurfaceHit(SurfaceType.Glass, 1.15f);
+            ProceduralAudio.Instance?.PlaySurfaceHitAt(SurfaceType.Glass, hitPoint, 1.15f);
 
             if (brokenMat == null)
                 brokenMat = ProceduralTextures.CreateUrpLitMaterial(new Color(0.06f, 0.06f, 0.07f), null, null, 0.15f, 0.1f, Vector2.one);

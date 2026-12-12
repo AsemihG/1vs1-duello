@@ -34,6 +34,16 @@ namespace TacticalArena
         private readonly Image[] hitmarkerBars = new Image[4];
         private float hitFeedbackTimer;
 
+        private RectTransform damageDirPivot;
+        private Image damageDirBar;
+        private float damageDirTimer;
+        private GameObject killBadgeObj;
+        private Image killBadgeBg;
+        private Text killBadgeText;
+        private float killBadgeTimer;
+        private RectTransform radarEnemyDot;
+        private Image radarEnemyImg;
+
         private RectTransform killfeed;
         private readonly List<(GameObject go, float expire)> killfeedItems = new List<(GameObject, float)>();
 
@@ -56,6 +66,9 @@ namespace TacticalArena
             hudCrosshair = CreateCrosshairWidget(live);
             hudCrosshair.Root.localScale = Vector3.one * CrosshairScale;
             BuildHitFeedback(live);
+            BuildDamageDirection(live);
+            BuildKillBadge(live);
+            BuildRadar(live);
             BuildHealth(live);
             BuildWeapons(live);
 
@@ -129,6 +142,34 @@ namespace TacticalArena
             label.pivot = new Vector2(0, 0.5f);
             label.anchoredPosition = new Vector2(44, -40);
             hitText = OnScene(Heading(label, "", 30));
+        }
+
+        private void BuildDamageDirection(RectTransform hud)
+        {
+            damageDirPivot = At(hud, "DamageDirPivot", Center, 0, 0, 0, 0);
+            RectTransform bar = At(damageDirPivot, "DamageDirBar", Center, 0, 118, 66, 9);
+            damageDirBar = Paint(bar, new Color(1f, 0.16f, 0.14f, 0f));
+        }
+
+        private void BuildKillBadge(RectTransform hud)
+        {
+            RectTransform rt = At(hud, "KillBadge", BottomCenter, 0, 168, 360, 44);
+            killBadgeBg = Paint(rt, new Color(Blue.r, Blue.g, Blue.b, 0.92f));
+            killBadgeText = Heading(Fill(rt, "Label"), "", 24, TextAnchor.MiddleCenter);
+            killBadgeObj = rt.gameObject;
+            killBadgeObj.SetActive(false);
+        }
+
+        private void BuildRadar(RectTransform hud)
+        {
+            RectTransform box = At(hud, "Radar", TopLeft, 36, 24, 164, 164);
+            Paint(box, new Color(Ink.r, Ink.g, Ink.b, 0.72f));
+            Paint(At(box, "LineH", Center, 0, 0, 164, 1), new Color(1f, 1f, 1f, 0.12f));
+            Paint(At(box, "LineV", Center, 0, 0, 1, 164), new Color(1f, 1f, 1f, 0.12f));
+            Paint(At(box, "Self", Center, 0, 0, 9, 9), new Color(0.32f, 0.80f, 1f, 1f));
+            Paint(At(box, "Fwd", Center, 0, 9, 3, 8), new Color(0.32f, 0.80f, 1f, 0.85f));
+            radarEnemyDot = At(box, "Enemy", Center, 0, 0, 11, 11);
+            radarEnemyImg = Paint(radarEnemyDot, new Color(1f, 0.25f, 0.25f, 0f));
         }
 
         private void BuildResult(RectTransform hud)
@@ -339,6 +380,48 @@ namespace TacticalArena
 
         public void TriggerDamageFlash() => damageFlashTimer = 0.25f;
 
+        public void ShowDamageDirection(float signedAngleDeg)
+        {
+            if (damageDirPivot == null || damageDirBar == null) return;
+            damageDirPivot.localRotation = Quaternion.Euler(0f, 0f, -signedAngleDeg);
+            damageDirTimer = 0.90f;
+            damageDirBar.color = new Color(1f, 0.16f, 0.14f, 0.92f);
+        }
+
+        public void ShowKillBadge(bool headshot, string victimName)
+        {
+            if (killBadgeObj == null || killBadgeText == null || killBadgeBg == null) return;
+            killBadgeText.text = headshot ? $"★ KAFA VURUŞU • {ShortName(victimName)}" : $"✕ ELENDİ • {ShortName(victimName)}";
+            killBadgeText.color = headshot ? new Color(1f, 0.86f, 0.28f) : Color.white;
+            killBadgeBg.color = headshot ? new Color(Red.r, Red.g, Red.b, 0.94f) : new Color(Blue.r, Blue.g, Blue.b, 0.92f);
+            killBadgeTimer = 1.65f;
+            killBadgeObj.SetActive(true);
+        }
+
+        public void UpdateRadar(Vector3 playerPos, float playerYaw, Vector3 enemyPos, bool enemyAlive, bool inSight, float timeSinceEnemyShot)
+        {
+            if (radarEnemyDot == null || radarEnemyImg == null) return;
+            float alpha = 0f;
+            if (enemyAlive)
+            {
+                if (inSight) alpha = 1f;
+                else if (timeSinceEnemyShot < 1.6f) alpha = Mathf.Clamp01(1f - timeSinceEnemyShot / 1.6f);
+            }
+            radarEnemyImg.color = new Color(1f, 0.25f, 0.25f, alpha);
+            if (alpha <= 0.01f) return;
+
+            Vector3 delta = enemyPos - playerPos;
+            float rad = -playerYaw * Mathf.Deg2Rad;
+            float cos = Mathf.Cos(rad);
+            float sin = Mathf.Sin(rad);
+            float rx = delta.x * cos - delta.z * sin;
+            float ry = delta.x * sin + delta.z * cos;
+
+            Vector2 pos = new Vector2(rx, ry) * 3.1f;
+            if (pos.magnitude > 72f) pos = pos.normalized * 72f;
+            radarEnemyDot.anchoredPosition = pos;
+        }
+
         public void SetLanStatus(string msg, bool joining)
         {
             (joining ? joinStatus : hostStatus).text = msg;
@@ -406,6 +489,18 @@ namespace TacticalArena
             damageFlashTimer = Mathf.Max(0f, damageFlashTimer - Time.deltaTime);
             float alpha = Mathf.Max(lowHealth ? VignetteLow : 0f, damageFlashTimer / 0.25f * VignetteHit);
             if (!Mathf.Approximately(vignette.color.a, alpha)) vignette.color = new Color(Red.r, Red.g, Red.b, alpha);
+
+            if (damageDirTimer > 0f && damageDirBar != null)
+            {
+                damageDirTimer = Mathf.Max(0f, damageDirTimer - Time.deltaTime);
+                damageDirBar.color = new Color(1f, 0.16f, 0.14f, (damageDirTimer / 0.90f) * 0.92f);
+            }
+
+            if (killBadgeTimer > 0f)
+            {
+                killBadgeTimer -= Time.deltaTime;
+                if (killBadgeTimer <= 0f && killBadgeObj != null) killBadgeObj.SetActive(false);
+            }
 
             if (resultObj.activeSelf && resultOpen < 1f)
             {

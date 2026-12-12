@@ -8,7 +8,6 @@ namespace TacticalArena
     {
         public static ProceduralAudio Instance { get; private set; }
 
-        private AudioSource oneShotSource;
         private AudioSource ambienceSource;
         private float weaponVol = 1f;
         private float envVol = 1f;
@@ -46,18 +45,15 @@ namespace TacticalArena
                 return;
             }
             Instance = this;
-            oneShotSource = gameObject.AddComponent<AudioSource>();
-            oneShotSource.spatialBlend = 0f;
-            oneShotSource.playOnAwake = false;
-
             ambienceSource = gameObject.AddComponent<AudioSource>();
             ambienceSource.spatialBlend = 0f;
             ambienceSource.loop = true;
             ambienceSource.playOnAwake = false;
 
             BuildClips();
+            LoadRecordedClips();
 
-            ambienceSource.clip = windAmbienceClip;
+            ambienceSource.clip = Recorded("wind", windAmbienceClip);
             ambienceSource.volume = ambienceVol * 0.22f;
             ambienceSource.Play();
         }
@@ -594,48 +590,36 @@ namespace TacticalArena
             return clip;
         }
 
-        private void PlayVaried(AudioClip clip, float vol, float pitchMin = 0.92f, float pitchMax = 1.08f)
-        {
-            if (clip == null || oneShotSource == null || vol <= 0.001f) return;
-            oneShotSource.pitch = UnityEngine.Random.Range(pitchMin, pitchMax);
-            oneShotSource.PlayOneShot(clip, vol);
-        }
-
         public void PlayWeaponShot(int weaponIdx)
         {
-            if (weaponVol <= 0.001f) return;
-            oneShotSource.pitch = UnityEngine.Random.Range(0.96f, 1.04f);
-            if (weaponIdx == 0) oneShotSource.PlayOneShot(akShotClip, 0.85f * weaponVol);
-            else if (weaponIdx == 1) oneShotSource.PlayOneShot(deagleShotClip, 0.92f * weaponVol);
-            else oneShotSource.PlayOneShot(karambitClip, 0.6f * weaponVol);
+            if (weaponIdx == 0) Play("ak_shot", akShotClip, 0.85f * weaponVol, 0.96f, 1.04f);
+            else if (weaponIdx == 1) Play("deagle_shot", deagleShotClip, 0.92f * weaponVol, 0.96f, 1.04f);
+            else Play("knife_swing", karambitClip, 0.6f * weaponVol, 0.96f, 1.04f);
         }
 
-        public void PlayKarambit(bool inspect) => PlayVaried(karambitClip, (inspect ? 0.65f : 0.55f) * weaponVol, 0.95f, 1.06f);
-        public void PlayReload(int weaponIdx) { if (weaponVol <= 0.001f) return; oneShotSource.pitch = 1f; oneShotSource.PlayOneShot(weaponIdx == 1 ? deagleReloadClip : akReloadClip, 0.8f * weaponVol); }
-        public void PlayDryFire() => PlayVaried(dryFireClip, 0.62f * weaponVol, 0.96f, 1.04f);
-        public void PlayShellDrop() => PlayVaried(shellDropClip, 0.28f * weaponVol, 0.90f, 1.12f);
-        public void PlayHeadshot() => PlayVaried(headshotClip, 0.75f * weaponVol, 0.96f, 1.05f);
-        public void PlayBodyHit() => PlayVaried(bodyHitClip, 0.65f * weaponVol, 0.90f, 1.10f);
-        public void PlayCrateHit() => PlayVaried(woodHitClip, 0.68f * envVol, 0.92f, 1.08f);
-        public void PlayGlassShatter() => PlayVaried(glassShatterClip, 0.82f * envVol, 0.94f, 1.06f);
-        public void PlayTireHiss() => PlayVaried(tireHissClip, 0.78f * envVol, 0.94f, 1.06f);
+        public void PlayKarambit(bool inspect) => Play(inspect ? "knife_inspect" : "knife_swing", karambitClip, (inspect ? 0.65f : 0.55f) * weaponVol, 0.95f, 1.06f);
+        public void PlayDryFire() => Play("dry_fire", dryFireClip, 0.62f * weaponVol, 0.96f, 1.04f);
+        public void PlayShellDrop() => Play("shell_drop", shellDropClip, 0.28f * weaponVol, 0.90f, 1.12f);
+        public void PlayHeadshot() => Play("headshot", headshotClip, 0.75f * weaponVol, 0.96f, 1.05f);
+        public void PlayBodyHit() => Play("body_hit", bodyHitClip, 0.65f * weaponVol, 0.90f, 1.10f);
+        public void PlayCrateHit() => Play("hit_wood", woodHitClip, 0.68f * envVol, 0.92f, 1.08f);
+        public void PlayGlassShatter() => Play("glass_shatter", glassShatterClip, 0.82f * envVol, 0.94f, 1.06f);
+        public void PlayTireHiss() => Play("tire_hiss", tireHissClip, 0.78f * envVol, 0.94f, 1.06f);
 
         public void PlayFootstep(SurfaceType surface = SurfaceType.Dirt, bool isLanding = false)
         {
             if (isLanding)
             {
-                PlayVaried(landClip, 0.52f * envVol, 0.90f, 1.08f);
+                Play("land", landClip, 0.52f * envVol, 0.90f, 1.08f);
                 return;
             }
-            AudioClip clip;
             switch (surface)
             {
-                case SurfaceType.Wood: clip = stepWoodClip; break;
-                case SurfaceType.Metal: clip = stepMetalClip; break;
-                case SurfaceType.Stone: clip = stepStoneClip; break;
-                default: clip = stepDirtClip; break;
+                case SurfaceType.Wood: Play("step_wood", stepWoodClip, 0.34f * envVol, 0.88f, 1.14f); break;
+                case SurfaceType.Metal: Play("step_metal", stepMetalClip, 0.34f * envVol, 0.88f, 1.14f); break;
+                case SurfaceType.Stone: Play("step_stone", stepStoneClip, 0.34f * envVol, 0.88f, 1.14f); break;
+                default: Play("step_dirt", stepDirtClip, 0.34f * envVol, 0.88f, 1.14f); break;
             }
-            PlayVaried(clip, 0.34f * envVol, 0.88f, 1.14f);
         }
 
         public void PlaySurfaceHit(SurfaceType surface, float volumeScale = 1f)
@@ -651,7 +635,7 @@ namespace TacticalArena
                 case SurfaceType.Glass: clip = glassHitClip; baseVol = 0.70f; break;
                 default: clip = stoneHitClip; baseVol = 0.64f; break;
             }
-            PlayVaried(clip, baseVol * volumeScale * envVol, 0.90f, 1.12f);
+            Play("hit_" + surface.ToString().ToLowerInvariant(), clip, baseVol * volumeScale * envVol, 0.90f, 1.12f);
         }
     }
 }

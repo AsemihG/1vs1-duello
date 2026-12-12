@@ -37,3 +37,38 @@ Running it again rebuilds the scene from the layout and drops manual scene edits
   flat together with `Rim_XX`. Every model gets a `SurfaceMaterial` (bullet sound, effects, footsteps).
 - Import rules live in `Assets/Editor/ArenaAssetPostprocessor.cs`:
   wood crates get `PenetrableCrate` (bullets pass, 25% damage), steel crates block bullets.
+
+## Weapons, first-person arms and soldier
+
+All original models, built by script. No third-party meshes or textures, no brand marks.
+
+| File | Purpose |
+|---|---|
+| `kitlib.py` | Shared helpers: hard-surface builder, organic forms, unique-UV baking, FBX export (Unity coordinates) |
+| `weapons_kit.py` | AK-47, Desert Eagle, Karambit -> `Weapons.blend`, `Assets/Resources/Weapons/` |
+| `hands.py` | Gloved hand and the grip of every weapon (`GRIPS`; wrist frames are repeated in `HumanCharacter.cs`) |
+| `fp_hands_kit.py` | One first-person arm mesh per grip -> `SM_FP_*` |
+| `soldier_kit.py` | Rigged soldier -> `Soldier.blend`, `Assets/Resources/Characters/` |
+
+```
+%B% -b --python Art/Source/weapons_kit.py
+%B% -b Art/Source/Weapons.blend --python Art/Source/fp_hands_kit.py
+%B% -b --python Art/Source/soldier_kit.py
+```
+
+The order matters: the arms read the weapons from `Weapons.blend`. Then in Unity:
+**TacticalArena > Build Combat Materials**.
+
+- The game moves `MagGroup`, `BoltGroup`, `SlideGroup` and `Hammer` by name; their pivots must not change.
+- `HumanCharacter.cs` finds the soldier's bones by name; the hitboxes are children of those bones.
+- `T_*_MS` = metallic R, ambient occlusion G, smoothness A.
+
+## Sounds
+
+Recorded sounds go to `Assets/Resources/Audio/`; the file names are listed in
+`ProceduralAudio.Recorded.cs`. Missing sounds fall back to the generated ones.
+Note the source and license of every recorded sound here.
+
+All current files were generated with ElevenLabs Sound Effects (text to sound, 12 December 2026) and cut with
+`process_audio.py`. **Before release:** make sure the ElevenLabs account was on a paid plan; free-plan
+output needs attribution to elevenlabs.io.

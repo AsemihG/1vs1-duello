@@ -43,11 +43,17 @@ namespace TacticalArena
             new Vector2(6.50f,  0.45f)
         };
 
+        // First-person rest positions of the weapons, relative to the camera.
+        private static readonly Vector3 AkHip = new Vector3(0.235f, -0.205f, 0.42f);
+        private static readonly Vector3 DeagleHip = new Vector3(0.195f, -0.165f, 0.47f);
+
         private Transform viewmodelRoot;
         private GameObject akRig, deagleRig, karambitRig;
         private Transform akMag, akBolt, akLeftHand;
         private Transform deagleSlide, deagleMag, deagleHammer, deagleLeftHand;
         private Transform karambitPivot, karambitHand;
+        // While the knife spins the hand slides back to the finger ring.
+        private static readonly Vector3 RingHold = new Vector3(0.030f, -0.012f, -0.085f);
         private GameObject flashGroup;
         private Light flashLight;
 
@@ -123,35 +129,25 @@ namespace TacticalArena
             // 0: AK-47 + two human hands
             akRig = new GameObject("AK_Rig");
             akRig.transform.SetParent(viewmodelRoot, false);
-            akRig.transform.localPosition = new Vector3(0.27f, -0.24f, 0.44f);
+            akRig.transform.localPosition = AkHip;
             GameObject akModel = HumanCharacter.BuildAk47(1f, out akMag, out akBolt);
             akModel.transform.SetParent(akRig.transform, false);
-            Transform akRight = BuildFpHand(false);
-            akRight.SetParent(akRig.transform, false);
-            akRight.localPosition = new Vector3(0f, -0.075f, -0.085f);
-            akRight.localRotation = Quaternion.Euler(-16f, 0f, 0f);
-            akLeftHand = BuildFpHand(true);
+            HumanCharacter.BuildFpArm("AK_R", 1f).SetParent(akRig.transform, false);
+            akLeftHand = HumanCharacter.BuildFpArm("AK_L", 1f);
             akLeftHand.SetParent(akRig.transform, false);
-            akLeftHand.localPosition = new Vector3(-0.02f, -0.025f, 0.22f);
-            akLeftHand.localRotation = Quaternion.Euler(-5f, 18f, -25f);
 
             // 1: Desert Eagle + two-handed grip
             deagleRig = new GameObject("Deagle_Rig");
             deagleRig.transform.SetParent(viewmodelRoot, false);
-            deagleRig.transform.localPosition = new Vector3(0.25f, -0.24f, 0.46f);
+            deagleRig.transform.localPosition = DeagleHip;
             GameObject dModel = HumanCharacter.BuildDeagle(1.05f, out deagleSlide, out deagleMag, out deagleHammer);
             dModel.transform.SetParent(deagleRig.transform, false);
-            Transform dRight = BuildFpHand(false);
-            dRight.SetParent(deagleRig.transform, false);
-            dRight.localPosition = new Vector3(0f, -0.095f, -0.085f);
-            dRight.localRotation = Quaternion.Euler(-12f, 0f, 0f);
-            deagleLeftHand = BuildFpHand(true);
+            HumanCharacter.BuildFpArm("DG_R", 1.05f).SetParent(deagleRig.transform, false);
+            deagleLeftHand = HumanCharacter.BuildFpArm("DG_L", 1.05f);
             deagleLeftHand.SetParent(deagleRig.transform, false);
-            deagleLeftHand.localPosition = new Vector3(-0.025f, -0.11f, -0.065f);
-            deagleLeftHand.localRotation = Quaternion.Euler(-10f, 14f, -20f);
             deagleRig.SetActive(false);
 
-            // 2: Karambit + right hand (pivot centered on finger ring for authentic CS2 ring-spin!)
+            // 2: Karambit + right hand (pivot centered on finger ring for the ring spin)
             karambitRig = new GameObject("Karambit_Rig");
             karambitRig.transform.SetParent(viewmodelRoot, false);
             karambitRig.transform.localPosition = new Vector3(0.28f, -0.22f, 0.42f);
@@ -161,9 +157,8 @@ namespace TacticalArena
             GameObject kModel = HumanCharacter.BuildKarambit(1.05f);
             kModel.transform.SetParent(karambitPivot, false);
             kModel.transform.localPosition = new Vector3(0f, 0f, 0.02f);
-            karambitHand = BuildFpHand(false);
+            karambitHand = HumanCharacter.BuildFpArm("KN_R", 1.05f);
             karambitHand.SetParent(karambitRig.transform, false);
-            karambitHand.localPosition = new Vector3(0f, -0.01f, 0.055f);
             karambitRig.SetActive(false);
 
             // Starburst muzzle flash + point light
@@ -197,29 +192,11 @@ namespace TacticalArena
                 SetLayerRecursive(child.gameObject, layer);
         }
 
-        private Transform BuildFpHand(bool isLeft)
+        /// <summary>Left hand leaves its grip, pulls the magazine down, brings it back and returns.</summary>
+        private static Vector3 ReloadHandOffset(float rp, float magInAt, float magDrop, Vector3 toMag)
         {
-            GameObject g = new GameObject(isLeft ? "LeftHand" : "RightHand");
-            Material sleeve = ProceduralTextures.CreateUrpLitMaterial(new Color(0.14f, 0.24f, 0.36f), null, null, 0.2f, 0f, Vector2.one);
-            Material skin = ProceduralTextures.CreateUrpLitMaterial(new Color(0.86f, 0.67f, 0.52f), null, null, 0.25f, 0f, Vector2.one);
-            Material glove = ProceduralTextures.CreateUrpLitMaterial(new Color(0.10f, 0.12f, 0.15f), null, null, 0.25f, 0.08f, Vector2.one);
-
-            void Part(PrimitiveType pt, Vector3 pos, Vector3 sc, Material m)
-            {
-                GameObject go = GameObject.CreatePrimitive(pt);
-                DestroyImmediate(go.GetComponent<Collider>());
-                go.transform.SetParent(g.transform, false);
-                go.transform.localPosition = pos;
-                go.transform.localScale = sc;
-                if (pt == PrimitiveType.Cylinder) go.transform.localRotation = Quaternion.Euler(90f, 0, 0);
-                go.GetComponent<Renderer>().sharedMaterial = m;
-            }
-
-            Part(PrimitiveType.Cylinder, new Vector3(isLeft ? -0.04f : 0.04f, -0.03f, -0.24f), new Vector3(0.095f, 0.21f, 0.095f), sleeve);
-            Part(PrimitiveType.Cylinder, new Vector3(0, -0.005f, -0.05f), new Vector3(0.072f, 0.025f, 0.072f), skin);
-            Part(PrimitiveType.Cube, new Vector3(0, 0, 0.005f), new Vector3(0.072f, 0.058f, 0.082f), glove);
-            Part(PrimitiveType.Cube, new Vector3(isLeft ? 0.018f : -0.018f, 0.01f, 0.044f), new Vector3(0.066f, 0.050f, 0.044f), glove);
-            return g.transform;
+            float onMag = Mathf.SmoothStep(0f, 1f, rp / 0.10f) * (1f - Mathf.SmoothStep(0f, 1f, (rp - magInAt - 0.04f) / 0.16f));
+            return toMag * onMag + new Vector3(0f, magDrop, 0f);
         }
 
         public void ResetRound()
@@ -240,6 +217,7 @@ namespace TacticalArena
         {
             if (ActiveWeapon == idx) return;
             ActiveWeapon = idx;
+            if (IsReloading) ProceduralAudio.Instance?.StopReload();
             IsReloading = false;
             reloadTimer = 0f;
             sprayIdx = 0;
@@ -266,7 +244,7 @@ namespace TacticalArena
             reloadDuration = ActiveWeapon == 1 ? 1.1f : 1.4f;
             reloadTimer = reloadDuration;
             sprayIdx = 0;
-            ProceduralAudio.Instance?.PlayReload(ActiveWeapon);
+            ProceduralAudio.Instance?.PlayReload(ActiveWeapon, reloadDuration);
         }
 
         public void TriggerInspect()
@@ -451,7 +429,7 @@ namespace TacticalArena
                     else ProceduralAudio.Instance?.PlayBodyHit();
                     break;
                 }
-                if (hit.collider.isTrigger) continue;
+                if (hit.collider.isTrigger || hit.collider.gameObject.layer == HumanCharacter.CorpseLayer) continue;
 
                 BreakableGlass glass = hit.collider.GetComponent<BreakableGlass>();
                 if (glass != null)
@@ -537,7 +515,7 @@ namespace TacticalArena
                     else ProceduralAudio.Instance?.PlayBodyHit();
                     return;
                 }
-                if (hit.collider.isTrigger) continue;
+                if (hit.collider.isTrigger || hit.collider.gameObject.layer == HumanCharacter.CorpseLayer) continue;
                 BreakableGlass glass = hit.collider.GetComponent<BreakableGlass>();
                 if (glass != null)
                 {
@@ -575,7 +553,7 @@ namespace TacticalArena
 
             if (flashGroup != null)
             {
-                flashGroup.transform.localPosition = new Vector3(ActiveWeapon == 0 ? 0.27f : 0.25f, ActiveWeapon == 0 ? -0.22f : -0.21f, ActiveWeapon == 0 ? 1.10f : 0.68f);
+                flashGroup.transform.localPosition = ActiveWeapon == 0 ? AkHip + new Vector3(0f, 0.013f, 0.67f) : DeagleHip + new Vector3(0f, 0.027f, 0.20f);
                 flashGroup.transform.localRotation = Quaternion.Euler(0, 0, UnityEngine.Random.Range(0f, 180f));
                 flashGroup.SetActive(true);
             }
@@ -604,13 +582,17 @@ namespace TacticalArena
                 {
                     float magDrop = rp < 0.28f ? -0.26f * (rp / 0.28f) : (rp < 0.62f ? -0.26f * (1f - (rp - 0.28f) / 0.34f) : 0f);
                     if (akMag != null) akMag.localPosition = new Vector3(0, magDrop, 0);
-                    akRig.transform.localPosition = new Vector3(0.24f + bobX, -0.28f - bobY, 0.42f);
-                    akRig.transform.localRotation = Quaternion.Euler(-12f * Mathf.Sin(rp * Mathf.PI), -16f * Mathf.Sin(rp * Mathf.PI), -24f * Mathf.Sin(rp * Mathf.PI));
+                    if (akLeftHand != null) akLeftHand.localPosition = ReloadHandOffset(rp, 0.62f, magDrop, new Vector3(-0.005f, -0.105f, -0.145f));
+                    // Gun comes up and rolls so the magazine is in view.
+                    float show = Mathf.SmoothStep(0f, 1f, Mathf.Min(rp, 1f - rp) / 0.16f);
+                    akRig.transform.localPosition = AkHip + new Vector3(bobX - 0.035f * show, -bobY + 0.075f * show, 0.03f * show);
+                    akRig.transform.localRotation = Quaternion.Euler(-17f * show, -14f * show, -26f * show);
                 }
                 else
                 {
                     if (akMag != null) akMag.localPosition = Vector3.zero;
-                    akRig.transform.localPosition = new Vector3(0.27f + bobX, -0.24f - bobY + recoilPos * 0.022f, 0.44f - recoilPos * 0.11f);
+                    if (akLeftHand != null) akLeftHand.localPosition = Vector3.zero;
+                    akRig.transform.localPosition = AkHip + new Vector3(bobX, -bobY + recoilPos * 0.022f, -recoilPos * 0.11f);
                     akRig.transform.localRotation = Quaternion.Euler(-recoilPos * 11f, 0f, recoilRoll);
                 }
             }
@@ -623,13 +605,16 @@ namespace TacticalArena
                 {
                     float magDrop = rp < 0.35f ? -0.28f * (rp / 0.35f) : (rp < 0.72f ? -0.28f * (1f - (rp - 0.35f) / 0.37f) : 0f);
                     if (deagleMag != null) deagleMag.localPosition = new Vector3(0, magDrop, 0);
-                    deagleRig.transform.localPosition = new Vector3(0.24f + bobX, -0.26f - bobY, 0.45f);
-                    deagleRig.transform.localRotation = Quaternion.Euler(-16f * Mathf.Sin(rp * Mathf.PI), 15f * Mathf.Sin(rp * Mathf.PI), 20f * Mathf.Sin(rp * Mathf.PI));
+                    if (deagleLeftHand != null) deagleLeftHand.localPosition = ReloadHandOffset(rp, 0.72f, magDrop, new Vector3(-0.01f, -0.075f, -0.02f));
+                    float show = Mathf.SmoothStep(0f, 1f, Mathf.Min(rp, 1f - rp) / 0.16f);
+                    deagleRig.transform.localPosition = DeagleHip + new Vector3(bobX - 0.045f * show, -bobY + 0.075f * show, 0f);
+                    deagleRig.transform.localRotation = Quaternion.Euler(-20f * show, -16f * show, -22f * show);
                 }
                 else
                 {
                     if (deagleMag != null) deagleMag.localPosition = Vector3.zero;
-                    deagleRig.transform.localPosition = new Vector3(0.25f + bobX, -0.24f - bobY + recoilPos * 0.035f, 0.46f - recoilPos * 0.12f);
+                    if (deagleLeftHand != null) deagleLeftHand.localPosition = Vector3.zero;
+                    deagleRig.transform.localPosition = DeagleHip + new Vector3(bobX, -bobY + recoilPos * 0.035f, -recoilPos * 0.12f);
                     deagleRig.transform.localRotation = Quaternion.Euler(-recoilPos * 25f, 0f, recoilRoll * 1.3f);
                 }
             }
@@ -652,10 +637,11 @@ namespace TacticalArena
                         swing * 28f
                     );
                     karambitPivot.localRotation = Quaternion.identity;
+                    if (karambitHand != null) karambitHand.localPosition = Vector3.zero;
                 }
                 else if (InspectTimer > 0f)
                 {
-                    // CS2-style Karambit inspect: raise inward, rapid ring-finger twirl, blade sheen tilt, smooth settle
+                    // Karambit inspect: raise inward, rapid ring-finger twirl, blade sheen tilt, smooth settle
                     float totalDur = 1.65f;
                     float p = Mathf.Clamp01(1f - (InspectTimer / totalDur));
                     float lift;
@@ -692,12 +678,14 @@ namespace TacticalArena
                     karambitRig.transform.localPosition = basePos + new Vector3(-0.11f * lift, 0.075f * lift, 0.06f * lift);
                     karambitRig.transform.localRotation = Quaternion.Euler(10f * lift, tiltYaw, tiltRoll);
                     karambitPivot.localRotation = Quaternion.Euler(spinDeg, 0f, 0f);
+                    if (karambitHand != null) karambitHand.localPosition = RingHold * lift;
                 }
                 else
                 {
                     karambitRig.transform.localPosition = basePos;
                     karambitRig.transform.localRotation = Quaternion.Euler(baseRot);
                     karambitPivot.localRotation = Quaternion.identity;
+                    if (karambitHand != null) karambitHand.localPosition = Vector3.zero;
                 }
             }
         }

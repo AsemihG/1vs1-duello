@@ -307,7 +307,7 @@ namespace TacticalArena
             if (bot.Health <= 0f)
             {
                 bot.IsAlive = false;
-                enemyCharacter.gameObject.SetActive(false);
+                DropEnemy(zone);
                 scores[0]++;
                 p1Kills++;
                 p2Deaths++;
@@ -315,6 +315,14 @@ namespace TacticalArena
                 ui.AddKillfeed($"SEN [{(wallbang ? "KUTU ARKASI " : "")}{zTr}] {enemyName}");
                 EndRound(zone == HitZoneType.Head && !wallbang ? "KAFA VURUŞU! ROUND SENİN" : "RAKİP ELENDİ! ROUND SENİN");
             }
+        }
+
+        private void DropEnemy(HitZoneType zone)
+        {
+            Vector3 away = enemyCharacter.transform.position - player.transform.position;
+            away.y = 0f;
+            enemyCharacter.SpawnCorpse(away.normalized * (zone == HitZoneType.Head ? 2.6f : 1.8f));
+            enemyCharacter.gameObject.SetActive(false);
         }
 
         private void OnLocalPlayerHit(float dmg, HitZoneType zone, bool wallbang)
@@ -374,7 +382,7 @@ namespace TacticalArena
             {
                 if (roundOver) return;
                 lanPeerAlive = false;
-                enemyCharacter.gameObject.SetActive(false);
+                DropEnemy((HitZoneType)pkt.zone);
                 scores[0]++;
                 p1Kills++;
                 p2Deaths++;

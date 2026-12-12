@@ -17,6 +17,8 @@ namespace TacticalArena
     [Serializable]
     public class GameSettingsData
     {
+        public const string DefaultPlayerName = "Oyuncu";
+        public string PlayerName = DefaultPlayerName;
         public float Sensitivity = 1.0f;
         public bool CrouchToggle = false;
         public int MasterVolume = 100;

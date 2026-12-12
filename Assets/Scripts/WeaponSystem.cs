@@ -15,6 +15,7 @@ namespace TacticalArena
         public int[] Ammo { get; private set; } = { 30, 7, 0 };
         public readonly int[] MagSizes = { 30, 7, 0 };
         public bool IsReloading { get; private set; }
+        public float ReloadProgress => IsReloading ? 1f - reloadTimer / reloadDuration : 0f;
         public float VisualRecoilPitch { get; private set; }
         public float VisualRecoilYaw { get; private set; }
 

@@ -38,10 +38,10 @@ namespace TacticalArena
         private bool roundOver;
         private int roundNum = 1;
         private int[] scores = { 0, 0 };
-        private int p1Kills, p1Deaths, p1Assists;
-        private int p2Kills, p2Deaths, p2Assists;
-        private string localName = "SEN";
-        private string enemyName = "BOT";
+        private int p1Kills, p1Deaths;
+        private int p2Kills, p2Deaths;
+        private string localName = GameSettingsData.DefaultPlayerName;
+        private string enemyName = "Bot";
 
         // LAN remote interpolation state
         private Vector3 lanTargetPos;
@@ -173,19 +173,19 @@ namespace TacticalArena
 
             net.OnPeerJoined = (peerName) =>
             {
-                enemyName = peerName.ToUpper();
+                enemyName = peerName;
                 lanPeerAlive = true;
                 enemyCharacter.gameObject.SetActive(true);
-                ui.AddKillfeed($"{peerName} LAN odasına katıldı!");
+                ui.AddKillfeed($"{peerName} odaya katıldı");
                 StartRound(false);
             };
 
             net.OnPeerDisconnected = () =>
             {
                 if (currentMode != GameMode.Lan) return;
-                enemyName = "BEKLENİYOR";
+                enemyName = "Bekleniyor";
                 enemyCharacter.gameObject.SetActive(false);
-                ui.AddKillfeed("Rakip bağlantıyı kesti.");
+                ui.AddKillfeed("Rakip odadan ayrıldı");
                 UpdateMatchHeader();
             };
 
@@ -195,8 +195,8 @@ namespace TacticalArena
         private void ResetMatchStats()
         {
             scores[0] = 0; scores[1] = 0;
-            p1Kills = 0; p1Deaths = 0; p1Assists = 0;
-            p2Kills = 0; p2Deaths = 0; p2Assists = 0;
+            p1Kills = 0; p1Deaths = 0;
+            p2Kills = 0; p2Deaths = 0;
             roundNum = 1;
         }
 
@@ -204,9 +204,9 @@ namespace TacticalArena
         {
             net.StopNetwork();
             currentMode = GameMode.Bot;
-            localName = "SEN";
+            localName = settings.PlayerName;
             bot.SetDifficulty(diff);
-            enemyName = "BOT (" + bot.GetLabel() + ")";
+            enemyName = "Bot, " + bot.GetLabel();
             ResetMatchStats();
             matchActive = true;
             paused = false;
@@ -222,18 +222,18 @@ namespace TacticalArena
             localName = string.IsNullOrEmpty(myName) ? "Host" : myName.Trim();
             if (!net.StartHost(localName))
             {
-                ui.SetLanStatus("Port 7777 açılamadı! Zaten açık olabilir.");
+                ui.SetLanStatus("Oda açılamadı. Bu bilgisayarda başka bir oda açık olabilir.", false);
                 return;
             }
             currentMode = GameMode.Lan;
-            enemyName = "BEKLENİYOR";
+            enemyName = "Bekleniyor";
             ResetMatchStats();
             matchActive = true;
             paused = false;
 
             enemyCharacter.gameObject.SetActive(false);
             ui.ShowHud();
-            ui.AddKillfeed("LAN odası kuruldu! Arkadaşının bağlanmasını beklerken pratik yap.");
+            ui.AddKillfeed("Oda açık. Arkadaşın gelene kadar alıştırma yapabilirsin");
             StartRound(false);
             LockCursor();
         }
@@ -243,11 +243,11 @@ namespace TacticalArena
             localName = string.IsNullOrEmpty(myName) ? "Oyuncu" : myName.Trim();
             if (!net.JoinHost(ip, localName))
             {
-                ui.SetLanStatus($"Bağlanılamadı: {ip} (Host açık ve aynı ağda mı?)");
+                ui.SetLanStatus($"Bağlanamadı: {ip}. Oda açık mı, aynı ağda mısınız?", true);
                 return;
             }
             currentMode = GameMode.Lan;
-            enemyName = "RAKİP";
+            enemyName = "Rakip";
             ResetMatchStats();
             matchActive = true;
             paused = false;
@@ -289,15 +289,14 @@ namespace TacticalArena
                 enemyCharacter.gameObject.SetActive(net.IsConnected);
             }
 
-            ui.HideBanner();
+            ui.HideRoundResult();
             UpdateMatchHeader();
         }
 
         private void UpdateMatchHeader()
         {
-            string badge = currentMode == GameMode.Bot ? $"BOT • {bot.GetLabel()}" : "LAN 1V1";
-            ui.UpdateMatchInfo(localName.ToUpper(), enemyName, badge, scores[0], scores[1], roundNum);
-            ui.UpdateScoreboard($"{badge}  •  ROUND {roundNum}", localName.ToUpper(), p1Kills, p1Deaths, p1Assists, enemyName, p2Kills, p2Deaths, p2Assists);
+            ui.UpdateMatchInfo(localName, enemyName, scores[0], scores[1], roundNum, currentMode == GameMode.Lan);
+            ui.UpdateScoreboard(p1Kills, p1Deaths, p2Kills, p2Deaths);
         }
 
         private void OnEnemyZoneHit(float dmg, HitZoneType zone, bool wallbang)
@@ -311,9 +310,8 @@ namespace TacticalArena
                 scores[0]++;
                 p1Kills++;
                 p2Deaths++;
-                string zTr = zone == HitZoneType.Head ? "KAFA" : (zone == HitZoneType.Legs ? "AYAK" : "GÖVDE");
-                ui.AddKillfeed($"SEN [{(wallbang ? "KUTU ARKASI " : "")}{zTr}] {enemyName}");
-                EndRound(zone == HitZoneType.Head && !wallbang ? "KAFA VURUŞU! ROUND SENİN" : "RAKİP ELENDİ! ROUND SENİN");
+                ui.AddKill(localName, enemyName, weapons.ActiveWeapon, true, zone, wallbang);
+                EndRound(true, zone == HitZoneType.Head && !wallbang);
             }
         }
 
@@ -339,12 +337,10 @@ namespace TacticalArena
                 scores[1]++;
                 p2Kills++;
                 p1Deaths++;
-                string zTr = zone == HitZoneType.Head ? "KAFA" : (zone == HitZoneType.Legs ? "AYAK" : "GÖVDE");
-                string wb = wallbang ? "KUTU ARKASI " : "";
-                ui.AddKillfeed($"{enemyName} [{wb}{zTr}] {localName}");
+                ui.AddKill(enemyName, localName, currentMode == GameMode.Lan ? lanWeapon : 0, false, zone, wallbang);
                 if (currentMode == GameMode.Lan)
                     net.Send(new NetPacket { type = "killed", zone = (int)zone, wallbang = wallbang });
-                EndRound(zone == HitZoneType.Head && !wallbang ? "KAFADAN VURULDUN!" : "ELENDİN!");
+                EndRound(false, zone == HitZoneType.Head && !wallbang);
             }
         }
 
@@ -387,9 +383,8 @@ namespace TacticalArena
                 p1Kills++;
                 p2Deaths++;
                 HitZoneType z = (HitZoneType)pkt.zone;
-                string zTr = z == HitZoneType.Head ? "KAFA" : (z == HitZoneType.Legs ? "AYAK" : "GÖVDE");
-                ui.AddKillfeed($"{localName} [{(pkt.wallbang ? "KUTU ARKASI " : "")}{zTr}] {enemyName}");
-                EndRound(z == HitZoneType.Head && !pkt.wallbang ? "KAFA VURUŞU! ROUND SENİN" : "RAKİP ELENDİ! ROUND SENİN");
+                ui.AddKill(localName, enemyName, weapons.ActiveWeapon, true, z, pkt.wallbang);
+                EndRound(true, z == HitZoneType.Head && !pkt.wallbang);
             }
             else if (pkt.type == "round_reset")
             {
@@ -397,11 +392,11 @@ namespace TacticalArena
             }
         }
 
-        private void EndRound(string title)
+        private void EndRound(bool won, bool headshot)
         {
             roundOver = true;
             UpdateMatchHeader();
-            ui.ShowBanner(title, "Yeni round başlıyor...");
+            ui.ShowRoundResult(won, headshot);
 
             if (currentMode == GameMode.Bot || (currentMode == GameMode.Lan && net.IsHost))
                 StartCoroutine(DelayedRoundReset());

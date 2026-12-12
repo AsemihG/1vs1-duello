@@ -72,3 +72,11 @@ Note the source and license of every recorded sound here.
 All current files were generated with ElevenLabs Sound Effects (text to sound, 12 December 2026) and cut with
 `process_audio.py`. **Before release:** make sure the ElevenLabs account was on a paid plan; free-plan
 output needs attribution to elevenlabs.io.
+
+## Interface
+
+Images and fonts are in `Assets/Resources/UI/`; the interface itself is built in `GameUIManager*.cs`.
+
+- `MenuHero.jpg`, `SettingsPreview.jpg` and `Weapon_0..2.png` (AK-47, Desert Eagle, Karambit) are our own
+  pictures, rendered from the models above. Render them again if the models change.
+- Fonts: Anton and Archivo, both SIL Open Font License. Keep the two `*-OFL.txt` files next to them.

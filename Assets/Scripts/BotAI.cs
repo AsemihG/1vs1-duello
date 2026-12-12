@@ -73,9 +73,9 @@ namespace TacticalArena
         {
             switch (Difficulty)
             {
-                case BotDifficulty.Easy: return "KOLAY";
-                case BotDifficulty.Hard: return "ZOR";
-                default: return "ORTA";
+                case BotDifficulty.Easy: return "kolay";
+                case BotDifficulty.Hard: return "zor";
+                default: return "orta";
             }
         }
 

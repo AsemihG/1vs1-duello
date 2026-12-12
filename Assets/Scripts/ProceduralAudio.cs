@@ -20,6 +20,11 @@ namespace TacticalArena
         private AudioClip deagleReloadClip;
         private AudioClip dryFireClip;
         private AudioClip shellDropClip;
+        private AudioClip shellMetalClip;
+        private AudioClip shellDirtClip;
+        private AudioClip shellWoodClip;
+        private AudioClip weaponSwitchClip;
+        private AudioClip bulletWhizClip;
         private AudioClip headshotClip;
         private AudioClip bodyHitClip;
         private AudioClip killConfirmClip;
@@ -80,6 +85,11 @@ namespace TacticalArena
             deagleReloadClip = GenerateReload("Deagle_Reload", 1.08f, true);
             dryFireClip = GenerateDryFireClick("DryFire_Click");
             shellDropClip = GenerateShellDrop("Shell_Drop");
+            shellMetalClip = GenerateShellSurface("Shell_Metal", SurfaceType.Metal);
+            shellDirtClip = GenerateShellSurface("Shell_Dirt", SurfaceType.Dirt);
+            shellWoodClip = GenerateShellSurface("Shell_Wood", SurfaceType.Wood);
+            weaponSwitchClip = GenerateWeaponSwitch("Weapon_Switch");
+            bulletWhizClip = GenerateBulletWhiz("Bullet_Whiz");
             headshotClip = GenerateHeadshot("Headshot_Crit");
             bodyHitClip = GenerateFleshHit("Body_FleshHit");
             killConfirmClip = GenerateKillConfirm("Kill_Confirm", false);
@@ -619,9 +629,118 @@ namespace TacticalArena
             return clip;
         }
 
-        private void Play3DAt(AudioClip clip, Vector3 pos, float vol, float minDist, float maxDist, float pitchMin = 0.92f, float pitchMax = 1.08f)
+        private AudioClip GenerateShellSurface(string name, SurfaceType surf)
+        {
+            int sr = 44100;
+            float dur = surf == SurfaceType.Metal ? 0.24f : (surf == SurfaceType.Wood ? 0.14f : 0.10f);
+            int len = Mathf.FloorToInt(sr * dur);
+            float[] data = new float[len];
+            System.Random rng = new System.Random(name.GetHashCode());
+            float lp = 0f;
+            for (int i = 0; i < len; i++)
+            {
+                float t = i / (float)sr;
+                float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+                if (surf == SurfaceType.Metal)
+                {
+                    float ring = (Mathf.Sin(2f * Mathf.PI * 5200f * t) * 0.42f +
+                                  Mathf.Sin(2f * Mathf.PI * 7650f * t) * 0.30f +
+                                  Mathf.Sin(2f * Mathf.PI * 3420f * t) * 0.28f) * Mathf.Exp(-t * 24f);
+                    float ping = n * Mathf.Exp(-t * 140f) * 0.35f;
+                    data[i] = Mathf.Clamp(ring + ping, -1f, 1f);
+                }
+                else if (surf == SurfaceType.Wood)
+                {
+                    float tap = Mathf.Sin(2f * Mathf.PI * 1480f * t) * Mathf.Exp(-t * 58f) * 0.45f;
+                    float brass = Mathf.Sin(2f * Mathf.PI * 4850f * t) * Mathf.Exp(-t * 46f) * 0.28f;
+                    float body = Mathf.Sin(2f * Mathf.PI * 420f * t) * Mathf.Exp(-t * 42f) * 0.35f;
+                    data[i] = Mathf.Clamp(tap + brass + body, -1f, 1f);
+                }
+                else
+                {
+                    // Dirt / soft ground: muted grit thump + faint high brass tick
+                    lp += (n - lp) * 0.22f;
+                    float grit = lp * Mathf.Exp(-t * 52f) * 0.65f;
+                    float tick = Mathf.Sin(2f * Mathf.PI * 4600f * t) * Mathf.Exp(-t * 95f) * 0.18f;
+                    data[i] = Mathf.Clamp(grit + tick, -1f, 1f);
+                }
+            }
+            AudioClip clip = AudioClip.Create(name, len, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip GenerateWeaponSwitch(string name)
+        {
+            int sr = 44100;
+            int len = Mathf.FloorToInt(sr * 0.22f);
+            float[] data = new float[len];
+            System.Random rng = new System.Random(7331);
+            float lp = 0f;
+            for (int i = 0; i < len; i++)
+            {
+                float t = i / (float)sr;
+                float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp += (n - lp) * 0.28f;
+                // Cloth sling rustle + metallic bolt/safety click at 0.09s
+                float cloth = lp * Mathf.Sin(Mathf.Min(1f, t / 0.16f) * Mathf.PI) * 0.32f;
+                float click = 0f;
+                if (t >= 0.085f)
+                {
+                    float ct = t - 0.085f;
+                    click = (Mathf.Sin(2f * Mathf.PI * 1950f * ct) * 0.40f +
+                             Mathf.Sin(2f * Mathf.PI * 820f * ct) * 0.35f +
+                             n * 0.30f) * Mathf.Exp(-ct * 68f);
+                }
+                data[i] = Mathf.Clamp(cloth + click, -1f, 1f);
+            }
+            AudioClip clip = AudioClip.Create(name, len, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip GenerateBulletWhiz(string name)
+        {
+            int sr = 44100;
+            float dur = 0.20f;
+            int len = Mathf.FloorToInt(sr * dur);
+            float[] data = new float[len];
+            System.Random rng = new System.Random(4242);
+            float bp = 0f;
+            float lp = 0f;
+            float phase = 0f;
+            for (int i = 0; i < len; i++)
+            {
+                float t = i / (float)sr;
+                float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+                // Sharp supersonic snap at 0.015s + Doppler pitch-drop air whoosh
+                float crack = 0f;
+                if (t >= 0.012f && t < 0.048f)
+                {
+                    float ct = t - 0.012f;
+                    crack = SoftClip(n * Mathf.Exp(-ct * 135f) * 1.6f, 2.2f);
+                }
+                float whizFreq = Mathf.Lerp(3200f, 520f, Mathf.Clamp01(t / dur));
+                phase += (2f * Mathf.PI * whizFreq) / sr;
+                float env = Mathf.Sin(Mathf.Clamp01(t / dur) * Mathf.PI);
+                bp = bp * 0.72f + n * 0.28f;
+                lp += (bp - lp) * 0.35f;
+                float whiz = (lp * 0.55f + Mathf.Sin(phase) * 0.18f) * env;
+                data[i] = Mathf.Clamp(crack * 0.75f + whiz * 0.70f, -1f, 1f);
+            }
+            AudioClip clip = AudioClip.Create(name, len, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private void Play3DAt(AudioClip clip, Vector3 pos, float vol, float minDist, float maxDist, float pitchMin = 0.92f, float pitchMax = 1.08f, bool allowOcclusion = true)
         {
             if (clip == null || vol <= 0.001f) return;
+
+            int blockers = allowOcclusion ? CountAudioOccluders(pos) : 0;
+            if (blockers > 0)
+                vol *= blockers >= 2 ? 0.58f : 0.74f;
+
             GameObject go = new GameObject("Audio3D");
             go.transform.position = pos;
             AudioSource src = go.AddComponent<AudioSource>();
@@ -631,10 +750,43 @@ namespace TacticalArena
             src.maxDistance = maxDist;
             src.dopplerLevel = 0f;
             src.playOnAwake = false;
+
+            if (blockers > 0)
+            {
+                AudioLowPassFilter lpf = go.AddComponent<AudioLowPassFilter>();
+                lpf.cutoffFrequency = blockers >= 2 ? 780f : 1320f;
+                lpf.lowpassResonanceQ = 1.0f;
+            }
+
             float pitch = UnityEngine.Random.Range(pitchMin, pitchMax);
             src.pitch = pitch;
             src.PlayOneShot(clip, vol);
-            Destroy(go, (clip.length / Mathf.Max(0.5f, pitch)) + 0.1f);
+            Destroy(go, (clip.length / Mathf.Max(0.5f, pitch)) + 0.12f);
+        }
+
+        private static int CountAudioOccluders(Vector3 soundPos)
+        {
+            Camera cam = Camera.main;
+            if (cam == null) return 0;
+            Vector3 listenerPos = cam.transform.position;
+            Vector3 delta = soundPos - listenerPos;
+            float dist = delta.magnitude;
+            if (dist < 1.0f) return 0;
+
+            Vector3 dir = delta / dist;
+            RaycastHit[] hits = Physics.RaycastAll(listenerPos + dir * 0.35f, dir, dist - 0.70f, ~0, QueryTriggerInteraction.Ignore);
+            int blockers = 0;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider col = hits[i].collider;
+                if (col == null || col.isTrigger || col is CharacterController) continue;
+                int layer = col.gameObject.layer;
+                if (layer == WeaponSystem.ViewmodelLayer || layer == HumanCharacter.CorpseLayer) continue;
+                if (col.GetComponent<HitboxZone>() != null) continue;
+                blockers++;
+                if (blockers >= 2) break;
+            }
+            return blockers;
         }
         public void PlayWeaponShot(int weaponIdx)
         {
@@ -644,6 +796,11 @@ namespace TacticalArena
         }
 
         public void PlayKarambit(bool inspect) => Play(inspect ? "knife_inspect" : "knife_swing", karambitClip, (inspect ? 0.65f : 0.55f) * weaponVol, 0.95f, 1.06f);
+        public void PlayWeaponSwitch(int weaponIdx)
+        {
+            if (weaponIdx == 2) PlayKarambit(false);
+            else Play("weapon_switch", weaponSwitchClip, 0.45f * weaponVol, 0.94f, 1.08f);
+        }
         public void PlayDryFire() => Play("dry_fire", dryFireClip, 0.62f * weaponVol, 0.96f, 1.04f);
         public void PlayShellDrop() => Play("shell_drop", shellDropClip, 0.28f * weaponVol, 0.90f, 1.12f);
         public void PlayHeadshot() => Play("headshot", headshotClip, 0.75f * weaponVol, 0.96f, 1.05f);
@@ -695,6 +852,61 @@ namespace TacticalArena
 
         public void PlayGlassShatterAt(Vector3 pos) => Play3DAt(Recorded("glass_shatter", glassShatterClip), pos, 0.90f * envVol, 3.0f, 40f, 0.94f, 1.06f);
         public void PlayTireHissAt(Vector3 pos) => Play3DAt(Recorded("tire_hiss", tireHissClip), pos, 0.86f * envVol, 2.5f, 34f, 0.94f, 1.06f);
+
+        public void PlayReloadAt(int weaponIdx, Vector3 pos)
+        {
+            string key = weaponIdx == 1 ? "deagle_reload" : "ak_reload";
+            AudioClip fallback = weaponIdx == 1 ? deagleReloadClip : akReloadClip;
+            Play3DAt(Recorded(key, fallback), pos, 0.72f * weaponVol, 2.2f, 22f, 0.96f, 1.04f);
+        }
+
+        public void PlayWeaponSwitchAt(int weaponIdx, Vector3 pos)
+        {
+            if (weaponIdx == 2)
+                Play3DAt(Recorded("knife_swing", karambitClip), pos, 0.52f * weaponVol, 1.8f, 16f, 0.94f, 1.06f);
+            else
+                Play3DAt(Recorded("weapon_switch", weaponSwitchClip), pos, 0.54f * weaponVol, 1.8f, 18f, 0.92f, 1.08f);
+        }
+
+        public void PlayLandingAt(Vector3 pos, SurfaceType surface = SurfaceType.Dirt)
+        {
+            Play3DAt(Recorded("land", landClip), pos, 0.68f * envVol, 2.2f, 24f, 0.88f, 1.08f);
+        }
+
+        public void PlayBulletWhizAt(Vector3 closestPoint, float distToListener)
+        {
+            float proximity = Mathf.Clamp01(1f - distToListener / 2.8f);
+            float vol = Mathf.Lerp(0.28f, 0.85f, proximity) * weaponVol;
+            Play3DAt(Recorded("bullet_whiz", bulletWhizClip), closestPoint, vol, 1.5f, 10f, 0.88f, 1.16f, allowOcclusion: false);
+        }
+
+        public void PlayShellBounceAt(SurfaceType surface, Vector3 pos, float impactSpeed)
+        {
+            float strength = Mathf.Clamp(impactSpeed / 3.2f, 0.25f, 1.0f);
+            AudioClip clip;
+            float baseVol;
+            switch (surface)
+            {
+                case SurfaceType.Metal:
+                case SurfaceType.Glass:
+                    clip = Recorded("shell_metal", shellMetalClip);
+                    baseVol = 0.42f;
+                    break;
+                case SurfaceType.Stone:
+                    clip = Recorded("shell_drop", shellDropClip);
+                    baseVol = 0.36f;
+                    break;
+                case SurfaceType.Wood:
+                    clip = Recorded("shell_wood", shellWoodClip);
+                    baseVol = 0.34f;
+                    break;
+                default:
+                    clip = Recorded("shell_dirt", shellDirtClip);
+                    baseVol = 0.30f;
+                    break;
+            }
+            Play3DAt(clip, pos, baseVol * strength * envVol, 1.2f, 12f, 0.88f, 1.18f);
+        }
 
         public void PlayFootstep(SurfaceType surface = SurfaceType.Dirt, bool isLanding = false)
         {

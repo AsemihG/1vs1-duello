@@ -43,6 +43,7 @@ namespace TacticalArena
         private float killBadgeTimer;
         private RectTransform radarEnemyDot;
         private Image radarEnemyImg;
+        private Text pickupPrompt;
 
         private RectTransform killfeed;
         private readonly List<(GameObject go, float expire)> killfeedItems = new List<(GameObject, float)>();
@@ -69,6 +70,7 @@ namespace TacticalArena
             BuildDamageDirection(live);
             BuildKillBadge(live);
             BuildRadar(live);
+            pickupPrompt = OnScene(Body(At(live, "PickupPrompt", BottomCenter, 0, 112, 520, 42), "", 24, TextAnchor.MiddleCenter));
             BuildHealth(live);
             BuildWeapons(live);
 
@@ -314,6 +316,16 @@ namespace TacticalArena
 
             int active = weapons.ActiveWeapon;
             if (active != shownWeapon) ArrangeWeapons(active);
+            for (int i = 0; i < 3; i++)
+                if (weaponRows[i] != null) weaponRows[i].gameObject.SetActive(weapons.HasWeapon[i]);
+
+            if (pickupPrompt != null)
+            {
+                if (weapons.NearbyPickup != null)
+                    pickupPrompt.text = $"[E] {weapons.NearbyPickup.DisplayName} al ({weapons.NearbyPickup.Ammo}/{weapons.NearbyPickup.MaxMag})";
+                else
+                    pickupPrompt.text = "";
+            }
 
             bool knife = active == 2, reloading = weapons.IsReloading;
             ammoText.enabled = magText.enabled = !knife && !reloading;
@@ -337,8 +349,14 @@ namespace TacticalArena
                 ammoText.color = cur <= Mathf.Max(2, max / 5) ? Danger : Color.white;
             }
 
-            float dynGap = (!player.IsGrounded ? 10f : (player.CurrentMoveSpeed > 0.2f ? (player.IsSlowWalking || player.IsCrouching ? 2f : 6f) : 0f)) + weapons.VisualRecoilPitch * 2.5f;
+            float dynGap = (!player.IsGrounded ? 10f : (player.CurrentMoveSpeed > 0.35f ? (player.IsSlowWalking || player.IsCrouching ? 2f : 6f) : 0f)) + weapons.VisualRecoilPitch * 2.5f;
             ApplyCrosshairVisuals(dynGap);
+            if (hudCrosshair != null)
+            {
+                hudCrosshair.Root.anchoredPosition = settings.FollowRecoil
+                    ? new Vector2(weapons.VisualRecoilYaw * 15f, weapons.VisualRecoilPitch * 15f)
+                    : Vector2.zero;
+            }
         }
 
         /// <summary>The weapon in hand is large and next to the ammo, the other two are small above it.</summary>

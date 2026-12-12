@@ -40,6 +40,11 @@ namespace TacticalArena
         private float walkPhase;
         private float stepTimer;
         private int weaponIdx;
+        private int botAmmo;
+        private float botReloadTimer;
+        private float tagTimer;
+        private float tagSpeedMult = 1f;
+        private bool wasGrounded = true;
         private bool isCrouching;
         private Vector3 waypoint;
 
@@ -99,9 +104,20 @@ namespace TacticalArena
             decisionTimer = 0.2f;
             crouchTimer = 0f;
             isCrouching = false;
+            wasGrounded = true;
+            tagTimer = 0f;
+            tagSpeedMult = 1f;
+            botReloadTimer = 0f;
             weaponIdx = UnityEngine.Random.value < 0.35f ? 1 : 0;
+            botAmmo = weaponIdx == 1 ? 7 : 30;
             Character.gameObject.SetActive(true);
             PickWaypoint(null);
+        }
+
+        public void ApplyTagging(float duration = 0.32f, float speedMult = 0.52f)
+        {
+            tagTimer = Mathf.Max(tagTimer, duration);
+            tagSpeedMult = Mathf.Min(tagSpeedMult, speedMult);
         }
 
         private void PickWaypoint(Transform playerTf)
@@ -194,8 +210,16 @@ namespace TacticalArena
                 else move = toWp;
             }
 
+            if (tagTimer > 0f)
+            {
+                tagTimer = Mathf.Max(0f, tagTimer - dt);
+                if (tagTimer <= 0f) tagSpeedMult = 1f;
+            }
+
             float moveAmt = 0f;
             float spd = isCrouching ? moveSpeed * 0.55f : moveSpeed;
+            if (tagTimer > 0f)
+                spd *= Mathf.Lerp(1f, tagSpeedMult, Mathf.Clamp01(tagTimer / 0.32f));
             if (move.sqrMagnitude > 0.001f)
             {
                 move.Normalize();
@@ -213,15 +237,26 @@ namespace TacticalArena
                 }
             }
 
+            if (!wasGrounded && cc.isGrounded && verticalVel < -3.2f)
+                ProceduralAudio.Instance?.PlayLandingAt(transform.position, DetectGroundSurface());
+            wasGrounded = cc.isGrounded;
+
             if (cc.isGrounded && verticalVel < 0f) verticalVel = -2f;
             verticalVel += -18f * dt;
             cc.Move((move * spd + Vector3.up * verticalVel) * dt);
 
             Character.UpdatePose(isCrouching, walkPhase, moveAmt, weaponIdx, pitchDeg, 0f);
 
-            // Shoot
+            // Reload & Shoot
+            if (botReloadTimer > 0f)
+            {
+                botReloadTimer -= dt;
+                if (botReloadTimer <= 0f)
+                    botAmmo = weaponIdx == 1 ? 7 : 30;
+            }
+
             fireTimer = Mathf.Max(0f, fireTimer - dt);
-            if (hasLOS || (wallbangCover && blockedByPenetrable && UnityEngine.Random.value < 0.35f))
+            if (botReloadTimer <= 0f && (hasLOS || (wallbangCover && blockedByPenetrable && UnityEngine.Random.value < 0.35f)))
             {
                 seenTimer += dt;
                 if (seenTimer >= reactionTime && fireTimer <= 0f && player.IsAlive)
@@ -237,6 +272,12 @@ namespace TacticalArena
                     );
                     Vector3 shotDir = spreadRot * (toPlayer / Mathf.Max(0.01f, dist));
                     FireAtPlayer(eyePos, shotDir);
+                    botAmmo--;
+                    if (botAmmo <= 0)
+                    {
+                        botReloadTimer = weaponIdx == 1 ? 1.1f : 1.4f;
+                        ProceduralAudio.Instance?.PlayReloadAt(weaponIdx, transform.position + Vector3.up * 1.3f);
+                    }
                 }
             }
             else
@@ -260,6 +301,7 @@ namespace TacticalArena
         private void FireAtPlayer(Vector3 origin, Vector3 dir)
         {
             ProceduralAudio.Instance?.PlayWeaponShotAt(weaponIdx, origin);
+            WeaponFX?.SpawnWorldShellCasing(origin + transform.right * 0.22f + transform.forward * 0.35f - Vector3.up * 0.18f, transform.right, Vector3.up, weaponIdx == 1);
             OnBotFired?.Invoke(transform.position);
 
             RaycastHit[] hits = Physics.RaycastAll(origin, dir, 95f, ~0, QueryTriggerInteraction.Collide);
@@ -268,6 +310,7 @@ namespace TacticalArena
             Vector3 endPoint = origin + dir * 55f;
             float dmgMult = 1f;
             bool wallbanged = false;
+            bool hitLocalPlayer = false;
 
             for (int i = 0; i < hits.Length; i++)
             {
@@ -279,6 +322,7 @@ namespace TacticalArena
                 {
                     if (hz.OwnerId == "enemy") continue;
                     endPoint = hit.point;
+                    hitLocalPlayer = true;
                     float dmg = HitboxZone.GetBaseDamage(hz.Zone) * dmgMult;
                     hz.OnZoneHit?.Invoke(dmg, hz.Zone, wallbanged);
                     break;
@@ -296,6 +340,7 @@ namespace TacticalArena
                 if (pen != null)
                 {
                     WeaponFX?.SpawnBulletHole(hit.point, hit.normal);
+                    WeaponFX?.SpawnSurfaceImpactFX(hit.point, hit.normal, SurfaceType.Wood);
                     ProceduralAudio.Instance?.PlaySurfaceHitAt(SurfaceType.Wood, hit.point, 0.7f);
                     dmgMult = pen.DamageMultiplier;
                     wallbanged = true;
@@ -304,12 +349,16 @@ namespace TacticalArena
 
                 WeaponFX?.SpawnBulletHole(hit.point, hit.normal);
                 SurfaceMaterial sm = hit.collider.GetComponent<SurfaceMaterial>() ?? hit.collider.GetComponentInParent<SurfaceMaterial>();
-                ProceduralAudio.Instance?.PlaySurfaceHitAt(sm != null ? sm.Surface : SurfaceType.Stone, hit.point, 0.65f);
+                SurfaceType surf = sm != null ? sm.Surface : SurfaceType.Stone;
+                WeaponFX?.SpawnSurfaceImpactFX(hit.point, hit.normal, surf);
+                ProceduralAudio.Instance?.PlaySurfaceHitAt(surf, hit.point, 0.65f);
                 endPoint = hit.point;
                 break;
             }
 
             WeaponFX?.SpawnTracer(origin + dir * 0.5f, endPoint, new Color(1f, 0.35f, 0.35f));
+            if (!hitLocalPlayer && Camera.main != null)
+                GameManager.TryPlayBulletWhiz(origin, endPoint, Camera.main.transform.position);
         }
     }
 }

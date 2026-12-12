@@ -409,6 +409,13 @@ namespace TacticalArena
             rb.mass = 3f;
             rb.linearVelocity = push * 0.3f + Vector3.up * 0.6f;
             rb.angularVelocity = UnityEngine.Random.insideUnitSphere * 2f;
+
+            if (held == akMesh || held == deagleMesh)
+            {
+                int wIdx = held == akMesh ? 0 : 1;
+                DroppedWeaponPickup pickup = drop.AddComponent<DroppedWeaponPickup>();
+                pickup.Initialize(wIdx, wIdx == 0 ? 30 : 7);
+            }
         }
 
         // --- MODELS (shared with the first-person view) ---

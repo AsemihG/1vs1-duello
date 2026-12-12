@@ -24,6 +24,7 @@ namespace TacticalArena
         public float Pitch { get; private set; }
 
         public Action<float, HitZoneType, bool> OnPlayerDamaged;
+        public Action<SurfaceType> OnPlayerLanded;
 
         private CharacterController cc;
         private Vector3 planarVel;
@@ -32,6 +33,10 @@ namespace TacticalArena
         private bool crouchToggled;
         private float stepTimer;
         private bool wasGrounded = true;
+        private float tagTimer;
+        private float tagSpeedMult = 1f;
+        private float aimPunchPitch;
+        private float aimPunchYaw;
 
         private Transform headColTf, bodyColTf, legsColTf;
 
@@ -90,12 +95,30 @@ namespace TacticalArena
             verticalVel = 0f;
             stepTimer = 0f;
             wasGrounded = true;
+            tagTimer = 0f;
+            tagSpeedMult = 1f;
+            aimPunchPitch = 0f;
+            aimPunchYaw = 0f;
             Health = 100f;
             IsAlive = true;
             IsCrouching = false;
             crouchToggled = false;
             eyeHeight = 1.62f;
             if (Weapons != null) Weapons.ResetRound();
+        }
+
+        public void ApplyTagging(float duration = 0.32f, float speedMult = 0.52f)
+        {
+            tagTimer = Mathf.Max(tagTimer, duration);
+            tagSpeedMult = Mathf.Min(tagSpeedMult, speedMult);
+            planarVel *= Mathf.Clamp(speedMult + 0.12f, 0.45f, 0.85f);
+        }
+
+        public void ApplyAimPunch(HitZoneType zone)
+        {
+            float strength = zone == HitZoneType.Head ? 2.6f : (zone == HitZoneType.Body ? 1.15f : 0.65f);
+            aimPunchPitch = Mathf.Clamp(aimPunchPitch + strength, -6f, 6f);
+            aimPunchYaw = Mathf.Clamp(aimPunchYaw + UnityEngine.Random.Range(-strength * 0.55f, strength * 0.55f), -4f, 4f);
         }
 
         public void Tick(float dt, bool canControl)
@@ -115,7 +138,15 @@ namespace TacticalArena
                 if (Mathf.Abs(scroll) > 0.1f && Weapons != null)
                 {
                     int dir = scroll < 0 ? 1 : -1;
-                    Weapons.SwitchWeapon((Weapons.ActiveWeapon + dir + 3) % 3);
+                    for (int step = 1; step <= 3; step++)
+                    {
+                        int next = (Weapons.ActiveWeapon + dir * step + 3) % 3;
+                        if (Weapons.HasWeapon[next])
+                        {
+                            Weapons.SwitchWeapon(next);
+                            break;
+                        }
+                    }
                 }
             }
 
@@ -159,6 +190,8 @@ namespace TacticalArena
                     if (IsKeyPressed(Settings.Weapon3)) Weapons.SwitchWeapon(2);
                     if (IsKeyPressed(Settings.Reload)) Weapons.StartReload();
                     if (IsKeyPressed(Settings.Inspect)) Weapons.TriggerInspect();
+                    if (kb != null && kb.gKey.wasPressedThisFrame) Weapons.DropActiveWeapon();
+                    if (kb != null && kb.eKey.wasPressedThisFrame) Weapons.TryPickupWeapon();
                 }
             }
 
@@ -166,26 +199,39 @@ namespace TacticalArena
             Vector3 right = Quaternion.Euler(0f, Yaw, 0f) * Vector3.right;
             Vector3 moveDir = (fwd * MoveFwdInput + right * MoveRightInput);
 
+            if (tagTimer > 0f)
+            {
+                tagTimer = Mathf.Max(0f, tagTimer - dt);
+                if (tagTimer <= 0f) tagSpeedMult = 1f;
+            }
+
             float targetSpeed = 0f;
             Vector3 desiredVel = Vector3.zero;
             if (moveDir.sqrMagnitude > 0.001f)
             {
                 moveDir.Normalize();
-                targetSpeed = (Weapons != null && Weapons.ActiveWeapon == 2) ? 5.0f : 4.4f;
-                if (IsCrouching) targetSpeed = 2.2f;
-                else if (IsSlowWalking) targetSpeed = 2.1f;
+                // CS2-style weapon movement weights: AK-47 slowest, Deagle medium, Karambit fastest
+                int wIdx = Weapons != null ? Weapons.ActiveWeapon : 0;
+                targetSpeed = wIdx == 2 ? 5.05f : (wIdx == 1 ? 4.55f : 4.15f);
+                if (IsCrouching) targetSpeed = 2.15f;
+                else if (IsSlowWalking) targetSpeed = 2.05f;
+                if (tagTimer > 0f)
+                    targetSpeed *= Mathf.Lerp(1f, tagSpeedMult, Mathf.Clamp01(tagTimer / 0.32f));
                 desiredVel = moveDir * targetSpeed;
             }
 
-            // Crisp tactical FPS acceleration & ground friction (grounded weight, never slippery)
-            float accelRate = cc.isGrounded ? (desiredVel.sqrMagnitude > 0.01f ? 18f : 16f) : 4.5f;
+            // Crisp CS2 tactical acceleration + snappy counter-strafe braking
+            bool counterStrafing = cc.isGrounded && desiredVel.sqrMagnitude > 0.01f && Vector3.Dot(planarVel, desiredVel) < -0.1f;
+            float accelRate = cc.isGrounded ? (counterStrafing ? 28f : (desiredVel.sqrMagnitude > 0.01f ? 18f : 16f)) : 4.5f;
             planarVel = Vector3.MoveTowards(planarVel, desiredVel, accelRate * 4.5f * dt);
             CurrentMoveSpeed = planarVel.magnitude;
 
             bool landedThisFrame = !wasGrounded && cc.isGrounded;
             if (landedThisFrame && verticalVel < -3.2f)
             {
-                ProceduralAudio.Instance?.PlayFootstep(DetectGroundSurface(), true);
+                SurfaceType landSurf = DetectGroundSurface();
+                ProceduralAudio.Instance?.PlayFootstep(landSurf, true);
+                OnPlayerLanded?.Invoke(landSurf);
             }
             wasGrounded = cc.isGrounded;
 
@@ -210,9 +256,11 @@ namespace TacticalArena
                 stepTimer = Mathf.Min(stepTimer, 0.12f);
             }
 
-            // Camera rotation includes deterministic visual recoil only (no walking shake or tilt)
-            float recP = Weapons != null ? Weapons.VisualRecoilPitch : 0f;
-            float recY = Weapons != null ? Weapons.VisualRecoilYaw : 0f;
+            // Camera rotation includes deterministic visual recoil & brief hit aim-punch (zero walking bob!)
+            aimPunchPitch = Mathf.Lerp(aimPunchPitch, 0f, dt * 13f);
+            aimPunchYaw = Mathf.Lerp(aimPunchYaw, 0f, dt * 13f);
+            float recP = (Weapons != null ? Weapons.VisualRecoilPitch : 0f) + aimPunchPitch;
+            float recY = (Weapons != null ? Weapons.VisualRecoilYaw : 0f) + aimPunchYaw;
             PlayerCamera.transform.localPosition = new Vector3(0f, eyeHeight, 0f);
             PlayerCamera.transform.rotation = Quaternion.Euler(Mathf.Clamp(Pitch - recP, -85f, 85f), Yaw + recY, 0f);
 

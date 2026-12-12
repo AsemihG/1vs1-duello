@@ -304,6 +304,7 @@ namespace TacticalArena
             SliderRow(p, "Opaklık", ref y, 25, 100, true, () => settings.CrosshairOpacity, v => settings.CrosshairOpacity = (int)v, Percent);
             SwitchRow(p, "Merkez nokta", ref y, () => settings.CrosshairDot, v => settings.CrosshairDot = v);
             SwitchRow(p, "Hareket ederken açılsın", ref y, () => settings.CrosshairDynamic, v => settings.CrosshairDynamic = v);
+            SwitchRow(p, "Geri tepmeyi takip et", ref y, () => settings.FollowRecoil, v => settings.FollowRecoil = v);
         }
 
         private void BuildGameplayTab(Transform p)

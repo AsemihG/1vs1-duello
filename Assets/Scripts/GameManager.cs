@@ -141,7 +141,24 @@ namespace TacticalArena
             ui.OnQuitGame = QuitGame;
 
             player.OnPlayerDamaged = OnLocalPlayerHit;
+            player.OnPlayerLanded = (surf) =>
+            {
+                if (currentMode == GameMode.Lan && net.IsConnected)
+                    net.Send(new NetPacket { type = "land", zone = (int)surf });
+            };
             bot.OnBotFired = (_) => lastEnemyShotTime = Time.time;
+
+            weapons.OnLocalWeaponSwitched = (wIdx) =>
+            {
+                if (currentMode == GameMode.Lan && net.IsConnected)
+                    net.Send(new NetPacket { type = "equip", weapon = wIdx });
+            };
+
+            weapons.OnLocalReloadStarted = (wIdx) =>
+            {
+                if (currentMode == GameMode.Lan && net.IsConnected)
+                    net.Send(new NetPacket { type = "reload", weapon = wIdx });
+            };
 
             weapons.OnLocalHitEnemy = (zone, dmg, wb) =>
             {
@@ -307,6 +324,7 @@ namespace TacticalArena
         {
             if (currentMode != GameMode.Bot || !bot.IsAlive || roundOver) return;
             bot.Health = Mathf.Max(0f, bot.Health - dmg);
+            bot.ApplyTagging(0.32f, zone == HitZoneType.Legs ? 0.44f : 0.54f);
             if (bot.Health <= 0f)
             {
                 bot.IsAlive = false;
@@ -334,6 +352,8 @@ namespace TacticalArena
         {
             if (!player.IsAlive || roundOver) return;
             player.Health = Mathf.Max(0f, player.Health - dmg);
+            player.ApplyTagging(0.32f, zone == HitZoneType.Legs ? 0.44f : 0.54f);
+            player.ApplyAimPunch(zone);
             ui.TriggerDamageFlash();
             if (enemyCharacter != null && player.PlayerCamera != null)
             {
@@ -378,8 +398,13 @@ namespace TacticalArena
             {
                 lastEnemyShotTime = Time.time;
                 Vector3 shotPos = new Vector3(pkt.sx, pkt.sy, pkt.sz);
+                Vector3 endPos = new Vector3(pkt.ex, pkt.ey, pkt.ez);
                 audioSys.PlayWeaponShotAt(pkt.weapon, shotPos);
-                weapons.SpawnTracer(shotPos, new Vector3(pkt.ex, pkt.ey, pkt.ez), pkt.wallbang ? new Color(1f, 0.55f, 0.15f) : new Color(1f, 0.35f, 0.35f));
+                if (pkt.weapon != 2 && enemyCharacter != null)
+                    weapons.SpawnWorldShellCasing(shotPos, enemyCharacter.transform.right, Vector3.up, pkt.weapon == 1);
+                weapons.SpawnTracer(shotPos, endPos, pkt.wallbang ? new Color(1f, 0.55f, 0.15f) : new Color(1f, 0.35f, 0.35f));
+                if (pkt.weapon != 2 && player != null && player.PlayerCamera != null)
+                    TryPlayBulletWhiz(shotPos, endPos, player.PlayerCamera.transform.position);
                 if (pkt.hPts != null && pkt.hNorms != null)
                 {
                     int cnt = Mathf.Min(pkt.hPts.Length, pkt.hNorms.Length) / 3;
@@ -410,10 +435,38 @@ namespace TacticalArena
                 ui.AddKill(localName, enemyName, weapons.ActiveWeapon, true, z, pkt.wallbang);
                 EndRound(true, hs && !pkt.wallbang);
             }
+            else if (pkt.type == "reload")
+            {
+                if (enemyCharacter != null)
+                    audioSys.PlayReloadAt(pkt.weapon, enemyCharacter.transform.position + Vector3.up * 1.3f);
+            }
+            else if (pkt.type == "equip")
+            {
+                if (enemyCharacter != null)
+                    audioSys.PlayWeaponSwitchAt(pkt.weapon, enemyCharacter.transform.position + Vector3.up * 1.3f);
+            }
+            else if (pkt.type == "land")
+            {
+                if (enemyCharacter != null)
+                    audioSys.PlayLandingAt(enemyCharacter.transform.position, (SurfaceType)pkt.zone);
+            }
             else if (pkt.type == "round_reset")
             {
                 StartRound(true);
             }
+        }
+
+        public static void TryPlayBulletWhiz(Vector3 start, Vector3 end, Vector3 listenerPos)
+        {
+            Vector3 ab = end - start;
+            float lenSq = ab.sqrMagnitude;
+            if (lenSq < 4.0f) return;
+            float t = Mathf.Clamp01(Vector3.Dot(listenerPos - start, ab) / lenSq);
+            if (t < 0.08f) return; // Don't whiz right at shooter's muzzle
+            Vector3 closest = start + ab * t;
+            float dist = Vector3.Distance(closest, listenerPos);
+            if (dist >= 0.25f && dist <= 2.75f)
+                ProceduralAudio.Instance?.PlayBulletWhizAt(closest, dist);
         }
 
         private void EndRound(bool won, bool headshot)

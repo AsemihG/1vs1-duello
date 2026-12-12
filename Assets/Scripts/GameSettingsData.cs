@@ -50,6 +50,7 @@ namespace TacticalArena
         public int CrosshairOpacity = 100;
         public bool CrosshairDot = true;
         public bool CrosshairDynamic = true;
+        public bool FollowRecoil = false;
 
         private const string PrefKey = "TacticalArena_Settings_V1";
 

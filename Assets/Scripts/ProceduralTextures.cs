@@ -129,5 +129,111 @@ namespace TacticalArena
             tex.Apply();
             return tex;
         }
+
+        public static Texture2D GenerateMuzzleFlashTexture(int size = 128)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            float center = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - center) / center;
+                    float dy = (y - center) / center;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (r >= 1f)
+                    {
+                        tex.SetPixel(x, y, Color.clear);
+                        continue;
+                    }
+
+                    float angle = Mathf.Atan2(dy, dx);
+                    // 5 organic tapered flame spikes + subtle secondary rays
+                    float spikes = Mathf.Pow(Mathf.Abs(Mathf.Cos(angle * 2.5f + 0.3f)), 3.2f);
+                    float subSpikes = Mathf.Pow(Mathf.Abs(Mathf.Sin(angle * 4.0f - 0.5f)), 4.5f) * 0.45f;
+                    float noise = Mathf.PerlinNoise(x * 0.14f + 3.1f, y * 0.14f + 7.4f) * 0.18f;
+                    float maxR = Mathf.Clamp(0.28f + spikes * 0.56f + subSpikes * 0.24f + noise, 0.18f, 0.96f);
+
+                    float core = Mathf.Exp(-r * r * 14f);
+                    float flame = Mathf.Clamp01(1f - r / maxR);
+                    flame = flame * flame;
+                    float edgeFade = Mathf.Clamp01((1f - r) * 3.5f);
+
+                    float alpha = Mathf.Clamp01((core * 0.95f + flame * 0.72f) * edgeFade);
+                    // Hot white-yellow core fading into warm orange flame tips
+                    Color col = Color.Lerp(new Color(1f, 0.52f, 0.12f, alpha), new Color(1f, 0.97f, 0.82f, alpha), Mathf.Clamp01(core * 1.3f + flame * 0.35f));
+                    tex.SetPixel(x, y, col);
+                }
+            }
+            tex.Apply();
+            return tex;
+        }
+
+        public static Texture2D GenerateKarambitFadeTexture(int size = 128)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            Color darkGrip = new Color(0.11f, 0.12f, 0.15f);
+            Color deepBlue = new Color(0.24f, 0.30f, 0.92f);
+            Color violet = new Color(0.68f, 0.22f, 0.86f);
+            Color hotPink = new Color(0.98f, 0.26f, 0.66f);
+            Color goldTip = new Color(1.00f, 0.72f, 0.42f);
+
+            for (int y = 0; y < size; y++)
+            {
+                float v = y / (float)(size - 1);
+                for (int x = 0; x < size; x++)
+                {
+                    float u = x / (float)(size - 1);
+                    float t = Mathf.Clamp01(u * 0.72f + v * 0.28f);
+                    float sheen = Mathf.PerlinNoise(u * 6f, v * 6f) * 0.08f;
+                    Color c;
+                    if (t < 0.22f)
+                        c = Color.Lerp(darkGrip, deepBlue, t / 0.22f);
+                    else if (t < 0.50f)
+                        c = Color.Lerp(deepBlue, violet, (t - 0.22f) / 0.28f);
+                    else if (t < 0.82f)
+                        c = Color.Lerp(violet, hotPink, (t - 0.50f) / 0.32f);
+                    else
+                        c = Color.Lerp(hotPink, goldTip, (t - 0.82f) / 0.18f);
+                    c.r = Mathf.Clamp01(c.r + sheen);
+                    c.g = Mathf.Clamp01(c.g + sheen * 0.5f);
+                    c.b = Mathf.Clamp01(c.b + sheen);
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            return tex;
+        }
+
+        public static Texture2D GenerateDeagleMintTexture(int size = 128)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Repeat;
+            Color mintLight = new Color(0.60f, 0.89f, 0.86f);
+            Color mintMid = new Color(0.36f, 0.74f, 0.72f);
+            Color tealDeep = new Color(0.18f, 0.48f, 0.52f);
+            Color goldAccent = new Color(0.86f, 0.68f, 0.28f);
+
+            for (int y = 0; y < size; y++)
+            {
+                float v = y / (float)(size - 1);
+                for (int x = 0; x < size; x++)
+                {
+                    float u = x / (float)(size - 1);
+                    float n1 = Mathf.PerlinNoise(u * 5.5f + 1.2f, v * 5.5f + 2.7f);
+                    float n2 = Mathf.PerlinNoise(u * 14f, v * 14f);
+                    Color c = Color.Lerp(tealDeep, mintLight, Mathf.Clamp01(n1 * 0.85f + n2 * 0.25f));
+                    if (Mathf.Abs(v - 0.12f) < 0.03f || Mathf.Abs(v - 0.88f) < 0.025f)
+                        c = Color.Lerp(c, goldAccent, 0.65f);
+                    else if (n1 > 0.68f)
+                        c = Color.Lerp(c, mintMid, 0.35f);
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            return tex;
+        }
     }
 }

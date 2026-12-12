@@ -12,15 +12,20 @@ namespace TacticalArena
         public Camera PlayerCamera;
         public GameSettingsData Settings;
         public int ActiveWeapon { get; private set; } = 0; // 0=AK47, 1=Deagle, 2=Karambit
+        public bool[] HasWeapon { get; private set; } = { true, true, true };
         public int[] Ammo { get; private set; } = { 30, 7, 0 };
         public readonly int[] MagSizes = { 30, 7, 0 };
         public bool IsReloading { get; private set; }
+        public bool IsEquipping => equipTimer > 0f;
         public float ReloadProgress => IsReloading ? 1f - reloadTimer / reloadDuration : 0f;
         public float VisualRecoilPitch { get; private set; }
         public float VisualRecoilYaw { get; private set; }
+        public DroppedWeaponPickup NearbyPickup { get; private set; }
 
         public Action<HitZoneType, float, bool> OnLocalHitEnemy;
         public Action<Vector3, Vector3, bool, List<Vector3>, List<Vector3>> OnLocalShotFired;
+        public Action<int> OnLocalWeaponSwitched;
+        public Action<int> OnLocalReloadStarted;
 
         // Deterministic learnable AK-47 spray pattern: (pitchUpDeg, yawSideDeg)
         private static readonly Vector2[] AkPattern =
@@ -44,9 +49,13 @@ namespace TacticalArena
             new Vector2(6.50f,  0.45f)
         };
 
-        // First-person rest positions of the weapons, relative to the camera.
-        private static readonly Vector3 AkHip = new Vector3(0.235f, -0.205f, 0.42f);
-        private static readonly Vector3 DeagleHip = new Vector3(0.195f, -0.165f, 0.47f);
+        // First-person rest positions & CS2-style angles of the weapons, relative to the camera.
+        private static readonly Vector3 AkHip = new Vector3(0.165f, -0.168f, 0.34f);
+        private static readonly Vector3 AkBaseRot = new Vector3(0.5f, -2.5f, 0f);
+        private static readonly Vector3 DeagleHip = new Vector3(0.140f, -0.130f, 0.41f);
+        private static readonly Vector3 DeagleBaseRot = new Vector3(1.5f, -5.0f, 0.5f);
+        private static readonly Vector3 KarambitHip = new Vector3(0.24f, -0.20f, 0.40f);
+        private static readonly Vector3 KarambitBaseRot = new Vector3(-4f, -10f, 4f);
 
         private Transform viewmodelRoot;
         private GameObject akRig, deagleRig, karambitRig;
@@ -62,6 +71,8 @@ namespace TacticalArena
         private float dryFireCooldown;
         private float reloadTimer;
         private float reloadDuration = 1.4f;
+        private float equipTimer;
+        private float equipDuration = 0.85f;
         private int sprayIdx;
         private float sprayResetTimer;
         private float recoilPos;
@@ -80,7 +91,11 @@ namespace TacticalArena
         private Material woodChipMat;
         private Material dirtPuffMat;
         private Material stoneDustMat;
+        private Material glassShardMat;
+        private Material rubberChipMat;
+        private PhysicsMaterial shellPhysMat;
         private readonly Queue<GameObject> bulletHoles = new Queue<GameObject>();
+        private readonly Queue<GameObject> activeShells = new Queue<GameObject>();
         private Material tracerMat;
         private Material brassMat;
 
@@ -108,13 +123,23 @@ namespace TacticalArena
             bulletHoleMat = CreateTransparentDecalMaterial(safeUnlit, ProceduralTextures.GenerateBulletHoleTexture(64));
             knifeSlashMat = CreateTransparentDecalMaterial(safeUnlit, ProceduralTextures.GenerateKnifeSlashTexture(64));
             bloodMat = ProceduralTextures.CreateUrpLitMaterial(new Color(0.55f, 0.03f, 0.03f), null, null, 0.65f, 0.05f, Vector2.one);
-            sparkMat = new Material(safeUnlit) { color = new Color(1f, 0.82f, 0.25f) };
-            woodChipMat = ProceduralTextures.CreateUrpLitMaterial(new Color(0.58f, 0.34f, 0.14f), null, null, 0.15f, 0f, Vector2.one);
-            dirtPuffMat = ProceduralTextures.CreateUrpLitMaterial(new Color(0.36f, 0.28f, 0.18f), null, null, 0.08f, 0f, Vector2.one);
-            stoneDustMat = ProceduralTextures.CreateUrpLitMaterial(new Color(0.76f, 0.70f, 0.60f), null, null, 0.10f, 0f, Vector2.one);
+            sparkMat = new Material(safeUnlit) { color = new Color(1f, 0.84f, 0.28f) };
+            woodChipMat = ProceduralTextures.CreateUrpLitMaterial(new Color(0.62f, 0.38f, 0.16f), null, null, 0.12f, 0f, Vector2.one);
+            dirtPuffMat = ProceduralTextures.CreateUrpLitMaterial(new Color(0.42f, 0.33f, 0.22f), null, null, 0.05f, 0f, Vector2.one);
+            stoneDustMat = ProceduralTextures.CreateUrpLitMaterial(new Color(0.76f, 0.72f, 0.65f), null, null, 0.08f, 0f, Vector2.one);
+            glassShardMat = new Material(safeUnlit) { color = new Color(0.78f, 0.92f, 1.0f, 0.92f) };
+            rubberChipMat = ProceduralTextures.CreateUrpLitMaterial(new Color(0.10f, 0.10f, 0.11f), null, null, 0.22f, 0f, Vector2.one);
 
-            tracerMat = new Material(safeUnlit);
-            tracerMat.color = new Color(1f, 0.90f, 0.45f, 0.9f);
+            shellPhysMat = new PhysicsMaterial("BrassShellBounce")
+            {
+                bounciness = 0.44f,
+                dynamicFriction = 0.45f,
+                staticFriction = 0.55f,
+                bounceCombine = PhysicsMaterialCombine.Maximum
+            };
+
+            tracerMat = CreateTransparentDecalMaterial(safeUnlit, null);
+            tracerMat.color = Color.white;
 
             brassMat = ProceduralTextures.CreateUrpLitMaterial(new Color(0.92f, 0.72f, 0.22f), null, null, 0.85f, 0.9f, Vector2.one);
         }
@@ -127,63 +152,78 @@ namespace TacticalArena
             viewmodelRoot = new GameObject("ViewmodelRoot").transform;
             viewmodelRoot.SetParent(cam.transform, false);
 
-            // 0: AK-47 + two human hands
+            // 0: AK-47 (CS2 Slate matte tactical black) + two human hands
             akRig = new GameObject("AK_Rig");
             akRig.transform.SetParent(viewmodelRoot, false);
             akRig.transform.localPosition = AkHip;
+            akRig.transform.localRotation = Quaternion.Euler(AkBaseRot);
             GameObject akModel = HumanCharacter.BuildAk47(1f, out akMag, out akBolt);
             akModel.transform.SetParent(akRig.transform, false);
+            ApplyWeaponMaterial(akModel, ProceduralTextures.CreateUrpLitMaterial(new Color(0.11f, 0.12f, 0.14f), null, null, 0.40f, 0.58f, Vector2.one));
             HumanCharacter.BuildFpArm("AK_R", 1f).SetParent(akRig.transform, false);
             akLeftHand = HumanCharacter.BuildFpArm("AK_L", 1f);
             akLeftHand.SetParent(akRig.transform, false);
 
-            // 1: Desert Eagle + two-handed grip
+            // 1: Desert Eagle (CS2 Mint-Cyan & Gold accent) + two-handed grip
             deagleRig = new GameObject("Deagle_Rig");
             deagleRig.transform.SetParent(viewmodelRoot, false);
             deagleRig.transform.localPosition = DeagleHip;
+            deagleRig.transform.localRotation = Quaternion.Euler(DeagleBaseRot);
             GameObject dModel = HumanCharacter.BuildDeagle(1.05f, out deagleSlide, out deagleMag, out deagleHammer);
             dModel.transform.SetParent(deagleRig.transform, false);
+            ApplyWeaponMaterial(dModel, ProceduralTextures.CreateUrpLitMaterial(Color.white, ProceduralTextures.GenerateDeagleMintTexture(128), null, 0.62f, 0.35f, Vector2.one));
+            if (deagleHammer != null)
+                ApplyWeaponMaterial(deagleHammer.gameObject, ProceduralTextures.CreateUrpLitMaterial(new Color(0.86f, 0.66f, 0.24f), null, null, 0.80f, 0.85f, Vector2.one));
             HumanCharacter.BuildFpArm("DG_R", 1.05f).SetParent(deagleRig.transform, false);
             deagleLeftHand = HumanCharacter.BuildFpArm("DG_L", 1.05f);
             deagleLeftHand.SetParent(deagleRig.transform, false);
             deagleRig.SetActive(false);
 
-            // 2: Karambit + right hand (pivot centered on finger ring for the ring spin)
+            // 2: Karambit (CS2 Fade/Doppler finish) + clean right-hand reverse-grip stance
             karambitRig = new GameObject("Karambit_Rig");
             karambitRig.transform.SetParent(viewmodelRoot, false);
-            karambitRig.transform.localPosition = new Vector3(0.28f, -0.22f, 0.42f);
+            karambitRig.transform.localPosition = KarambitHip;
+            karambitRig.transform.localRotation = Quaternion.Euler(KarambitBaseRot);
             karambitPivot = new GameObject("KarambitPivot").transform;
             karambitPivot.SetParent(karambitRig.transform, false);
             karambitPivot.localPosition = new Vector3(0f, 0f, -0.02f);
-            GameObject kModel = HumanCharacter.BuildKarambit(1.05f);
+            GameObject kModel = HumanCharacter.BuildKarambit(1.08f);
             kModel.transform.SetParent(karambitPivot, false);
             kModel.transform.localPosition = new Vector3(0f, 0f, 0.02f);
+            ApplyWeaponMaterial(kModel, ProceduralTextures.CreateUrpLitMaterial(Color.white, ProceduralTextures.GenerateKarambitFadeTexture(128), null, 0.86f, 0.88f, Vector2.one));
             karambitHand = HumanCharacter.BuildFpArm("KN_R", 1.05f);
             karambitHand.SetParent(karambitRig.transform, false);
             karambitRig.SetActive(false);
 
-            // Starburst muzzle flash + point light
+            // Soft transparent starburst muzzle flash + subtle point light (no solid square!)
             flashGroup = new GameObject("MuzzleFlash");
             flashGroup.transform.SetParent(viewmodelRoot, false);
-            Material fMat = new Material(ProceduralTextures.GetSafeUnlitShader()) { color = new Color(1f, 0.92f, 0.42f) };
+            Material fMat = CreateTransparentDecalMaterial(ProceduralTextures.GetSafeUnlitShader(), ProceduralTextures.GenerateMuzzleFlashTexture(128));
             for (int i = 0; i < 2; i++)
             {
                 GameObject p = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 DestroyImmediate(p.GetComponent<Collider>());
                 p.transform.SetParent(flashGroup.transform, false);
-                p.transform.localScale = new Vector3(0.22f, 0.22f, 1f);
-                p.transform.localRotation = Quaternion.Euler(0, 0, i * 45f);
+                p.transform.localScale = new Vector3(0.15f, 0.15f, 1f);
+                p.transform.localRotation = Quaternion.Euler(0, 0, i * 38f);
                 p.GetComponent<Renderer>().sharedMaterial = fMat;
             }
             flashLight = flashGroup.AddComponent<Light>();
             flashLight.type = LightType.Point;
-            flashLight.color = new Color(1f, 0.78f, 0.25f);
-            flashLight.range = 6f;
-            flashLight.intensity = 3.2f;
+            flashLight.color = new Color(1f, 0.80f, 0.40f);
+            flashLight.range = 4.2f;
+            flashLight.intensity = 1.55f;
             flashLight.cullingMask = ~0;
             flashGroup.SetActive(false);
 
             SetLayerRecursive(viewmodelRoot.gameObject, ViewmodelLayer);
+        }
+
+        private static void ApplyWeaponMaterial(GameObject root, Material mat)
+        {
+            if (root == null || mat == null) return;
+            foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
+                r.sharedMaterial = mat;
         }
 
         private static void SetLayerRecursive(GameObject go, int layer)
@@ -202,21 +242,36 @@ namespace TacticalArena
 
         public void ResetRound()
         {
+            HasWeapon[0] = true;
+            HasWeapon[1] = true;
+            HasWeapon[2] = true;
             Ammo[0] = 30;
             Ammo[1] = 7;
             IsReloading = false;
+            equipTimer = 0f;
+            ActiveWeapon = 0;
+            if (akRig != null) akRig.SetActive(true);
+            if (deagleRig != null) deagleRig.SetActive(false);
+            if (karambitRig != null) karambitRig.SetActive(false);
             sprayIdx = 0;
             sprayResetTimer = 0f;
             VisualRecoilPitch = 0f;
             VisualRecoilYaw = 0f;
             flashTimer = 0f;
+            NearbyPickup = null;
             if (flashGroup != null) flashGroup.SetActive(false);
             ClearBulletHoles();
+            DroppedWeaponPickup.DestroyAll();
         }
 
         public void SwitchWeapon(int idx)
         {
-            if (ActiveWeapon == idx) return;
+            if (idx < 0 || idx > 2 || !HasWeapon[idx] || ActiveWeapon == idx) return;
+            ForceSelectWeapon(idx, true);
+        }
+
+        private void ForceSelectWeapon(int idx, bool playEquip)
+        {
             ActiveWeapon = idx;
             if (IsReloading) ProceduralAudio.Instance?.StopReload();
             IsReloading = false;
@@ -224,21 +279,111 @@ namespace TacticalArena
             sprayIdx = 0;
             sprayResetTimer = 0f;
             flashTimer = 0f;
+            InspectTimer = 0f;
             if (flashGroup != null) flashGroup.SetActive(false);
 
             if (akRig != null) akRig.SetActive(idx == 0);
             if (deagleRig != null) deagleRig.SetActive(idx == 1);
             if (karambitRig != null) karambitRig.SetActive(idx == 2);
 
-            if (idx == 2)
+            if (playEquip)
             {
-                InspectTimer = 0.75f;
-                ProceduralAudio.Instance?.PlayKarambit(false);
+                equipDuration = idx == 0 ? 0.85f : (idx == 1 ? 0.72f : 0.55f);
+                equipTimer = equipDuration;
+                ProceduralAudio.Instance?.PlayWeaponSwitch(idx);
+                OnLocalWeaponSwitched?.Invoke(idx);
             }
+        }
+
+        public void DropActiveWeapon()
+        {
+            if (ActiveWeapon == 2 || !HasWeapon[ActiveWeapon] || PlayerCamera == null) return;
+            int droppedIdx = ActiveWeapon;
+            int droppedAmmo = Ammo[droppedIdx];
+            HasWeapon[droppedIdx] = false;
+            SpawnDroppedWeapon(droppedIdx, droppedAmmo, PlayerCamera.transform.position + PlayerCamera.transform.forward * 0.65f - Vector3.up * 0.12f,
+                PlayerCamera.transform.forward * 4.2f + Vector3.up * 1.4f);
+
+            int next = HasWeapon[0] ? 0 : (HasWeapon[1] ? 1 : 2);
+            ForceSelectWeapon(next, true);
+        }
+
+        public void TryPickupWeapon()
+        {
+            if (NearbyPickup == null || PlayerCamera == null) return;
+            DroppedWeaponPickup pick = NearbyPickup;
+            int idx = pick.WeaponIdx;
+            int ammo = pick.Ammo;
+
+            if (HasWeapon[idx])
+            {
+                SpawnDroppedWeapon(idx, Ammo[idx], PlayerCamera.transform.position + PlayerCamera.transform.forward * 0.55f - Vector3.up * 0.15f,
+                    PlayerCamera.transform.forward * 3.0f + Vector3.up * 1.1f);
+            }
+
+            HasWeapon[idx] = true;
+            Ammo[idx] = Mathf.Clamp(ammo, 0, MagSizes[idx]);
+            Destroy(pick.gameObject);
+            NearbyPickup = null;
+            ForceSelectWeapon(idx, true);
+        }
+
+        private void SpawnDroppedWeapon(int weaponIdx, int ammo, Vector3 pos, Vector3 vel)
+        {
+            GameObject go;
+            if (weaponIdx == 0) go = HumanCharacter.BuildAk47(1f, out _, out _);
+            else go = HumanCharacter.BuildDeagle(1.05f, out _, out _, out _);
+
+            go.name = weaponIdx == 0 ? "Dropped_AK47" : "Dropped_Deagle";
+            go.transform.position = pos;
+            go.transform.rotation = PlayerCamera != null ? Quaternion.Euler(0f, PlayerCamera.transform.eulerAngles.y + 90f, 0f) : Quaternion.identity;
+            SetLayerRecursive(go, HumanCharacter.CorpseLayer);
+
+            BoxCollider bc = go.AddComponent<BoxCollider>();
+            bc.size = weaponIdx == 0 ? new Vector3(0.12f, 0.22f, 0.85f) : new Vector3(0.08f, 0.16f, 0.32f);
+
+            Rigidbody rb = go.AddComponent<Rigidbody>();
+            rb.mass = weaponIdx == 0 ? 3.5f : 1.8f;
+            rb.linearVelocity = vel;
+            rb.angularVelocity = UnityEngine.Random.insideUnitSphere * 3.5f;
+
+            CharacterController[] ccs = FindObjectsByType<CharacterController>(FindObjectsInactive.Include);
+            foreach (CharacterController cc in ccs)
+                Physics.IgnoreCollision(bc, cc);
+
+            DroppedWeaponPickup pickup = go.AddComponent<DroppedWeaponPickup>();
+            pickup.Initialize(weaponIdx, ammo);
+        }
+
+        private DroppedWeaponPickup FindBestPickup()
+        {
+            if (PlayerCamera == null) return null;
+            Vector3 eye = PlayerCamera.transform.position;
+            Vector3 fwd = PlayerCamera.transform.forward;
+            DroppedWeaponPickup best = null;
+            float bestScore = float.MaxValue;
+            for (int i = DroppedWeaponPickup.All.Count - 1; i >= 0; i--)
+            {
+                DroppedWeaponPickup p = DroppedWeaponPickup.All[i];
+                if (p == null) { DroppedWeaponPickup.All.RemoveAt(i); continue; }
+                Vector3 to = p.transform.position - eye;
+                float dist = to.magnitude;
+                if (dist > 2.8f || dist < 0.1f) continue;
+                float dot = Vector3.Dot(fwd, to / dist);
+                if (dot < 0.55f) continue;
+                float score = dist * (1.5f - dot);
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = p;
+                }
+            }
+            return best;
         }
 
         public void StartReload()
         {
+            if (IsEquipping) return;
             int maxMag = MagSizes[ActiveWeapon];
             if (maxMag == 0 || IsReloading || Ammo[ActiveWeapon] == maxMag) return;
             IsReloading = true;
@@ -246,6 +391,7 @@ namespace TacticalArena
             reloadTimer = reloadDuration;
             sprayIdx = 0;
             ProceduralAudio.Instance?.PlayReload(ActiveWeapon, reloadDuration);
+            OnLocalReloadStarted?.Invoke(ActiveWeapon);
         }
 
         public void TriggerInspect()
@@ -261,7 +407,9 @@ namespace TacticalArena
         {
             fireCooldown = Mathf.Max(0f, fireCooldown - dt);
             dryFireCooldown = Mathf.Max(0f, dryFireCooldown - dt);
+            equipTimer = Mathf.Max(0f, equipTimer - dt);
             InspectTimer = Mathf.Max(0f, InspectTimer - dt);
+            NearbyPickup = canControl ? FindBestPickup() : null;
 
             if (sprayResetTimer > 0f)
             {
@@ -282,7 +430,7 @@ namespace TacticalArena
                 }
             }
 
-            if (canControl && Mouse.current != null)
+            if (canControl && !IsEquipping && Mouse.current != null)
             {
                 bool held = Mouse.current.leftButton.isPressed;
                 bool pressed = Mouse.current.leftButton.wasPressedThisFrame;
@@ -338,7 +486,7 @@ namespace TacticalArena
                 recPitch += 4.8f + (idx % 3) * 0.8f;
                 recYaw += -player.MoveRightInput * 2.8f + (idx % 2 == 0 ? 1.4f : -1.4f);
             }
-            else if (player.CurrentMoveSpeed > 0.2f)
+            else if (player.CurrentMoveSpeed > 0.35f)
             {
                 if (player.IsSlowWalking || player.IsCrouching)
                 {
@@ -550,12 +698,17 @@ namespace TacticalArena
             recoilPos = Mathf.Min(1.2f, recoilPos + amount * 0.55f);
             recoilRoll = (UnityEngine.Random.value < 0.5f ? -1f : 1f) * amount * 4.5f;
             blowback = 1f;
-            flashTimer = 0.045f;
+            flashTimer = 0.032f;
 
             if (flashGroup != null)
             {
-                flashGroup.transform.localPosition = ActiveWeapon == 0 ? AkHip + new Vector3(0f, 0.013f, 0.67f) : DeagleHip + new Vector3(0f, 0.027f, 0.20f);
-                flashGroup.transform.localRotation = Quaternion.Euler(0, 0, UnityEngine.Random.Range(0f, 180f));
+                Transform rig = ActiveWeapon == 0 ? (akRig != null ? akRig.transform : viewmodelRoot) : (deagleRig != null ? deagleRig.transform : viewmodelRoot);
+                flashGroup.transform.SetParent(rig, false);
+                // Placed cleanly past each barrel's measured max.z (AK: 0.67 -> 0.73, Deagle: 0.19 -> 0.245)
+                flashGroup.transform.localPosition = ActiveWeapon == 0 ? new Vector3(0f, 0.018f, 0.73f) : new Vector3(0f, 0.028f, 0.245f);
+                flashGroup.transform.localRotation = Quaternion.Euler(0, 0, UnityEngine.Random.Range(0f, 360f));
+                float fScale = UnityEngine.Random.Range(0.85f, 1.15f);
+                flashGroup.transform.localScale = Vector3.one * fScale;
                 flashGroup.SetActive(true);
             }
         }
@@ -575,68 +728,104 @@ namespace TacticalArena
             float bobX = Mathf.Cos(time * 8f) * 0.010f * speedRatio;
             float bobY = Mathf.Abs(Mathf.Sin(time * 8f)) * 0.012f * speedRatio;
             float rp = IsReloading ? 1f - (reloadTimer / reloadDuration) : 0f;
+            float ep = IsEquipping ? 1f - (equipTimer / Mathf.Max(0.01f, equipDuration)) : 1f;
 
             if (ActiveWeapon == 0 && akRig != null)
             {
-                if (akBolt != null) akBolt.localPosition = new Vector3(0, 0, -blowback * 0.075f);
-                if (IsReloading)
+                if (IsEquipping)
                 {
-                    float magDrop = rp < 0.28f ? -0.26f * (rp / 0.28f) : (rp < 0.62f ? -0.26f * (1f - (rp - 0.28f) / 0.34f) : 0f);
-                    if (akMag != null) akMag.localPosition = new Vector3(0, magDrop, 0);
-                    if (akLeftHand != null) akLeftHand.localPosition = ReloadHandOffset(rp, 0.62f, magDrop, new Vector3(-0.005f, -0.105f, -0.145f));
-                    // Gun comes up and rolls so the magazine is in view.
-                    float show = Mathf.SmoothStep(0f, 1f, Mathf.Min(rp, 1f - rp) / 0.16f);
-                    akRig.transform.localPosition = AkHip + new Vector3(bobX - 0.035f * show, -bobY + 0.075f * show, 0.03f * show);
-                    akRig.transform.localRotation = Quaternion.Euler(-17f * show, -14f * show, -26f * show);
+                    float lift = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(ep / 0.55f));
+                    float boltRack = (ep > 0.42f && ep < 0.85f) ? Mathf.Sin(((ep - 0.42f) / 0.43f) * Mathf.PI) : 0f;
+                    if (akBolt != null) akBolt.localPosition = new Vector3(0, 0, -boltRack * 0.075f);
+                    if (akMag != null) akMag.localPosition = Vector3.zero;
+                    if (akLeftHand != null) akLeftHand.localPosition = Vector3.zero;
+                    akRig.transform.localPosition = AkHip + new Vector3(bobX, -bobY - 0.24f * (1f - lift), -0.08f * (1f - lift));
+                    akRig.transform.localRotation = Quaternion.Euler(AkBaseRot + new Vector3(26f * (1f - lift), -16f * (1f - lift), -18f * (1f - lift) - boltRack * 6f));
                 }
                 else
                 {
-                    if (akMag != null) akMag.localPosition = Vector3.zero;
-                    if (akLeftHand != null) akLeftHand.localPosition = Vector3.zero;
-                    akRig.transform.localPosition = AkHip + new Vector3(bobX, -bobY + recoilPos * 0.022f, -recoilPos * 0.11f);
-                    akRig.transform.localRotation = Quaternion.Euler(-recoilPos * 11f, 0f, recoilRoll);
+                    if (akBolt != null) akBolt.localPosition = new Vector3(0, 0, -blowback * 0.075f);
+                    if (IsReloading)
+                    {
+                        float magDrop = rp < 0.28f ? -0.26f * (rp / 0.28f) : (rp < 0.62f ? -0.26f * (1f - (rp - 0.28f) / 0.34f) : 0f);
+                        if (akMag != null) akMag.localPosition = new Vector3(0, magDrop, 0);
+                        if (akLeftHand != null) akLeftHand.localPosition = ReloadHandOffset(rp, 0.62f, magDrop, new Vector3(-0.005f, -0.105f, -0.145f));
+                        // Gun comes up and rolls so the magazine is in view.
+                        float show = Mathf.SmoothStep(0f, 1f, Mathf.Min(rp, 1f - rp) / 0.16f);
+                        akRig.transform.localPosition = AkHip + new Vector3(bobX - 0.035f * show, -bobY + 0.075f * show, 0.03f * show);
+                        akRig.transform.localRotation = Quaternion.Euler(AkBaseRot + new Vector3(-17f * show, -14f * show, -26f * show));
+                    }
+                    else
+                    {
+                        if (akMag != null) akMag.localPosition = Vector3.zero;
+                        if (akLeftHand != null) akLeftHand.localPosition = Vector3.zero;
+                        akRig.transform.localPosition = AkHip + new Vector3(bobX, -bobY + recoilPos * 0.022f, -recoilPos * 0.11f);
+                        akRig.transform.localRotation = Quaternion.Euler(AkBaseRot + new Vector3(-recoilPos * 11f, 0f, recoilRoll));
+                    }
                 }
             }
             else if (ActiveWeapon == 1 && deagleRig != null)
             {
-                if (deagleSlide != null) deagleSlide.localPosition = new Vector3(0, 0, -blowback * 0.065f);
-                if (deagleHammer != null) deagleHammer.localRotation = Quaternion.Euler(-22f - blowback * 38f, 0f, 0f);
-
-                if (IsReloading)
+                if (IsEquipping)
                 {
-                    float magDrop = rp < 0.35f ? -0.28f * (rp / 0.35f) : (rp < 0.72f ? -0.28f * (1f - (rp - 0.35f) / 0.37f) : 0f);
-                    if (deagleMag != null) deagleMag.localPosition = new Vector3(0, magDrop, 0);
-                    if (deagleLeftHand != null) deagleLeftHand.localPosition = ReloadHandOffset(rp, 0.72f, magDrop, new Vector3(-0.01f, -0.075f, -0.02f));
-                    float show = Mathf.SmoothStep(0f, 1f, Mathf.Min(rp, 1f - rp) / 0.16f);
-                    deagleRig.transform.localPosition = DeagleHip + new Vector3(bobX - 0.045f * show, -bobY + 0.075f * show, 0f);
-                    deagleRig.transform.localRotation = Quaternion.Euler(-20f * show, -16f * show, -22f * show);
+                    float lift = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(ep / 0.68f));
+                    float seat = (ep > 0.48f && ep < 0.90f) ? Mathf.Sin(((ep - 0.48f) / 0.42f) * Mathf.PI) : 0f;
+                    if (deagleSlide != null) deagleSlide.localPosition = new Vector3(0, 0, -seat * 0.045f);
+                    if (deagleHammer != null) deagleHammer.localRotation = Quaternion.Euler(-22f, 0f, 0f);
+                    if (deagleMag != null) deagleMag.localPosition = Vector3.zero;
+                    if (deagleLeftHand != null) deagleLeftHand.localPosition = Vector3.zero;
+                    deagleRig.transform.localPosition = DeagleHip + new Vector3(bobX, -bobY - 0.22f * (1f - lift), -0.06f * (1f - lift));
+                    deagleRig.transform.localRotation = Quaternion.Euler(DeagleBaseRot + new Vector3(34f * (1f - lift), -12f * (1f - lift), 24f * (1f - lift)));
                 }
                 else
                 {
-                    if (deagleMag != null) deagleMag.localPosition = Vector3.zero;
-                    if (deagleLeftHand != null) deagleLeftHand.localPosition = Vector3.zero;
-                    deagleRig.transform.localPosition = DeagleHip + new Vector3(bobX, -bobY + recoilPos * 0.035f, -recoilPos * 0.12f);
-                    deagleRig.transform.localRotation = Quaternion.Euler(-recoilPos * 25f, 0f, recoilRoll * 1.3f);
+                    if (deagleSlide != null) deagleSlide.localPosition = new Vector3(0, 0, -blowback * 0.065f);
+                    if (deagleHammer != null) deagleHammer.localRotation = Quaternion.Euler(-22f - blowback * 38f, 0f, 0f);
+
+                    if (IsReloading)
+                    {
+                        float magDrop = rp < 0.35f ? -0.28f * (rp / 0.35f) : (rp < 0.72f ? -0.28f * (1f - (rp - 0.35f) / 0.37f) : 0f);
+                        if (deagleMag != null) deagleMag.localPosition = new Vector3(0, magDrop, 0);
+                        if (deagleLeftHand != null) deagleLeftHand.localPosition = ReloadHandOffset(rp, 0.72f, magDrop, new Vector3(-0.01f, -0.075f, -0.02f));
+                        float show = Mathf.SmoothStep(0f, 1f, Mathf.Min(rp, 1f - rp) / 0.16f);
+                        deagleRig.transform.localPosition = DeagleHip + new Vector3(bobX - 0.045f * show, -bobY + 0.075f * show, 0f);
+                        deagleRig.transform.localRotation = Quaternion.Euler(DeagleBaseRot + new Vector3(-20f * show, -16f * show, -22f * show));
+                    }
+                    else
+                    {
+                        if (deagleMag != null) deagleMag.localPosition = Vector3.zero;
+                        if (deagleLeftHand != null) deagleLeftHand.localPosition = Vector3.zero;
+                        deagleRig.transform.localPosition = DeagleHip + new Vector3(bobX, -bobY + recoilPos * 0.035f, -recoilPos * 0.12f);
+                        deagleRig.transform.localRotation = Quaternion.Euler(DeagleBaseRot + new Vector3(-recoilPos * 25f, 0f, recoilRoll * 1.3f));
+                    }
                 }
             }
             else if (ActiveWeapon == 2 && karambitRig != null)
             {
                 float swing = knifeSwingTimer > 0f ? Mathf.Sin((knifeSwingTimer / (knifeSwingAlt ? 0.36f : 0.32f)) * Mathf.PI) : 0f;
-                Vector3 basePos = new Vector3(0.28f + bobX, -0.22f - bobY, 0.42f);
-                Vector3 baseRot = Vector3.zero;
+                Vector3 basePos = KarambitHip + new Vector3(bobX, -bobY, 0f);
+                Vector3 baseRot = KarambitBaseRot;
 
-                if (swing > 0.001f)
+                if (IsEquipping)
+                {
+                    float lift = Mathf.SmoothStep(0f, 1f, ep);
+                    karambitRig.transform.localPosition = basePos + new Vector3(0.05f * (1f - lift), -0.20f * (1f - lift), -0.04f * (1f - lift));
+                    karambitRig.transform.localRotation = Quaternion.Euler(baseRot + new Vector3(22f * (1f - lift), -16f * (1f - lift), 18f * (1f - lift)));
+                    karambitPivot.localRotation = Quaternion.Euler(-360f * lift, 0f, 0f);
+                    if (karambitHand != null) karambitHand.localPosition = RingHold * Mathf.Sin(ep * Mathf.PI);
+                }
+                else if (swing > 0.001f)
                 {
                     karambitRig.transform.localPosition = basePos + new Vector3(
-                        -swing * (knifeSwingAlt ? 0.14f : 0.24f),
-                        swing * 0.06f,
-                        swing * 0.16f
+                        -swing * (knifeSwingAlt ? 0.14f : 0.22f),
+                        swing * 0.05f,
+                        swing * 0.15f
                     );
-                    karambitRig.transform.localRotation = Quaternion.Euler(
-                        swing * (knifeSwingAlt ? 48f : -36f),
-                        swing * (knifeSwingAlt ? -32f : -52f),
-                        swing * 28f
-                    );
+                    karambitRig.transform.localRotation = Quaternion.Euler(baseRot + new Vector3(
+                        swing * (knifeSwingAlt ? 44f : -32f),
+                        swing * (knifeSwingAlt ? -28f : -46f),
+                        swing * 24f
+                    ));
                     karambitPivot.localRotation = Quaternion.identity;
                     if (karambitHand != null) karambitHand.localPosition = Vector3.zero;
                 }
@@ -656,28 +845,28 @@ namespace TacticalArena
                         lift = Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, u * 2.4f));
                         float easeOut = 1f - Mathf.Pow(1f - u, 3f);
                         spinDeg = -720f * easeOut; // 2 snappy revolutions around finger ring
-                        tiltYaw = -22f * lift;
-                        tiltRoll = 26f * lift;
+                        tiltYaw = -12f * lift;
+                        tiltRoll = 16f * lift;
                     }
                     else if (p < 0.82f)
                     {
                         float u = (p - 0.55f) / 0.27f;
                         lift = 1f;
                         spinDeg = -720f + Mathf.Sin(u * Mathf.PI) * 18f;
-                        tiltYaw = -22f + Mathf.Sin(u * Mathf.PI * 2f) * 14f;
-                        tiltRoll = 26f + Mathf.Sin(u * Mathf.PI) * 14f;
+                        tiltYaw = -12f + Mathf.Sin(u * Mathf.PI * 2f) * 14f;
+                        tiltRoll = 16f + Mathf.Sin(u * Mathf.PI) * 14f;
                     }
                     else
                     {
                         float u = (p - 0.82f) / 0.18f;
                         lift = Mathf.SmoothStep(1f, 0f, u);
                         spinDeg = -720f;
-                        tiltYaw = -22f * lift;
-                        tiltRoll = 26f * lift;
+                        tiltYaw = -12f * lift;
+                        tiltRoll = 16f * lift;
                     }
 
-                    karambitRig.transform.localPosition = basePos + new Vector3(-0.11f * lift, 0.075f * lift, 0.06f * lift);
-                    karambitRig.transform.localRotation = Quaternion.Euler(10f * lift, tiltYaw, tiltRoll);
+                    karambitRig.transform.localPosition = basePos + new Vector3(-0.08f * lift, 0.06f * lift, 0.05f * lift);
+                    karambitRig.transform.localRotation = Quaternion.Euler(baseRot + new Vector3(6f * lift, tiltYaw, tiltRoll));
                     karambitPivot.localRotation = Quaternion.Euler(spinDeg, 0f, 0f);
                     if (karambitHand != null) karambitHand.localPosition = RingHold * lift;
                 }
@@ -699,7 +888,8 @@ namespace TacticalArena
             hole.transform.position = point + normal * 0.005f;
             hole.transform.rotation = Quaternion.LookRotation(-normal);
             hole.transform.Rotate(0f, 0f, UnityEngine.Random.Range(0f, 360f));
-            hole.transform.localScale = new Vector3(0.11f, 0.11f, 1f);
+            float hScale = UnityEngine.Random.Range(0.046f, 0.060f);
+            hole.transform.localScale = new Vector3(hScale, hScale, 1f);
 
             Material instMat = new Material(bulletHoleMat);
             hole.GetComponent<Renderer>().sharedMaterial = instMat;
@@ -779,34 +969,145 @@ namespace TacticalArena
 
         public void SpawnSurfaceImpactFX(Vector3 point, Vector3 normal, SurfaceType surf)
         {
-            Material m;
-            int count;
-            float speed;
-            switch (surf)
+            if (surf == SurfaceType.Metal)
             {
-                case SurfaceType.Metal: m = sparkMat; count = 6; speed = 4.2f; break;
-                case SurfaceType.Wood: m = woodChipMat; count = 5; speed = 2.4f; break;
-                case SurfaceType.Dirt: m = dirtPuffMat; count = 5; speed = 2.0f; break;
-                case SurfaceType.Rubber: m = dirtPuffMat; count = 3; speed = 1.6f; break;
-                case SurfaceType.Glass: m = sparkMat; count = 6; speed = 3.0f; break;
-                default: m = stoneDustMat; count = 4; speed = 2.2f; break;
-            }
+                // Bright spark burst + brief hot flash
+                for (int i = 0; i < 9; i++)
+                {
+                    GameObject p = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    DestroyImmediate(p.GetComponent<Collider>());
+                    p.name = "MetalSpark";
+                    float s = UnityEngine.Random.Range(0.010f, 0.020f);
+                    p.transform.localScale = new Vector3(s * 0.55f, s * 0.55f, s * 3.2f);
+                    p.transform.position = point + normal * 0.02f;
+                    p.GetComponent<Renderer>().sharedMaterial = sparkMat;
 
-            for (int i = 0; i < count; i++)
+                    Rigidbody rb = p.AddComponent<Rigidbody>();
+                    rb.useGravity = true;
+                    Vector3 vel = normal * UnityEngine.Random.Range(3.2f, 6.2f) + UnityEngine.Random.insideUnitSphere * 2.4f + Vector3.up * UnityEngine.Random.Range(0.4f, 1.8f);
+                    rb.linearVelocity = vel;
+                    p.transform.rotation = Quaternion.LookRotation(vel.sqrMagnitude > 0.01f ? vel : normal);
+                    Destroy(p, UnityEngine.Random.Range(0.14f, 0.28f));
+                }
+                SpawnImpactDustPuff(point, normal, new Color(1f, 0.85f, 0.35f, 0.75f), 0.06f, 0.18f, 0.08f);
+            }
+            else if (surf == SurfaceType.Wood)
             {
-                GameObject p = GameObject.CreatePrimitive(surf == SurfaceType.Metal ? PrimitiveType.Cube : PrimitiveType.Sphere);
-                DestroyImmediate(p.GetComponent<Collider>());
-                p.name = "ImpactFX";
-                float s = surf == SurfaceType.Metal ? UnityEngine.Random.Range(0.012f, 0.024f) : UnityEngine.Random.Range(0.022f, 0.042f);
-                p.transform.localScale = surf == SurfaceType.Metal ? new Vector3(s * 0.6f, s * 0.6f, s * 2.2f) : Vector3.one * s;
-                p.transform.position = point + normal * 0.02f;
-                p.GetComponent<Renderer>().sharedMaterial = m;
+                // Flying wood splinters + warm sawdust puff
+                for (int i = 0; i < 8; i++)
+                {
+                    GameObject p = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    DestroyImmediate(p.GetComponent<Collider>());
+                    p.name = "WoodSplinter";
+                    p.transform.localScale = new Vector3(UnityEngine.Random.Range(0.010f, 0.020f), UnityEngine.Random.Range(0.008f, 0.016f), UnityEngine.Random.Range(0.045f, 0.095f));
+                    p.transform.position = point + normal * 0.025f;
+                    p.transform.rotation = UnityEngine.Random.rotation;
+                    p.GetComponent<Renderer>().sharedMaterial = woodChipMat;
 
-                Rigidbody rb = p.AddComponent<Rigidbody>();
-                rb.useGravity = true;
-                rb.linearVelocity = normal * UnityEngine.Random.Range(speed * 0.5f, speed) + UnityEngine.Random.insideUnitSphere * (speed * 0.45f) + Vector3.up * 0.6f;
-                Destroy(p, UnityEngine.Random.Range(0.18f, 0.36f));
+                    Rigidbody rb = p.AddComponent<Rigidbody>();
+                    rb.useGravity = true;
+                    rb.linearVelocity = normal * UnityEngine.Random.Range(1.8f, 3.6f) + UnityEngine.Random.insideUnitSphere * 1.6f + Vector3.up * UnityEngine.Random.Range(0.5f, 1.4f);
+                    rb.angularVelocity = UnityEngine.Random.insideUnitSphere * 18f;
+                    Destroy(p, UnityEngine.Random.Range(0.30f, 0.55f));
+                }
+                SpawnImpactDustPuff(point, normal, new Color(0.68f, 0.52f, 0.32f, 0.52f), 0.08f, 0.34f, 0.36f);
             }
+            else if (surf == SurfaceType.Dirt)
+            {
+                // Rising earth dust clouds + dark soil clumps
+                for (int i = 0; i < 6; i++)
+                {
+                    GameObject p = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    DestroyImmediate(p.GetComponent<Collider>());
+                    p.name = "DirtClump";
+                    p.transform.localScale = Vector3.one * UnityEngine.Random.Range(0.020f, 0.044f);
+                    p.transform.position = point + normal * 0.025f;
+                    p.GetComponent<Renderer>().sharedMaterial = dirtPuffMat;
+
+                    Rigidbody rb = p.AddComponent<Rigidbody>();
+                    rb.useGravity = true;
+                    rb.linearVelocity = normal * UnityEngine.Random.Range(1.4f, 3.0f) + UnityEngine.Random.insideUnitSphere * 1.4f + Vector3.up * UnityEngine.Random.Range(0.8f, 2.0f);
+                    Destroy(p, UnityEngine.Random.Range(0.28f, 0.50f));
+                }
+                for (int i = 0; i < 2; i++)
+                    SpawnImpactDustPuff(point + UnityEngine.Random.insideUnitSphere * 0.05f, normal, new Color(0.52f, 0.43f, 0.30f, 0.55f), 0.10f, 0.46f, 0.48f);
+            }
+            else if (surf == SurfaceType.Glass)
+            {
+                // Tumbling bright glass shards
+                for (int i = 0; i < 9; i++)
+                {
+                    GameObject p = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    DestroyImmediate(p.GetComponent<Collider>());
+                    p.name = "GlassShard";
+                    p.transform.localScale = new Vector3(UnityEngine.Random.Range(0.022f, 0.052f), UnityEngine.Random.Range(0.020f, 0.046f), 0.006f);
+                    p.transform.position = point + normal * 0.02f;
+                    p.transform.rotation = UnityEngine.Random.rotation;
+                    p.GetComponent<Renderer>().sharedMaterial = glassShardMat;
+
+                    Rigidbody rb = p.AddComponent<Rigidbody>();
+                    rb.useGravity = true;
+                    rb.linearVelocity = normal * UnityEngine.Random.Range(2.0f, 4.2f) + UnityEngine.Random.insideUnitSphere * 1.8f + Vector3.up * UnityEngine.Random.Range(0.4f, 1.4f);
+                    rb.angularVelocity = UnityEngine.Random.insideUnitSphere * 22f;
+                    Destroy(p, UnityEngine.Random.Range(0.32f, 0.60f));
+                }
+            }
+            else if (surf == SurfaceType.Rubber)
+            {
+                // Dark rubber flecks
+                for (int i = 0; i < 5; i++)
+                {
+                    GameObject p = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    DestroyImmediate(p.GetComponent<Collider>());
+                    p.name = "RubberFleck";
+                    p.transform.localScale = Vector3.one * UnityEngine.Random.Range(0.016f, 0.032f);
+                    p.transform.position = point + normal * 0.02f;
+                    p.GetComponent<Renderer>().sharedMaterial = rubberChipMat;
+
+                    Rigidbody rb = p.AddComponent<Rigidbody>();
+                    rb.useGravity = true;
+                    rb.linearVelocity = normal * UnityEngine.Random.Range(1.8f, 3.2f) + UnityEngine.Random.insideUnitSphere * 1.2f + Vector3.up * 0.6f;
+                    Destroy(p, UnityEngine.Random.Range(0.22f, 0.42f));
+                }
+            }
+            else
+            {
+                // Stone / concrete dust + chips
+                for (int i = 0; i < 6; i++)
+                {
+                    GameObject p = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    DestroyImmediate(p.GetComponent<Collider>());
+                    p.name = "StoneChip";
+                    p.transform.localScale = Vector3.one * UnityEngine.Random.Range(0.014f, 0.030f);
+                    p.transform.position = point + normal * 0.02f;
+                    p.transform.rotation = UnityEngine.Random.rotation;
+                    p.GetComponent<Renderer>().sharedMaterial = stoneDustMat;
+
+                    Rigidbody rb = p.AddComponent<Rigidbody>();
+                    rb.useGravity = true;
+                    rb.linearVelocity = normal * UnityEngine.Random.Range(1.8f, 3.5f) + UnityEngine.Random.insideUnitSphere * 1.5f + Vector3.up * 0.7f;
+                    rb.angularVelocity = UnityEngine.Random.insideUnitSphere * 16f;
+                    Destroy(p, UnityEngine.Random.Range(0.24f, 0.44f));
+                }
+                SpawnImpactDustPuff(point, normal, new Color(0.80f, 0.76f, 0.68f, 0.50f), 0.09f, 0.40f, 0.42f);
+            }
+        }
+
+        private void SpawnImpactDustPuff(Vector3 point, Vector3 normal, Color color, float startScale, float endScale, float duration)
+        {
+            GameObject puff = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            DestroyImmediate(puff.GetComponent<Collider>());
+            puff.name = "ImpactDust";
+            puff.transform.position = point + normal * 0.04f;
+            puff.transform.localScale = Vector3.one * startScale;
+
+            Material mat = CreateTransparentDecalMaterial(ProceduralTextures.GetSafeUnlitShader(), null);
+            mat.color = color;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            puff.GetComponent<Renderer>().sharedMaterial = mat;
+
+            ImpactDustPuff anim = puff.AddComponent<ImpactDustPuff>();
+            anim.Initialize(mat, color, startScale, endScale, normal * 0.45f + Vector3.up * 0.35f, duration);
         }
 
         public void ClearBulletHoles()
@@ -816,44 +1117,183 @@ namespace TacticalArena
                 GameObject h = bulletHoles.Dequeue();
                 if (h != null) Destroy(h);
             }
+            while (activeShells.Count > 0)
+            {
+                GameObject s = activeShells.Dequeue();
+                if (s != null) Destroy(s);
+            }
         }
 
         public void SpawnTracer(Vector3 start, Vector3 end, Color color)
         {
+            Vector3 delta = end - start;
+            float totalDist = delta.magnitude;
+            if (totalDist < 2.2f) return;
+
             GameObject go = new GameObject("Tracer");
             LineRenderer lr = go.AddComponent<LineRenderer>();
             lr.positionCount = 2;
-            lr.SetPosition(0, start);
-            lr.SetPosition(1, end);
-            lr.startWidth = 0.018f;
-            lr.endWidth = 0.008f;
+            lr.useWorldSpace = true;
+            lr.startWidth = 0.0035f;
+            lr.endWidth = 0.0095f;
             lr.material = tracerMat;
-            lr.startColor = color;
-            lr.endColor = color;
-            Destroy(go, 0.075f);
+            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            lr.receiveShadows = false;
+
+            // Subtle, semi-transparent CS2-style flying bullet streak (tail fades out to 0 alpha)
+            Color tailCol = new Color(color.r, color.g, color.b, 0f);
+            Color headCol = new Color(Mathf.Lerp(color.r, 1f, 0.45f), Mathf.Lerp(color.g, 0.96f, 0.45f), Mathf.Lerp(color.b, 0.80f, 0.45f), 0.58f);
+            lr.startColor = tailCol;
+            lr.endColor = headCol;
+
+            BulletTracerAnim anim = go.AddComponent<BulletTracerAnim>();
+            anim.Initialize(lr, start, end, 175f, 4.2f);
         }
 
         private void SpawnShellCasing()
         {
             if (PlayerCamera == null) return;
-            GameObject shell = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            DestroyImmediate(shell.GetComponent<Collider>());
-            shell.name = "Shell";
-            shell.transform.localScale = new Vector3(0.016f, 0.018f, 0.016f);
-            shell.transform.position = PlayerCamera.transform.position + PlayerCamera.transform.right * 0.28f + PlayerCamera.transform.forward * 0.42f - Vector3.up * 0.16f;
-            shell.GetComponent<Renderer>().sharedMaterial = brassMat;
-            Rigidbody rb = shell.AddComponent<Rigidbody>();
-            rb.useGravity = true;
-            rb.linearVelocity = PlayerCamera.transform.right * UnityEngine.Random.Range(2.2f, 3.0f) + Vector3.up * 2.0f;
-            rb.angularVelocity = UnityEngine.Random.insideUnitSphere * 15f;
-            Destroy(shell, 1.0f);
-            StartCoroutine(PlayShellDropDelayed());
+            Vector3 ejectPos = PlayerCamera.transform.position
+                + PlayerCamera.transform.right * 0.25f
+                + PlayerCamera.transform.forward * 0.36f
+                - PlayerCamera.transform.up * 0.14f;
+            SpawnWorldShellCasing(ejectPos, PlayerCamera.transform.right, PlayerCamera.transform.up, ActiveWeapon == 1);
         }
 
-        private IEnumerator PlayShellDropDelayed()
+        public void SpawnWorldShellCasing(Vector3 origin, Vector3 right, Vector3 up, bool isPistol)
         {
-            yield return new WaitForSeconds(UnityEngine.Random.Range(0.36f, 0.46f));
-            ProceduralAudio.Instance?.PlayShellDrop();
+            GameObject shell = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            shell.name = "ShellCasing";
+            shell.layer = HumanCharacter.CorpseLayer;
+            // Rifle casing is slightly longer than pistol casing
+            shell.transform.localScale = isPistol ? new Vector3(0.013f, 0.014f, 0.013f) : new Vector3(0.012f, 0.022f, 0.012f);
+            shell.transform.position = origin;
+            shell.transform.rotation = Quaternion.LookRotation(right) * Quaternion.Euler(90f, 0f, 0f);
+            shell.GetComponent<Renderer>().sharedMaterial = brassMat;
+
+            Collider col = shell.GetComponent<Collider>();
+            if (col != null) col.sharedMaterial = shellPhysMat;
+
+            Rigidbody rb = shell.AddComponent<Rigidbody>();
+            rb.mass = 0.015f;
+            rb.useGravity = true;
+            rb.linearDamping = 0.25f;
+            rb.angularDamping = 0.35f;
+            rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
+            rb.linearVelocity = right * UnityEngine.Random.Range(1.8f, 2.9f)
+                + up * UnityEngine.Random.Range(1.1f, 2.0f)
+                + UnityEngine.Random.insideUnitSphere * 0.35f;
+            rb.angularVelocity = UnityEngine.Random.insideUnitSphere * 24f;
+
+            ShellCasing casing = shell.AddComponent<ShellCasing>();
+            casing.Initialize(10f);
+
+            while (activeShells.Count > 0 && activeShells.Peek() == null)
+                activeShells.Dequeue();
+            activeShells.Enqueue(shell);
+            while (activeShells.Count > 60)
+            {
+                GameObject old = activeShells.Dequeue();
+                if (old != null) Destroy(old);
+            }
+        }
+    }
+
+    public class ShellCasing : MonoBehaviour
+    {
+        private float lifetime = 10f;
+        private float elapsed;
+        private float lastBounceTime = -1f;
+        private int bounceCount;
+        private Vector3 initialScale;
+
+        public void Initialize(float lifeSeconds)
+        {
+            lifetime = Mathf.Max(2f, lifeSeconds);
+            initialScale = transform.localScale;
+        }
+
+        private void OnCollisionEnter(Collision col)
+        {
+            if (bounceCount >= 3 || Time.time - lastBounceTime < 0.075f) return;
+            float speed = col.relativeVelocity.magnitude;
+            if (speed < 0.35f) return;
+
+            lastBounceTime = Time.time;
+            bounceCount++;
+
+            SurfaceType surf = SurfaceType.Dirt;
+            if (col.collider != null)
+            {
+                SurfaceMaterial sm = col.collider.GetComponent<SurfaceMaterial>();
+                if (sm == null) sm = col.collider.GetComponentInParent<SurfaceMaterial>();
+                if (sm != null) surf = sm.Surface;
+                else if (col.collider.GetComponent<PenetrableCrate>() != null) surf = SurfaceType.Wood;
+            }
+            Vector3 hitPos = col.contactCount > 0 ? col.GetContact(0).point : transform.position;
+            ProceduralAudio.Instance?.PlayShellBounceAt(surf, hitPos, speed);
+        }
+
+        private void Update()
+        {
+            elapsed += Time.deltaTime;
+            if (elapsed >= lifetime)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            float fadeStart = lifetime - 0.45f;
+            if (elapsed > fadeStart)
+            {
+                float t = 1f - (elapsed - fadeStart) / 0.45f;
+                transform.localScale = initialScale * Mathf.Clamp01(t);
+            }
+        }
+    }
+
+    public class ImpactDustPuff : MonoBehaviour
+    {
+        private Material mat;
+        private Color baseColor;
+        private float startScale;
+        private float endScale;
+        private Vector3 drift;
+        private float duration;
+        private float elapsed;
+
+        public void Initialize(Material m, Color col, float s0, float s1, Vector3 vel, float dur)
+        {
+            mat = m;
+            baseColor = col;
+            startScale = s0;
+            endScale = s1;
+            drift = vel;
+            duration = Mathf.Max(0.05f, dur);
+        }
+
+        private void Update()
+        {
+            elapsed += Time.deltaTime;
+            float t = elapsed / duration;
+            if (t >= 1f)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            transform.position += drift * Time.deltaTime * (1f - t);
+            float s = Mathf.Lerp(startScale, endScale, 1f - (1f - t) * (1f - t));
+            transform.localScale = Vector3.one * s;
+            if (mat != null)
+            {
+                Color c = new Color(baseColor.r, baseColor.g, baseColor.b, baseColor.a * (1f - t));
+                mat.color = c;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (mat != null) Destroy(mat);
         }
     }
 
@@ -896,6 +1336,83 @@ namespace TacticalArena
         private void OnDestroy()
         {
             if (mat != null) Destroy(mat);
+        }
+    }
+
+    public class BulletTracerAnim : MonoBehaviour
+    {
+        private LineRenderer lr;
+        private Vector3 origin;
+        private Vector3 dir;
+        private float totalDist;
+        private float speed;
+        private float streakLen;
+        private float traveled;
+
+        public void Initialize(LineRenderer line, Vector3 start, Vector3 end, float moveSpeed, float length)
+        {
+            lr = line;
+            origin = start;
+            Vector3 delta = end - start;
+            totalDist = delta.magnitude;
+            dir = delta / Mathf.Max(0.001f, totalDist);
+            speed = moveSpeed;
+            streakLen = length;
+            traveled = Mathf.Min(1.5f, totalDist * 0.25f);
+            UpdatePositions();
+        }
+
+        private void Update()
+        {
+            traveled += speed * Time.deltaTime;
+            float tailDist = traveled - streakLen;
+            if (tailDist >= totalDist)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            UpdatePositions();
+        }
+
+        private void UpdatePositions()
+        {
+            if (lr == null) return;
+            float head = Mathf.Min(traveled, totalDist);
+            float tail = Mathf.Clamp(traveled - streakLen, 0f, head);
+            lr.SetPosition(0, origin + dir * tail);
+            lr.SetPosition(1, origin + dir * head);
+        }
+    }
+
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    public class DroppedWeaponPickup : MonoBehaviour
+    {
+        public static readonly List<DroppedWeaponPickup> All = new List<DroppedWeaponPickup>();
+        public int WeaponIdx { get; private set; }
+        public int Ammo { get; private set; }
+
+        public string DisplayName => WeaponIdx == 0 ? "AK-47" : "Desert Eagle";
+        public int MaxMag => WeaponIdx == 0 ? 30 : 7;
+
+        public void Initialize(int weaponIdx, int ammo)
+        {
+            WeaponIdx = weaponIdx;
+            Ammo = ammo;
+            if (!All.Contains(this)) All.Add(this);
+        }
+
+        private void OnDestroy()
+        {
+            All.Remove(this);
+        }
+
+        public static void DestroyAll()
+        {
+            for (int i = All.Count - 1; i >= 0; i--)
+            {
+                if (All[i] != null) Destroy(All[i].gameObject);
+            }
+            All.Clear();
         }
     }
 }

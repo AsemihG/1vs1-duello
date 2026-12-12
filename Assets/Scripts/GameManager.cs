@@ -271,6 +271,7 @@ namespace TacticalArena
             float eYaw = isP1Side ? 180f : 0f;
 
             player.ResetAt(pSpawn, pYaw);
+            ArenaInfo.ResetBreakables();
 
             if (currentMode == GameMode.Bot)
             {

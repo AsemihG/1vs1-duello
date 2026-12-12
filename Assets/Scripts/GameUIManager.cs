@@ -23,7 +23,7 @@ namespace TacticalArena
 
         private GameObject menuOverlay;
         private GameObject resumeFromMenuBtn;
-        private GameObject tabPlayPage, tabSettingsPage;
+        private GameObject tabPlayPage, tabSettingsPage, tabAudioKeysPage;
         private GameObject hudRoot;
         private GameObject pausePanel;
         private GameObject scoreboardPanel;
@@ -47,7 +47,7 @@ namespace TacticalArena
         // Crosshair UI elements (HUD + Preview)
         private CrosshairWidget hudCrosshair;
         private CrosshairWidget previewCrosshair;
-        private Text chLenVal, chThkVal, chGapVal, chOpaVal, sensVal, volVal, crouchToggleText, chDotText, chDynText, bloodToggleText, hitmarkerToggleText;
+        private Text chLenVal, chThkVal, chGapVal, chOpaVal, sensVal, volVal, wepVolVal, envVolVal, ambVolVal, crouchToggleText, chDotText, chDynText, bloodToggleText, hitmarkerToggleText, hitTextToggleText;
 
         // Keybind rebind state
         private string listeningKeyAction;
@@ -78,7 +78,7 @@ namespace TacticalArena
             BuildHud(canvas.transform);
             BuildMenu(canvas.transform);
             ApplyCrosshairVisuals(0f);
-            AudioListener.volume = Mathf.Clamp01(settings.MasterVolume / 100f);
+            ProceduralAudio.Instance?.ApplyAudioSettings(settings);
             RefreshSettingsLabels();
         }
 
@@ -271,9 +271,10 @@ namespace TacticalArena
             CreateButton(card.transform, "OYUNDAN ÇIK", new Vector2(0.83f, 0.90f), new Vector2(0.96f, 0.965f), new Color(0.68f, 0.16f, 0.16f), () => OnQuitGame?.Invoke());
             CreateText(card.transform, "Kafa: 1 Mermi (100)  •  Gövde: 4 Mermi (25)  •  Ayak: 7 Mermi (15)  •  Turuncu Kutu: %25 Delme", 13, TextAnchor.UpperCenter, new Vector2(0, 0.82f), new Vector2(1, 0.90f), Vector2.zero, Vector2.zero, new Color(0.98f, 0.75f, 0.14f));
 
-            // Tabs
-            CreateButton(card.transform, "OYNA (BOT & LAN)", new Vector2(0.04f, 0.74f), new Vector2(0.49f, 0.81f), new Color(0.08f, 0.45f, 0.78f), () => SwitchMenuTab(false));
-            CreateButton(card.transform, "NİŞANGAH GÖRSELİ & TUŞ AYARLARI", new Vector2(0.51f, 0.74f), new Vector2(0.96f, 0.81f), new Color(0.07f, 0.56f, 0.48f), () => SwitchMenuTab(true));
+            // 3 Spacious Menu Tabs
+            CreateButton(card.transform, "OYNA (BOT & LAN)", new Vector2(0.04f, 0.74f), new Vector2(0.34f, 0.81f), new Color(0.08f, 0.45f, 0.78f), () => SwitchMenuTab(0));
+            CreateButton(card.transform, "NİŞANGAH & OYNANIŞ", new Vector2(0.35f, 0.74f), new Vector2(0.65f, 0.81f), new Color(0.07f, 0.56f, 0.48f), () => SwitchMenuTab(1));
+            CreateButton(card.transform, "SES & TUŞ AYARLARI", new Vector2(0.66f, 0.74f), new Vector2(0.96f, 0.81f), new Color(0.45f, 0.30f, 0.72f), () => SwitchMenuTab(2));
 
             // TAB 1: PLAY
             tabPlayPage = CreatePanel(card.transform, "TabPlay", new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.72f), Vector2.zero, Vector2.zero, Color.clear);
@@ -307,10 +308,15 @@ namespace TacticalArena
             lanIpInput = CreateInputField(lanBox.transform, "127.0.0.1", new Vector2(0.06f, 0.16f), new Vector2(0.94f, 0.25f));
             CreateButton(lanBox.transform, "LAN MAÇINA KATIL (JOIN)", new Vector2(0.06f, 0.04f), new Vector2(0.94f, 0.14f), new Color(0.15f, 0.45f, 0.82f), () => OnJoinLanMatch?.Invoke(lanIpInput.text, lanNameInput.text));
 
-            // TAB 2: CROSSHAIR VISUAL & KEYBINDS
+            // TAB 2: CROSSHAIR & GAMEPLAY
             tabSettingsPage = CreatePanel(card.transform, "TabSettings", new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.72f), Vector2.zero, Vector2.zero, Color.clear);
             BuildSettingsTab(tabSettingsPage.transform);
             tabSettingsPage.SetActive(false);
+
+            // TAB 3: AUDIO MIXER & KEYBINDS
+            tabAudioKeysPage = CreatePanel(card.transform, "TabAudioKeys", new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.72f), Vector2.zero, Vector2.zero, Color.clear);
+            BuildAudioKeysTab(tabAudioKeysPage.transform);
+            tabAudioKeysPage.SetActive(false);
         }
 
         private void BuildSettingsTab(Transform parent)
@@ -350,9 +356,47 @@ namespace TacticalArena
             Button dynBtn = CreateButton(chBox.transform, "Dinamik Sekme: AÇIK", new Vector2(0.52f, 0.04f), new Vector2(0.95f, 0.13f), new Color(0.16f, 0.24f, 0.36f), () => { settings.CrosshairDynamic = !settings.CrosshairDynamic; SaveAndApplySettings(); });
             chDynText = dynBtn.GetComponentInChildren<Text>();
 
-            // Right: Keybinds, Sensitivity, Audio & Gameplay Toggles
+            // Right: Gameplay, Hit Feedback & Sensitivity
+            GameObject gpBox = CreatePanel(parent, "GameplayBox", new Vector2(0.52f, 0), new Vector2(1, 1), Vector2.zero, Vector2.zero, new Color(0.12f, 0.17f, 0.25f, 0.85f));
+            CreateText(gpBox.transform, "OYNANIŞ & VURUŞ GÖSTERGELERİ", 16, TextAnchor.UpperLeft, new Vector2(0.05f, 0.89f), new Vector2(0.95f, 0.97f), Vector2.zero, Vector2.zero, Color.white);
+
+            sensVal = BuildStepperRow(gpBox.transform, "Fare Hassasiyeti", 0.76f, () => { settings.Sensitivity = Mathf.Max(0.2f, settings.Sensitivity - 0.1f); SaveAndApplySettings(); }, () => { settings.Sensitivity = Mathf.Min(2.5f, settings.Sensitivity + 0.1f); SaveAndApplySettings(); });
+
+            Button hmBtn = CreateButton(gpBox.transform, "Nişangah Vuruş İşareti (X): AÇIK", new Vector2(0.05f, 0.61f), new Vector2(0.95f, 0.71f), new Color(0.16f, 0.24f, 0.36f), () => { settings.HitmarkerEnabled = !settings.HitmarkerEnabled; SaveAndApplySettings(); });
+            hitmarkerToggleText = hmBtn.GetComponentInChildren<Text>();
+
+            Button htBtn = CreateButton(gpBox.transform, "Hasar Yazısı (KAFA/GÖVDE): AÇIK", new Vector2(0.05f, 0.48f), new Vector2(0.95f, 0.58f), new Color(0.16f, 0.24f, 0.36f), () => { settings.HitTextEnabled = !settings.HitTextEnabled; SaveAndApplySettings(); });
+            hitTextToggleText = htBtn.GetComponentInChildren<Text>();
+
+            Button bloodBtn = CreateButton(gpBox.transform, "Kan Efekti: AÇIK", new Vector2(0.05f, 0.35f), new Vector2(0.95f, 0.45f), new Color(0.16f, 0.24f, 0.36f), () => { settings.BloodEffects = !settings.BloodEffects; SaveAndApplySettings(); });
+            bloodToggleText = bloodBtn.GetComponentInChildren<Text>();
+
+            Button ctBtn = CreateButton(gpBox.transform, "Eğilme Modu: BASILI TUT", new Vector2(0.05f, 0.22f), new Vector2(0.95f, 0.32f), new Color(0.16f, 0.24f, 0.36f), () => { settings.CrouchToggle = !settings.CrouchToggle; SaveAndApplySettings(); });
+            crouchToggleText = ctBtn.GetComponentInChildren<Text>();
+
+            CreateButton(gpBox.transform, "TÜM AYARLARI SIFIRLA", new Vector2(0.05f, 0.04f), new Vector2(0.95f, 0.14f), new Color(0.48f, 0.18f, 0.18f), ResetDefaultSettings);
+        }
+
+        private void BuildAudioKeysTab(Transform parent)
+        {
+            // Left: Full Audio Mixer
+            GameObject audBox = CreatePanel(parent, "AudioBox", new Vector2(0, 0), new Vector2(0.48f, 1), Vector2.zero, Vector2.zero, new Color(0.12f, 0.17f, 0.25f, 0.85f));
+            CreateText(audBox.transform, "SES MİKSERİ & EFEKT AYARLARI", 16, TextAnchor.UpperLeft, new Vector2(0.05f, 0.89f), new Vector2(0.95f, 0.97f), Vector2.zero, Vector2.zero, Color.white);
+
+            volVal = BuildStepperRow(audBox.transform, "Genel Ses", 0.76f, () => { settings.MasterVolume = Mathf.Max(0, settings.MasterVolume - 10); SaveAndApplySettings(); }, () => { settings.MasterVolume = Mathf.Min(100, settings.MasterVolume + 10); SaveAndApplySettings(); });
+            wepVolVal = BuildStepperRow(audBox.transform, "Silah & Kovan", 0.63f, () => { settings.WeaponVolume = Mathf.Max(0, settings.WeaponVolume - 10); SaveAndApplySettings(); }, () => { settings.WeaponVolume = Mathf.Min(100, settings.WeaponVolume + 10); SaveAndApplySettings(); });
+            envVolVal = BuildStepperRow(audBox.transform, "Çevre & Yüzey", 0.50f, () => { settings.EnvironmentVolume = Mathf.Max(0, settings.EnvironmentVolume - 10); SaveAndApplySettings(); }, () => { settings.EnvironmentVolume = Mathf.Min(100, settings.EnvironmentVolume + 10); SaveAndApplySettings(); });
+            ambVolVal = BuildStepperRow(audBox.transform, "Rüzgar Ambiyansı", 0.37f, () => { settings.AmbienceVolume = Mathf.Max(0, settings.AmbienceVolume - 10); SaveAndApplySettings(); }, () => { settings.AmbienceVolume = Mathf.Min(100, settings.AmbienceVolume + 10); SaveAndApplySettings(); });
+
+            CreateText(audBox.transform, "CANLI SES TESTİ:", 12, TextAnchor.MiddleLeft, new Vector2(0.05f, 0.26f), new Vector2(0.95f, 0.33f), Vector2.zero, Vector2.zero, new Color(0.98f, 0.75f, 0.14f));
+            CreateButton(audBox.transform, "AK-47", new Vector2(0.05f, 0.15f), new Vector2(0.48f, 0.24f), new Color(0.16f, 0.26f, 0.38f), () => ProceduralAudio.Instance?.PlayWeaponShot(0));
+            CreateButton(audBox.transform, "BOŞ TIK / KOVAN", new Vector2(0.52f, 0.15f), new Vector2(0.95f, 0.24f), new Color(0.16f, 0.26f, 0.38f), () => { ProceduralAudio.Instance?.PlayDryFire(); ProceduralAudio.Instance?.PlayShellDrop(); });
+            CreateButton(audBox.transform, "TAHTA / DEMİR", new Vector2(0.05f, 0.04f), new Vector2(0.48f, 0.13f), new Color(0.16f, 0.26f, 0.38f), () => ProceduralAudio.Instance?.PlaySurfaceHit(SurfaceType.Metal));
+            CreateButton(audBox.transform, "LASTİK / CAM", new Vector2(0.52f, 0.04f), new Vector2(0.95f, 0.13f), new Color(0.16f, 0.26f, 0.38f), () => ProceduralAudio.Instance?.PlayTireHiss());
+
+            // Right: Keybinds
             GameObject kbBox = CreatePanel(parent, "KeybindBox", new Vector2(0.52f, 0), new Vector2(1, 1), Vector2.zero, Vector2.zero, new Color(0.12f, 0.17f, 0.25f, 0.85f));
-            CreateText(kbBox.transform, "TUŞLAR, SES & OYNANIŞ", 16, TextAnchor.UpperLeft, new Vector2(0.05f, 0.90f), new Vector2(0.95f, 0.98f), Vector2.zero, Vector2.zero, Color.white);
+            CreateText(kbBox.transform, "TUŞ ATAMALARI", 16, TextAnchor.UpperLeft, new Vector2(0.05f, 0.89f), new Vector2(0.95f, 0.97f), Vector2.zero, Vector2.zero, Color.white);
 
             (string id, string label)[] actions =
             {
@@ -367,23 +411,11 @@ namespace TacticalArena
                 int colIdx = i % 2;
                 int rowIdx = i / 2;
                 float x0 = 0.04f + colIdx * 0.48f;
-                float y1 = 0.88f - rowIdx * 0.088f;
-                CreateText(kbBox.transform, actions[i].label, 12, TextAnchor.MiddleLeft, new Vector2(x0, y1 - 0.072f), new Vector2(x0 + 0.24f, y1), Vector2.zero, Vector2.zero, new Color(0.85f, 0.90f, 0.95f));
-                Button b = CreateButton(kbBox.transform, GetKeyForAction(actId).ToString(), new Vector2(x0 + 0.24f, y1 - 0.072f), new Vector2(x0 + 0.44f, y1), new Color(0.14f, 0.26f, 0.40f), () => StartKeyListen(actId));
+                float y1 = 0.85f - rowIdx * 0.13f;
+                CreateText(kbBox.transform, actions[i].label, 12, TextAnchor.MiddleLeft, new Vector2(x0, y1 - 0.10f), new Vector2(x0 + 0.24f, y1), Vector2.zero, Vector2.zero, new Color(0.85f, 0.90f, 0.95f));
+                Button b = CreateButton(kbBox.transform, GetKeyForAction(actId).ToString(), new Vector2(x0 + 0.24f, y1 - 0.10f), new Vector2(x0 + 0.44f, y1), new Color(0.14f, 0.26f, 0.40f), () => StartKeyListen(actId));
                 keyButtonTexts[actId] = b.GetComponentInChildren<Text>();
             }
-
-            sensVal = BuildStepperRow(kbBox.transform, "Hassasiyet", 0.27f, () => { settings.Sensitivity = Mathf.Max(0.2f, settings.Sensitivity - 0.1f); SaveAndApplySettings(); }, () => { settings.Sensitivity = Mathf.Min(2.5f, settings.Sensitivity + 0.1f); SaveAndApplySettings(); });
-            volVal = BuildStepperRow(kbBox.transform, "Ses Seviyesi", 0.19f, () => { settings.MasterVolume = Mathf.Max(0, settings.MasterVolume - 10); SaveAndApplySettings(); }, () => { settings.MasterVolume = Mathf.Min(100, settings.MasterVolume + 10); SaveAndApplySettings(); });
-
-            Button bloodBtn = CreateButton(kbBox.transform, "Kan Efekti: AÇIK", new Vector2(0.05f, 0.105f), new Vector2(0.48f, 0.175f), new Color(0.16f, 0.24f, 0.36f), () => { settings.BloodEffects = !settings.BloodEffects; SaveAndApplySettings(); });
-            bloodToggleText = bloodBtn.GetComponentInChildren<Text>();
-            Button hmBtn = CreateButton(kbBox.transform, "Vuruş Göst.: AÇIK", new Vector2(0.52f, 0.105f), new Vector2(0.95f, 0.175f), new Color(0.16f, 0.24f, 0.36f), () => { settings.HitmarkerEnabled = !settings.HitmarkerEnabled; SaveAndApplySettings(); });
-            hitmarkerToggleText = hmBtn.GetComponentInChildren<Text>();
-
-            Button ctBtn = CreateButton(kbBox.transform, "Eğilme: BASILI TUT", new Vector2(0.05f, 0.02f), new Vector2(0.55f, 0.09f), new Color(0.16f, 0.24f, 0.36f), () => { settings.CrouchToggle = !settings.CrouchToggle; SaveAndApplySettings(); });
-            crouchToggleText = ctBtn.GetComponentInChildren<Text>();
-            CreateButton(kbBox.transform, "SIFIRLA", new Vector2(0.58f, 0.02f), new Vector2(0.95f, 0.09f), new Color(0.45f, 0.20f, 0.20f), ResetDefaultSettings);
         }
 
         private Text BuildStepperRow(Transform parent, string label, float y0, Action onMinus, Action onPlus)
@@ -427,7 +459,7 @@ namespace TacticalArena
                 hitFeedbackTimer -= Time.deltaTime;
                 if (hitmarkerRoot != null)
                 {
-                    bool hmActive = hitFeedbackTimer > 0.24f;
+                    bool hmActive = settings != null && settings.HitmarkerEnabled && hitFeedbackTimer > 0.24f;
                     if (hitmarkerRoot.activeSelf != hmActive) hitmarkerRoot.SetActive(hmActive);
                 }
                 if (hitFeedbackTimer <= 0f && hitFeedbackText != null) hitFeedbackText.text = "";
@@ -454,7 +486,7 @@ namespace TacticalArena
         private void SaveAndApplySettings()
         {
             settings.Save();
-            AudioListener.volume = Mathf.Clamp01(settings.MasterVolume / 100f);
+            ProceduralAudio.Instance?.ApplyAudioSettings(settings);
             ApplyCrosshairVisuals(0f);
             RefreshSettingsLabels();
         }
@@ -465,8 +497,12 @@ namespace TacticalArena
             settings.Sensitivity = def.Sensitivity;
             settings.CrouchToggle = def.CrouchToggle;
             settings.MasterVolume = def.MasterVolume;
+            settings.WeaponVolume = def.WeaponVolume;
+            settings.EnvironmentVolume = def.EnvironmentVolume;
+            settings.AmbienceVolume = def.AmbienceVolume;
             settings.BloodEffects = def.BloodEffects;
             settings.HitmarkerEnabled = def.HitmarkerEnabled;
+            settings.HitTextEnabled = def.HitTextEnabled;
             settings.Forward = def.Forward; settings.Backward = def.Backward; settings.Left = def.Left; settings.Right = def.Right;
             settings.SlowWalk = def.SlowWalk; settings.Crouch = def.Crouch; settings.Jump = def.Jump;
             settings.Reload = def.Reload; settings.Inspect = def.Inspect;
@@ -486,11 +522,15 @@ namespace TacticalArena
             if (chOpaVal != null) chOpaVal.text = settings.CrosshairOpacity + "%";
             if (sensVal != null) sensVal.text = settings.Sensitivity.ToString("0.0");
             if (volVal != null) volVal.text = settings.MasterVolume + "%";
+            if (wepVolVal != null) wepVolVal.text = settings.WeaponVolume + "%";
+            if (envVolVal != null) envVolVal.text = settings.EnvironmentVolume + "%";
+            if (ambVolVal != null) ambVolVal.text = settings.AmbienceVolume + "%";
             if (chDotText != null) chDotText.text = "Merkez Nokta: " + (settings.CrosshairDot ? "AÇIK" : "KAPALI");
             if (chDynText != null) chDynText.text = "Dinamik Sekme: " + (settings.CrosshairDynamic ? "AÇIK" : "KAPALI");
             if (bloodToggleText != null) bloodToggleText.text = "Kan Efekti: " + (settings.BloodEffects ? "AÇIK" : "KAPALI");
-            if (hitmarkerToggleText != null) hitmarkerToggleText.text = "Vuruş Göst.: " + (settings.HitmarkerEnabled ? "AÇIK" : "KAPALI");
-            if (crouchToggleText != null) crouchToggleText.text = "Eğilme: " + (settings.CrouchToggle ? "AÇ-KAPA" : "BASILI TUT");
+            if (hitmarkerToggleText != null) hitmarkerToggleText.text = "Nişangah Vuruş İşareti (X): " + (settings.HitmarkerEnabled ? "AÇIK" : "KAPALI");
+            if (hitTextToggleText != null) hitTextToggleText.text = "Hasar Yazısı (KAFA/GÖVDE): " + (settings.HitTextEnabled ? "AÇIK" : "KAPALI");
+            if (crouchToggleText != null) crouchToggleText.text = "Eğilme Modu: " + (settings.CrouchToggle ? "AÇ-KAPA" : "BASILI TUT");
 
             foreach (var kv in keyButtonTexts)
                 kv.Value.text = GetKeyForAction(kv.Key).ToString();
@@ -578,7 +618,7 @@ namespace TacticalArena
             hudRoot.SetActive(false);
             if (scoreboardPanel != null) scoreboardPanel.SetActive(false);
             if (resumeFromMenuBtn != null) resumeFromMenuBtn.SetActive(canResumeMatch);
-            SwitchMenuTab(openSettingsTab);
+            SwitchMenuTab(openSettingsTab ? 1 : 0);
         }
 
         public void ShowHud()
@@ -617,10 +657,11 @@ namespace TacticalArena
             if (sbP2Kd != null) sbP2Kd.text = (p2D == 0 ? (float)p2K : (float)p2K / p2D).ToString("0.00");
         }
 
-        private void SwitchMenuTab(bool settingsTab)
+        private void SwitchMenuTab(int tabIdx)
         {
-            tabPlayPage.SetActive(!settingsTab);
-            tabSettingsPage.SetActive(settingsTab);
+            if (tabPlayPage != null) tabPlayPage.SetActive(tabIdx == 0);
+            if (tabSettingsPage != null) tabSettingsPage.SetActive(tabIdx == 1);
+            if (tabAudioKeysPage != null) tabAudioKeysPage.SetActive(tabIdx == 2);
         }
 
         private void SelectDiff(BotDifficulty d, int idx)
@@ -676,12 +717,19 @@ namespace TacticalArena
 
         public void ShowHitFeedback(HitZoneType zone, float dmg, bool wallbang)
         {
-            string z = zone == HitZoneType.Head ? "KAFA" : (zone == HitZoneType.Legs ? "AYAK" : "GÖVDE");
-            string wb = wallbang ? "KUTUDAN " : "";
-            string dmgStr = Mathf.Approximately(dmg % 1f, 0f) ? ((int)dmg).ToString() : dmg.ToString("0.0");
-            hitFeedbackText.text = $"{wb}{z} -{dmgStr}";
-            Color feedbackCol = zone == HitZoneType.Head ? new Color(0.98f, 0.25f, 0.25f) : (zone == HitZoneType.Body ? new Color(0.98f, 0.85f, 0.25f) : new Color(0.98f, 0.55f, 0.20f));
-            hitFeedbackText.color = feedbackCol;
+            if (settings == null || settings.HitTextEnabled)
+            {
+                string z = zone == HitZoneType.Head ? "KAFA" : (zone == HitZoneType.Legs ? "AYAK" : "GÖVDE");
+                string wb = wallbang ? "KUTUDAN " : "";
+                string dmgStr = Mathf.Approximately(dmg % 1f, 0f) ? ((int)dmg).ToString() : dmg.ToString("0.0");
+                hitFeedbackText.text = $"{wb}{z} -{dmgStr}";
+                Color feedbackCol = zone == HitZoneType.Head ? new Color(0.98f, 0.25f, 0.25f) : (zone == HitZoneType.Body ? new Color(0.98f, 0.85f, 0.25f) : new Color(0.98f, 0.55f, 0.20f));
+                hitFeedbackText.color = feedbackCol;
+            }
+            else if (hitFeedbackText != null)
+            {
+                hitFeedbackText.text = "";
+            }
             hitFeedbackTimer = 0.45f;
 
             if (hitmarkerRoot != null)

@@ -26,10 +26,12 @@ namespace TacticalArena
         public Action<float, HitZoneType, bool> OnPlayerDamaged;
 
         private CharacterController cc;
+        private Vector3 planarVel;
         private float verticalVel;
         private float eyeHeight = 1.62f;
         private bool crouchToggled;
         private float stepTimer;
+        private bool wasGrounded = true;
 
         private Transform headColTf, bodyColTf, legsColTf;
 
@@ -84,7 +86,10 @@ namespace TacticalArena
 
             Yaw = yawDeg;
             Pitch = 0f;
+            planarVel = Vector3.zero;
             verticalVel = 0f;
+            stepTimer = 0f;
+            wasGrounded = true;
             Health = 100f;
             IsAlive = true;
             IsCrouching = false;
@@ -161,33 +166,51 @@ namespace TacticalArena
             Vector3 right = Quaternion.Euler(0f, Yaw, 0f) * Vector3.right;
             Vector3 moveDir = (fwd * MoveFwdInput + right * MoveRightInput);
 
-            float speed = 0f;
+            float targetSpeed = 0f;
+            Vector3 desiredVel = Vector3.zero;
             if (moveDir.sqrMagnitude > 0.001f)
             {
                 moveDir.Normalize();
-                speed = (Weapons != null && Weapons.ActiveWeapon == 2) ? 5.0f : 4.4f;
-                if (IsCrouching) speed = 2.2f;
-                else if (IsSlowWalking) speed = 2.1f;
-
-                if (cc.isGrounded && !IsSlowWalking && !IsCrouching)
-                {
-                    stepTimer -= dt;
-                    if (stepTimer <= 0f)
-                    {
-                        stepTimer = 0.38f;
-                        ProceduralAudio.Instance?.PlayFootstep();
-                    }
-                }
+                targetSpeed = (Weapons != null && Weapons.ActiveWeapon == 2) ? 5.0f : 4.4f;
+                if (IsCrouching) targetSpeed = 2.2f;
+                else if (IsSlowWalking) targetSpeed = 2.1f;
+                desiredVel = moveDir * targetSpeed;
             }
-            CurrentMoveSpeed = speed;
+
+            // Crisp tactical FPS acceleration & ground friction (grounded weight, never slippery)
+            float accelRate = cc.isGrounded ? (desiredVel.sqrMagnitude > 0.01f ? 18f : 16f) : 4.5f;
+            planarVel = Vector3.MoveTowards(planarVel, desiredVel, accelRate * 4.5f * dt);
+            CurrentMoveSpeed = planarVel.magnitude;
+
+            bool landedThisFrame = !wasGrounded && cc.isGrounded;
+            if (landedThisFrame && verticalVel < -3.2f)
+            {
+                ProceduralAudio.Instance?.PlayFootstep(DetectGroundSurface(), true);
+            }
+            wasGrounded = cc.isGrounded;
 
             if (cc.isGrounded && verticalVel < 0f) verticalVel = -2f;
             verticalVel += -18f * dt;
 
-            Vector3 velocity = moveDir * speed + Vector3.up * verticalVel;
+            Vector3 velocity = planarVel + Vector3.up * verticalVel;
             cc.Move(velocity * dt);
 
-            // Camera rotation includes deterministic visual recoil
+            // Surface-aware footsteps (rock-steady competitive FPS camera — zero walk bob or shake!)
+            if (cc.isGrounded && CurrentMoveSpeed > 0.35f && !IsSlowWalking && !IsCrouching)
+            {
+                stepTimer -= dt * Mathf.Clamp(CurrentMoveSpeed / 4.2f, 0.65f, 1.25f);
+                if (stepTimer <= 0f)
+                {
+                    stepTimer = 0.38f;
+                    ProceduralAudio.Instance?.PlayFootstep(DetectGroundSurface(), false);
+                }
+            }
+            else
+            {
+                stepTimer = Mathf.Min(stepTimer, 0.12f);
+            }
+
+            // Camera rotation includes deterministic visual recoil only (no walking shake or tilt)
             float recP = Weapons != null ? Weapons.VisualRecoilPitch : 0f;
             float recY = Weapons != null ? Weapons.VisualRecoilYaw : 0f;
             PlayerCamera.transform.localPosition = new Vector3(0f, eyeHeight, 0f);
@@ -195,6 +218,18 @@ namespace TacticalArena
 
             if (Weapons != null)
                 Weapons.Tick(dt, this, canControl && IsAlive);
+        }
+
+        private SurfaceType DetectGroundSurface()
+        {
+            if (Physics.Raycast(transform.position + Vector3.up * 0.25f, Vector3.down, out RaycastHit hit, 0.65f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                SurfaceMaterial sm = hit.collider.GetComponent<SurfaceMaterial>();
+                if (sm != null) return sm.Surface;
+                sm = hit.collider.GetComponentInParent<SurfaceMaterial>();
+                if (sm != null) return sm.Surface;
+            }
+            return SurfaceType.Dirt;
         }
     }
 }

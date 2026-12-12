@@ -261,9 +261,18 @@ def build_materials():
     M["rust"] = principled("MAT_Rust", 1.0, rust)
 
     def glass(nt, bsdf, uv):
-        bsdf.inputs["Base Color"].default_value = (0.05, 0.07, 0.08, 1)
+        bsdf.inputs["Base Color"].default_value = (0.25, 0.32, 0.34, 1)
+        bsdf.inputs["Alpha"].default_value = 0.35
         set_rm(bsdf, 0.15, 0.0)
     M["glass"] = principled("MAT_Glass_Dirty", 1.0, glass)
+
+    def flat(color, rough):
+        def build(nt, bsdf, uv):
+            bsdf.inputs["Base Color"].default_value = (*color, 1)
+            set_rm(bsdf, rough, 0.0)
+        return build
+    M["headlight"] = principled("MAT_Headlight", 1.0, flat((0.75, 0.72, 0.58), 0.15))
+    M["taillight"] = principled("MAT_Taillight", 1.0, flat((0.52, 0.02, 0.015), 0.2))
 
     def plaster(nt, bsdf, uv):
         g = noise(nt, uv, 4.0, 6)
@@ -609,41 +618,113 @@ def make_steel_crate(M, coll, name, sx, sy, sz):
     return b.finish(coll, bevel=0.01)
 
 
-def make_car(M, coll):
-    b = Builder("SM_CarWreck", [M["car_paint"], M["rust"], M["steel_dark"], M["rubber"], M["glass"], M["galvanized"]])
-    L, Wd = 4.2, 1.8
-    # Body side profile in X(length)/Z, extruded across width. Built along X then rotated to Y.
-    body = [(-2.1, 0.32), (2.05, 0.32), (2.1, 0.62), (2.0, 0.86), (1.05, 0.92), (0.55, 1.42),
-            (-0.75, 1.45), (-1.35, 0.98), (-2.05, 0.9), (-2.12, 0.6)]
-    b.prism(M["car_paint"], body, -Wd / 2, Wd / 2)
-    # Windows (inset glass slabs either side and front/back)
-    win = [(0.5, 1.0), (-0.72, 1.0), (-0.72, 1.38), (0.47, 1.36)]
-    b.prism(M["glass"], [(x, z) for x, z in win], -Wd / 2 - 0.01, Wd / 2 + 0.01)
-    b.box(M["glass"], (0.81, 0, 1.18), (0.05, Wd - 0.2, 0.56), (0, -45, 0))
-    # Popped, rusty hood over the engine bay
-    b.box(M["rust"], (1.55, 0.05, 1.12), (1.1, Wd - 0.06, 0.05), (4, -24, 0))
-    b.box(M["steel_dark"], (1.5, 0, 0.75), (0.8, 0.9, 0.35))
-    # Bumpers
-    b.box(M["galvanized"], (2.15, 0, 0.42), (0.14, Wd + 0.04, 0.2), (0, 0, 0))
-    b.box(M["galvanized"], (-2.17, 0, 0.42), (0.12, Wd + 0.04, 0.2))
-    # Headlight sockets
-    for y in (-0.6, 0.6):
-        b.cylinder(M["glass"], (2.08, y, 0.7), 0.11, 0.06, segments=12, rot=(0, 90, 0))
-    # Wheel arches darkened
-    for x in (-1.3, 1.3):
-        for y in (-Wd / 2 - 0.005, Wd / 2 + 0.005):
-            b.cylinder(M["steel_dark"], (x, y, 0.38), 0.42, 0.01, segments=16, rot=(90, 0, 0))
-    # Three wheels (front-right missing, the car rests on a brake drum there)
-    for x, y in ((-1.3, -0.82), (-1.3, 0.82), (1.3, -0.82)):
-        b.cylinder(M["rubber"], (x, y, 0.35), 0.35, 0.24, segments=20, rot=(90, 0, 0))
-        b.cylinder(M["galvanized"], (x, y + (0.125 if y > 0 else -0.125), 0.35), 0.18, 0.02, segments=12, rot=(90, 0, 0))
-    b.cylinder(M["rust"], (1.3, 0.78, 0.22), 0.16, 0.14, segments=12, rot=(90, 0, 0))
-    ob = b.finish(coll, bevel=0.02)
-    # Rotate so the car's length runs along Blender Y (Unity Z)
+def car_part(b, coll, body, bevel=0.0, smooth_angle=35.0):
+    """Finish a separate car part: same 90 degree turn as the body, pivot at its own center."""
+    ob = b.finish(coll, bevel=bevel, smooth_angle=smooth_angle)
     ob.data.transform(Matrix.Rotation(math.radians(90), 4, "Z"))
     box_uv(ob)
-    add_ucx(ob, coll, [((0, 0, 0.62), (1.8, 4.25, 0.6), (0, 0, 0)),
-                       ((0, 0.1, 1.15), (1.6, 2.2, 0.6), (0, 0, 0))])
+    if bevel > 0:
+        weight_normals(ob)
+    co = [v.co for v in ob.data.vertices]
+    c = Vector([(min(v[i] for v in co) + max(v[i] for v in co)) / 2 for i in range(3)])
+    ob.data.transform(Matrix.Translation(-c))
+    ob.parent = body
+    ob.location = c
+    return ob
+
+
+def make_car(M, coll):
+    """Wreck with an open cabin. Glass_*, Lamp_*, Wheel_* and Rim_* are separate children so
+    the game can shatter, break and deflate them (see ArenaAssetPostprocessor.cs)."""
+    b = Builder("SM_CarWreck", [M["car_paint"], M["rust"], M["steel_dark"], M["rubber"], M["galvanized"]])
+    Wd = 1.8
+    h = Wd / 2
+    # Built with the length along X (front = +X), then rotated so it runs along Blender Y (Unity Z).
+    side = [(-2.1, 0.32), (2.05, 0.32), (2.1, 0.62), (2.0, 0.86), (1.05, 0.92),
+            (-1.35, 0.98), (-2.05, 0.9), (-2.12, 0.6)]
+    for s in (-1, 1):
+        b.prism(M["car_paint"], side, s * h, s * (h - 0.12))
+    front = [(0.95, 0.32), (2.05, 0.32), (2.1, 0.62), (2.0, 0.86), (1.05, 0.92), (0.95, 0.922)]
+    rear = [(-2.1, 0.32), (-1.3, 0.32), (-1.3, 0.979), (-1.35, 0.98), (-2.05, 0.9), (-2.12, 0.6)]
+    for prof in (front, rear):
+        b.prism(M["car_paint"], prof, -h + 0.12, h - 0.12)
+    b.box(M["steel_dark"], (-0.175, 0, 0.38), (2.3, Wd - 0.2, 0.12))                 # floor
+    # Roof and pillars
+    b.box(M["car_paint"], (-0.1, 0, 1.45), (1.36, 1.72, 0.06), (0, -1.3, 0))
+    for s in (-1, 1):
+        y0, y1 = s * 0.86, s * 0.78
+        b.prism(M["car_paint"], [(1.06, 0.9), (0.95, 0.9), (0.46, 1.43), (0.57, 1.43)], y0, y1)
+        b.prism(M["steel_dark"], [(-0.05, 0.9), (-0.15, 0.9), (-0.15, 1.44), (-0.05, 1.44)], y0, y1)
+        b.prism(M["car_paint"], [(-1.17, 0.95), (-1.36, 0.95), (-0.78, 1.46), (-0.64, 1.46)], y0, y1)
+        b.box(M["steel_dark"], (0.82, s * 0.97, 1.0), (0.1, 0.16, 0.11))             # mirrors
+    # Interior, visible through the glass
+    b.box(M["rubber"], (0.78, 0, 0.82), (0.36, 1.54, 0.26))
+    for y in (-0.36, 0.36):
+        b.box(M["rubber"], (0.08, y, 0.56), (0.5, 0.5, 0.2))
+        b.box(M["rubber"], (-0.2, y, 0.86), (0.14, 0.48, 0.62), (0, -10, 0))
+        b.box(M["rubber"], (-0.27, y, 1.23), (0.1, 0.26, 0.14), (0, -10, 0))
+    b.box(M["rubber"], (-1.05, 0, 0.8), (0.18, 1.44, 0.5), (0, -12, 0))
+    b.torus(M["rubber"], (0.5, 0.36, 0.98), 0.16, 0.018, seg=16, ring=6, rot=(0, -65, 0))
+    # Popped, rusty hood over the engine bay
+    b.box(M["rust"], (1.55, 0.05, 1.12), (1.1, Wd - 0.06, 0.05), (4, -24, 0))
+    b.box(M["steel_dark"], (1.5, 0, 0.8), (0.8, 0.9, 0.35))
+    # Bumpers
+    b.box(M["galvanized"], (2.15, 0, 0.42), (0.14, Wd + 0.04, 0.2))
+    b.box(M["galvanized"], (-2.17, 0, 0.42), (0.12, Wd + 0.04, 0.2))
+    # Wheel arches darkened
+    for x in (-1.3, 1.3):
+        for y in (-h - 0.005, h + 0.005):
+            b.cylinder(M["steel_dark"], (x, y, 0.38), 0.42, 0.01, segments=16, rot=(90, 0, 0))
+    # Front-right wheel is missing: exposed brake drum
+    b.cylinder(M["rust"], (1.3, 0.78, 0.22), 0.16, 0.14, segments=12, rot=(90, 0, 0))
+    ob = b.finish(coll, bevel=0.012)
+    ob.data.transform(Matrix.Rotation(math.radians(90), 4, "Z"))
+    box_uv(ob)
+
+    # Breakable glass: thin convex slabs
+    def pane(name, profile, y0, y1):
+        g = Builder(name, [M["glass"]])
+        g.prism(M["glass"], profile, y0, y1)
+        car_part(g, coll, ob)
+
+    pane("Glass_Windshield", [(1.025, 0.92), (1.0, 0.92), (0.515, 1.43), (0.54, 1.43)], -0.78, 0.78)
+    pane("Glass_Rear", [(-1.27, 0.97), (-1.295, 0.97), (-0.74, 1.45), (-0.715, 1.45)], -0.78, 0.78)
+    for tag, s in (("A", -1), ("B", 1)):
+        pane(f"Glass_Front{tag}", [(0.95, 0.92), (-0.05, 0.93), (-0.05, 1.43), (0.47, 1.43)], s * 0.83, s * 0.81)
+        pane(f"Glass_Back{tag}", [(-0.15, 0.93), (-1.19, 0.96), (-0.68, 1.44), (-0.15, 1.44)], s * 0.83, s * 0.81)
+
+    # Breakable lights
+    for tag, y in (("A", -0.6), ("B", 0.6)):
+        l = Builder(f"Lamp_Head{tag}", [M["headlight"]])
+        l.cylinder(M["headlight"], (2.08, y, 0.7), 0.11, 0.07, segments=16, rot=(0, 90, 0))
+        car_part(l, coll, ob, bevel=0.01)
+        l = Builder(f"Lamp_Tail{tag}", [M["taillight"]])
+        l.box(M["taillight"], (-2.1, y * 1.1, 0.72), (0.07, 0.34, 0.13))
+        car_part(l, coll, ob, bevel=0.01)
+
+    # Wheels (pivot at the axle so they can go flat) with separate rims
+    for tag, x, y in (("RA", -1.3, -0.82), ("RB", -1.3, 0.82), ("FA", 1.3, -0.82)):
+        w = Builder(f"Wheel_{tag}", [M["rubber"]])
+        w.cylinder(M["rubber"], (x, y, 0.35), 0.35, 0.24, segments=28, rot=(90, 0, 0))
+        car_part(w, coll, ob, bevel=0.035)
+        r = Builder(f"Rim_{tag}", [M["galvanized"], M["steel_dark"]])
+        out = 1 if y > 0 else -1
+        r.cylinder(M["galvanized"], (x, y + out * 0.117, 0.35), 0.2, 0.025, segments=20, rot=(90, 0, 0))
+        r.cylinder(M["steel_dark"], (x, y + out * 0.135, 0.35), 0.06, 0.02, segments=12, rot=(90, 0, 0))
+        car_part(r, coll, ob, bevel=0.005)
+
+    # Colliders: solid lower body, open cabin (only roof and pillars stop bullets).
+    # The body box ends behind the lamps, otherwise bullets never reach them.
+    boxes = [((0, 0, 0.62), (1.8, 4.1, 0.6), (0, 0, 0)),
+             ((0, 2.14, 0.42), (1.84, 0.16, 0.2), (0, 0, 0)),
+             ((0, -2.14, 0.42), (1.84, 0.16, 0.2), (0, 0, 0)),
+             ((0, -0.1, 1.45), (1.72, 1.36, 0.07), (0, 0, 0)),
+             ((-0.05, 1.55, 1.12), (1.74, 1.1, 0.06), (24, 0, 0))]
+    for sx in (-0.82, 0.82):
+        boxes += [((sx, 0.76, 1.17), (0.08, 0.09, 0.7), (43, 0, 0)),
+                  ((sx, -0.1, 1.17), (0.08, 0.1, 0.5), (0, 0, 0)),
+                  ((sx, -0.99, 1.2), (0.08, 0.11, 0.72), (-49, 0, 0))]
+    add_ucx(ob, coll, boxes)
     return ob
 
 
@@ -768,6 +849,13 @@ def place_preview(kit, coll):
         ob.location = (ux, uz, uy)
         # Unity yaw (clockwise from above, left-handed) -> Blender Z rotation (counter-clockwise)
         ob.rotation_euler = (0, math.radians(rz), math.radians(-ry))
+        for ch in src.children:
+            if ch.name.startswith("UCX_"):
+                continue
+            part = bpy.data.objects.new(it["name"] + "_" + ch.name, ch.data)
+            coll.objects.link(part)
+            part.parent = ob
+            part.location = ch.location
 
 
 def setup_world_and_camera():

@@ -17,6 +17,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: MAT_Headlight
+    second: {fileID: 2100000, guid: 98d1d909cd6047d439a83cf577145426, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: MAT_Rubber
     second: {fileID: 2100000, guid: 40498f88413d19c43b7e1089409ecf3d, type: 2}
   - first:
@@ -34,6 +39,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: MAT_Steel_Galvanized
     second: {fileID: 2100000, guid: f0a891407bc0f544297776cc1fa1d5c7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_Taillight
+    second: {fileID: 2100000, guid: 3bcfd5d79f28ce24da543665a2406337, type: 2}
   materials:
     materialImportMode: 2
     materialName: 1

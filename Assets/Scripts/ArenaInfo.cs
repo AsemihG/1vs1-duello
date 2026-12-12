@@ -13,5 +13,21 @@ namespace TacticalArena
 
         public const float ArenaWidth = 36f;
         public const float ArenaDepth = 28f;
+
+        /// <summary>Restores glass, tires and lights at the start of a round.</summary>
+        public static void ResetBreakables()
+        {
+            BreakableGlass[] panes = Object.FindObjectsByType<BreakableGlass>();
+            for (int i = 0; i < panes.Length; i++)
+                panes[i].ResetGlass();
+
+            PoppableTire[] tires = Object.FindObjectsByType<PoppableTire>();
+            for (int i = 0; i < tires.Length; i++)
+                tires[i].ResetTire();
+
+            BreakableLight[] lights = Object.FindObjectsByType<BreakableLight>();
+            for (int i = 0; i < lights.Length; i++)
+                lights[i].ResetLight();
+        }
     }
 }

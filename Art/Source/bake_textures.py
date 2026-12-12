@@ -21,7 +21,7 @@ os.makedirs(OUT, exist_ok=True)
 RES = int(sys.argv[sys.argv.index("--") + 1]) if "--" in sys.argv else 1024
 
 # Flat colour materials need no textures.
-SKIP = {"MAT_Glass_Dirty", "MAT_Window_Dark"}
+SKIP = {"MAT_Glass_Dirty", "MAT_Window_Dark", "MAT_Headlight", "MAT_Taillight"}
 
 sc = bpy.context.scene
 sc.render.engine = "CYCLES"

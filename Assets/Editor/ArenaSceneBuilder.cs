@@ -119,10 +119,23 @@ namespace TacticalArena.EditorTools
             }
 
             Material glass = LoadOrCreateMaterial("MAT_Glass_Dirty", lit);
-            glass.SetColor("_BaseColor", new Color(0.05f, 0.07f, 0.08f));
+            glass.SetColor("_BaseColor", new Color(0.25f, 0.32f, 0.34f, 0.35f));
             glass.SetFloat("_Smoothness", 0.85f);
             glass.SetFloat("_Metallic", 0f);
+            glass.SetFloat("_Surface", 1f);                        // transparent, alpha blended
+            glass.SetFloat("_Blend", 0f);
+            BaseShaderGUI.SetupMaterialBlendMode(glass);
             EditorUtility.SetDirty(glass);
+
+            Material head = LoadOrCreateMaterial("MAT_Headlight", lit);
+            head.SetColor("_BaseColor", new Color(0.88f, 0.86f, 0.78f));
+            head.SetFloat("_Smoothness", 0.85f);
+            EditorUtility.SetDirty(head);
+
+            Material tail = LoadOrCreateMaterial("MAT_Taillight", lit);
+            tail.SetColor("_BaseColor", new Color(0.74f, 0.14f, 0.12f));
+            tail.SetFloat("_Smoothness", 0.8f);
+            EditorUtility.SetDirty(tail);
 
             Material window = LoadOrCreateMaterial("MAT_Window_Dark", lit);
             window.SetColor("_BaseColor", new Color(0.03f, 0.03f, 0.035f));
@@ -201,24 +214,35 @@ namespace TacticalArena.EditorTools
                 go.transform.localPosition = new Vector3(it.position[0], it.position[1], it.position[2]);
                 go.transform.localRotation = Quaternion.Euler(it.rotation[0], it.rotation[1], it.rotation[2]);
 
-                StaticEditorFlags flags = group == "Details"
-                    ? StaticEditorFlags.BatchingStatic
+                StaticEditorFlags flags = group == "Grass" ? 0
+                    : group == "Details" ? StaticEditorFlags.BatchingStatic
                     : StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic |
                       StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ContributeGI |
                       StaticEditorFlags.ReflectionProbeStatic;
                 foreach (Transform t in go.GetComponentsInChildren<Transform>(true))
-                    GameObjectUtility.SetStaticEditorFlags(t.gameObject, flags);
+                    GameObjectUtility.SetStaticEditorFlags(t.gameObject, MovesAtRuntime(t) ? 0 : flags);
             }
+
+            if (groups.TryGetValue("Grass", out Transform grass))
+                grass.gameObject.AddComponent<GrassWindSway>();
 
             foreach (string m in missing)
                 Debug.LogWarning("[TacticalArena] Model bulunamadı: " + ArenaAssetPostprocessor.ModelDir + m + ".fbx");
+        }
+
+        /// <summary>Tires go flat and glass or lights change when shot; static batching would freeze them.</summary>
+        private static bool MovesAtRuntime(Transform t)
+        {
+            return t.name.StartsWith("Wheel_") || t.name.StartsWith("Rim_") ||
+                   t.name.StartsWith("Glass_") || t.name.StartsWith("Lamp_");
         }
 
         private static string GroupOf(string prefab)
         {
             if (prefab.StartsWith("SM_Crate")) return "Cover";
             if (prefab.StartsWith("SM_Building")) return "Background";
-            if (prefab.StartsWith("SM_Grass") || prefab.StartsWith("SM_DirtMound")) return "Details";
+            if (prefab.StartsWith("SM_Grass")) return "Grass";
+            if (prefab.StartsWith("SM_DirtMound")) return "Details";
             if (prefab.StartsWith("SM_Car") || prefab.StartsWith("SM_Tire")) return "Props";
             return "Structure";
         }

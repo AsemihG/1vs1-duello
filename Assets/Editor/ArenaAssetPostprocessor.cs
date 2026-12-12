@@ -12,6 +12,8 @@ namespace TacticalArena.EditorTools
     /// Models    UCX_* children -> convex MeshColliders (renderer removed).
     ///           Without UCX: structure and cover get a BoxCollider with the exact gameplay size.
     ///           SM_CrateWood_* also get PenetrableCrate (bullets pass, 25% damage).
+    ///           Every model gets a SurfaceMaterial (bullet sound, impact effect, footsteps).
+    /// Parts     Glass_* -> BreakableGlass, Lamp_* -> BreakableLight, Wheel_XX -> PoppableTire + Rim_XX.
     /// </summary>
     public class ArenaAssetPostprocessor : AssetPostprocessor
     {
@@ -19,7 +21,7 @@ namespace TacticalArena.EditorTools
         public const string TextureDir = "Assets/Art/Textures/Arena/";
 
         // Bump when the rules below change so Unity reimports existing assets.
-        public override uint GetVersion() => 3;
+        public override uint GetVersion() => 4;
 
         // Gameplay sizes (width, height, depth; pivot at bottom center). Deliberately not the
         // mesh bounds: lock bars, plinths and caps may stick out without changing cover.
@@ -136,10 +138,55 @@ namespace TacticalArena.EditorTools
             if (asset.StartsWith("SM_CrateWood_"))
                 visualGo.AddComponent<PenetrableCrate>();
 
+            if (!asset.StartsWith("SM_Grass"))
+                root.AddComponent<SurfaceMaterial>().Surface = SurfaceOf(asset);
+            SetupBreakableParts(root);
+
             if (asset.StartsWith("SM_GrassClump"))
             {
                 var mr = visualGo.GetComponent<MeshRenderer>();
                 if (mr != null) mr.shadowCastingMode = ShadowCastingMode.Off;
+            }
+        }
+
+        private static SurfaceType SurfaceOf(string asset)
+        {
+            if (asset.StartsWith("SM_CrateWood")) return SurfaceType.Wood;
+            if (asset.StartsWith("SM_CrateSteel") || asset.StartsWith("SM_Car")) return SurfaceType.Metal;
+            if (asset.StartsWith("SM_Tire")) return SurfaceType.Rubber;
+            if (asset.StartsWith("SM_Ground") || asset.StartsWith("SM_Dirt")) return SurfaceType.Dirt;
+            return SurfaceType.Stone;
+        }
+
+        private static void SetupBreakableParts(GameObject root)
+        {
+            foreach (MeshFilter mf in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                GameObject go = mf.gameObject;
+                SurfaceType surface;
+                if (go.name.StartsWith("Glass_"))
+                {
+                    go.AddComponent<BreakableGlass>();
+                    go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                    surface = SurfaceType.Glass;
+                }
+                else if (go.name.StartsWith("Lamp_"))
+                {
+                    go.AddComponent<BreakableLight>();
+                    surface = SurfaceType.Glass;
+                }
+                else if (go.name.StartsWith("Wheel_"))
+                {
+                    go.AddComponent<PoppableTire>().LinkedRim =
+                        go.transform.parent.Find("Rim_" + go.name.Substring("Wheel_".Length));
+                    surface = SurfaceType.Rubber;
+                }
+                else continue;
+
+                var mc = go.AddComponent<MeshCollider>();
+                mc.sharedMesh = mf.sharedMesh;
+                mc.convex = true;
+                go.AddComponent<SurfaceMaterial>().Surface = surface;
             }
         }
     }

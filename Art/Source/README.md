@@ -33,5 +33,7 @@ Running it again rebuilds the scene from the layout and drops manual scene edits
 - UVs are box-projected in meters / tile size, so tiling textures keep a constant texel density.
 - `SM_` mesh, `MAT_` material, `T_<Mat>_BaseColor|Normal|MS` textures (MS = metallic R, smoothness A).
 - `UCX_<asset>_NN` children become convex MeshColliders on import.
+- Car parts are separate children, found by name: `Glass_*` shatters, `Lamp_*` breaks, `Wheel_XX` goes
+  flat together with `Rim_XX`. Every model gets a `SurfaceMaterial` (bullet sound, effects, footsteps).
 - Import rules live in `Assets/Editor/ArenaAssetPostprocessor.cs`:
   wood crates get `PenetrableCrate` (bullets pass, 25% damage), steel crates block bullets.

@@ -40,6 +40,9 @@ namespace TacticalArena
         private int[] scores = { 0, 0 };
         private int p1Kills, p1Deaths;
         private int p2Kills, p2Deaths;
+        private float roundDmgDealt, roundDmgTaken;
+        private int roundHitsDealt, roundHeadshotsDealt;
+        private int roundHitsTaken, roundHeadshotsTaken;
         private string localName = GameSettingsData.DefaultPlayerName;
         private string enemyName = "Bot";
 
@@ -162,6 +165,9 @@ namespace TacticalArena
 
             weapons.OnLocalHitEnemy = (zone, dmg, wb) =>
             {
+                roundDmgDealt += dmg;
+                roundHitsDealt++;
+                if (zone == HitZoneType.Head) roundHeadshotsDealt++;
                 ui.ShowHitFeedback(zone, dmg, wb);
                 if (currentMode == GameMode.Lan)
                 {
@@ -282,6 +288,9 @@ namespace TacticalArena
         {
             StopAllCoroutines();
             roundOver = false;
+            roundDmgDealt = 0f; roundDmgTaken = 0f;
+            roundHitsDealt = 0; roundHeadshotsDealt = 0;
+            roundHitsTaken = 0; roundHeadshotsTaken = 0;
             if (increment) roundNum++;
 
             bool isP1Side = currentMode != GameMode.Lan || net.IsHost;
@@ -351,6 +360,9 @@ namespace TacticalArena
         private void OnLocalPlayerHit(float dmg, HitZoneType zone, bool wallbang)
         {
             if (!player.IsAlive || roundOver) return;
+            roundDmgTaken += dmg;
+            roundHitsTaken++;
+            if (zone == HitZoneType.Head) roundHeadshotsTaken++;
             player.Health = Mathf.Max(0f, player.Health - dmg);
             player.ApplyTagging(0.32f, zone == HitZoneType.Legs ? 0.44f : 0.54f);
             player.ApplyAimPunch(zone);
@@ -469,11 +481,22 @@ namespace TacticalArena
                 ProceduralAudio.Instance?.PlayBulletWhizAt(closest, dist);
         }
 
+        private static string FormatDamageSide(string label, float dmg, int hits, int hs)
+        {
+            int d = Mathf.RoundToInt(dmg);
+            if (hits <= 0) return $"{label}: 0";
+            string detail = hs > 0 && hs == hits
+                ? $"{hs} kafa"
+                : (hs > 0 ? $"{hits} isabet, {hs} kafa" : $"{hits} isabet");
+            return $"{label}: {d} ({detail})";
+        }
+
         private void EndRound(bool won, bool headshot)
         {
             roundOver = true;
             UpdateMatchHeader();
-            ui.ShowRoundResult(won, headshot);
+            string dmgReport = $"{FormatDamageSide("Verilen", roundDmgDealt, roundHitsDealt, roundHeadshotsDealt)}  •  {FormatDamageSide("Alınan", roundDmgTaken, roundHitsTaken, roundHeadshotsTaken)}";
+            ui.ShowRoundResult(won, headshot, dmgReport);
 
             if (currentMode == GameMode.Bot || (currentMode == GameMode.Lan && net.IsHost))
                 StartCoroutine(DelayedRoundReset());

@@ -49,7 +49,7 @@ namespace TacticalArena
         private readonly List<(GameObject go, float expire)> killfeedItems = new List<(GameObject, float)>();
 
         private Image resultBand;
-        private Text resultTitle, resultNote, resultScore;
+        private Text resultTitle, resultNote, resultDamage, resultScore;
         private float resultOpen;
 
         private Text sbName1, sbName2, sbScore1, sbScore2, sbRound;
@@ -189,6 +189,8 @@ namespace TacticalArena
             v.childForceExpandWidth = v.childForceExpandHeight = false;
             resultTitle = Heading(NewRect(v.transform, "Title"), "", 112);
             resultNote = Body(NewRect(v.transform, "Note"), "", 28);
+            resultDamage = Body(NewRect(v.transform, "DamageReport"), "", 24);
+            resultDamage.color = new Color(1f, 0.96f, 0.78f, 0.96f);
             resultScore = Heading(NewRect(band, "Score"), "", 136);
             resultObj.SetActive(false);
         }
@@ -338,7 +340,7 @@ namespace TacticalArena
             }
             else if (knife)
             {
-                ammoNote.text = "Sol tık 50, sağ tık 100";
+                ammoNote.text = "Sol 40 • Sağ 65 (arkadan 100)";
             }
             else
             {
@@ -480,12 +482,13 @@ namespace TacticalArena
             OnScene(Body(NewRect(row, "Text"), text, 23)).color = color;
         }
 
-        public void ShowRoundResult(bool won, bool headshot)
+        public void ShowRoundResult(bool won, bool headshot, string damageReport = "")
         {
             resultBand.color = won ? Blue : Red;
             resultTitle.text = won ? "Raunt senin" : "Raunt rakibin";
             string how = won ? (headshot ? "Kafadan vurdun." : "Rakibi indirdin.") : (headshot ? "Kafadan vuruldun." : "Vuruldun.");
             resultNote.text = how + " Yeni raunt başlıyor.";
+            if (resultDamage != null) resultDamage.text = damageReport ?? "";
             resultOpen = 0f;
             resultObj.transform.localScale = new Vector3(1, 0, 1);
             resultObj.SetActive(true);

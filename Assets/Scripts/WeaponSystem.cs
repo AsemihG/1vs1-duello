@@ -549,7 +549,7 @@ namespace TacticalArena
             VisualRecoilPitch = rec.x * 0.65f + (ActiveWeapon == 1 ? 1.25f : 0.45f);
             VisualRecoilYaw = rec.y * 0.65f;
 
-            TriggerViewmodelRecoil(ActiveWeapon == 0 ? 0.55f : 0.95f);
+            TriggerViewmodelRecoil(ActiveWeapon == 0 ? 0.38f : 0.95f);
             SpawnShellCasing();
             ProceduralAudio.Instance?.PlayWeaponShot(ActiveWeapon);
 
@@ -665,10 +665,20 @@ namespace TacticalArena
                 {
                     if (hz.OwnerId == "local") continue;
 
-                    float dmg = heavy || hz.Zone == HitZoneType.Head ? 100f : 50f;
+                    HumanCharacter hc = hit.collider.GetComponentInParent<HumanCharacter>();
+                    bool isBackstab = false;
+                    if (hc != null)
+                    {
+                        Vector3 atkFwd = new Vector3(dir.x, 0f, dir.z);
+                        Vector3 enemyFwd = new Vector3(hc.transform.forward.x, 0f, hc.transform.forward.z);
+                        if (atkFwd.sqrMagnitude > 0.001f && enemyFwd.sqrMagnitude > 0.001f)
+                            isBackstab = Vector3.Dot(atkFwd.normalized, enemyFwd.normalized) > 0.35f;
+                    }
+
+                    // CS2 knife balance: right-click backstab = 100 (instant kill), front right-click = 65; left-click = 40 (55 backstab)
+                    float dmg = heavy ? (isBackstab ? 100f : 65f) : (isBackstab ? 55f : 40f);
                     hz.OnZoneHit?.Invoke(dmg, hz.Zone, false);
                     OnLocalHitEnemy?.Invoke(hz.Zone, dmg, false);
-                    HumanCharacter hc = hit.collider.GetComponentInParent<HumanCharacter>();
                     if (hc != null) hc.TriggerHitFlinch(hz.Zone);
                     if (Settings == null || Settings.BloodEffects)
                         SpawnBloodSplash(hit.point, hit.normal, dmg >= 100f);
@@ -784,8 +794,8 @@ namespace TacticalArena
                     {
                         if (akMag != null) akMag.localPosition = Vector3.zero;
                         if (akLeftHand != null) akLeftHand.localPosition = Vector3.zero;
-                        akRig.transform.localPosition = AkHip + new Vector3(bobX, -bobY + recoilPos * 0.022f, -recoilPos * 0.11f);
-                        akRig.transform.localRotation = Quaternion.Euler(AkBaseRot + new Vector3(-recoilPos * 11f, 0f, recoilRoll));
+                        akRig.transform.localPosition = AkHip + new Vector3(bobX, -bobY + recoilPos * 0.015f, -recoilPos * 0.075f);
+                        akRig.transform.localRotation = Quaternion.Euler(AkBaseRot + new Vector3(-recoilPos * 7.2f, 0f, recoilRoll * 0.70f));
                     }
                 }
             }

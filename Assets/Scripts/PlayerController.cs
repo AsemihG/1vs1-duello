@@ -220,10 +220,28 @@ namespace TacticalArena
                 desiredVel = moveDir * targetSpeed;
             }
 
-            // Crisp CS2 tactical acceleration + snappy counter-strafe braking
-            bool counterStrafing = cc.isGrounded && desiredVel.sqrMagnitude > 0.01f && Vector3.Dot(planarVel, desiredVel) < -0.1f;
-            float accelRate = cc.isGrounded ? (counterStrafing ? 28f : (desiredVel.sqrMagnitude > 0.01f ? 18f : 16f)) : 4.5f;
-            planarVel = Vector3.MoveTowards(planarVel, desiredVel, accelRate * 4.5f * dt);
+            // Crisp CS2 tactical acceleration + counter-strafe braking on ground, Source-style air-strafe in mid-air
+            if (cc.isGrounded)
+            {
+                bool counterStrafing = desiredVel.sqrMagnitude > 0.01f && Vector3.Dot(planarVel, desiredVel) < -0.1f;
+                float accelRate = counterStrafing ? 28f : (desiredVel.sqrMagnitude > 0.01f ? 18f : 16f);
+                planarVel = Vector3.MoveTowards(planarVel, desiredVel, accelRate * 4.5f * dt);
+            }
+            else if (moveDir.sqrMagnitude > 0.001f)
+            {
+                // Source/CS2 AirAccelerate: holding A/D while smoothly turning mouse curves cleanly around corners
+                float wishSpeed = Mathf.Min(targetSpeed, 1.35f);
+                float currentSpeed = Vector3.Dot(planarVel, moveDir);
+                float addSpeed = wishSpeed - currentSpeed;
+                if (addSpeed > 0f)
+                {
+                    float accelSpeed = Mathf.Min(16f * targetSpeed * dt, addSpeed);
+                    planarVel += moveDir * accelSpeed;
+                    float maxAirSpeed = 5.6f;
+                    if (planarVel.magnitude > maxAirSpeed)
+                        planarVel = planarVel.normalized * maxAirSpeed;
+                }
+            }
             CurrentMoveSpeed = planarVel.magnitude;
 
             bool landedThisFrame = !wasGrounded && cc.isGrounded;

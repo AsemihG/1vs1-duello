@@ -26,7 +26,7 @@ namespace TacticalArena
         private const float CrosshairScale = 1.2f;
         // How much larger the settings photo is than the same view in a match.
         private const float PreviewZoom = 1.39f;
-        private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
+        private static CultureInfo Turkish => CultureInfo.GetCultureInfo("tr-TR");
 
         private GameSettingsData settings;
 

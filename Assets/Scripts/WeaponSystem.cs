@@ -56,14 +56,17 @@ namespace TacticalArena
         private static readonly Vector3 DeagleBaseRot = new Vector3(1.5f, -5.0f, 0.5f);
         private static readonly Vector3 KarambitHip = new Vector3(0.24f, -0.20f, 0.40f);
         private static readonly Vector3 KarambitBaseRot = new Vector3(-4f, -10f, 4f);
+        // Knife and right hand inside the rig: back of the hand to the camera, ring left, blade right and up
+        private static readonly Vector3 KarambitGripPos = new Vector3(-0.065f, 0.065f, 0f);
+        private static readonly Vector3 KarambitGripRot = new Vector3(-18.8f, 68f, -163.8f);
 
         private Transform viewmodelRoot;
         private GameObject akRig, deagleRig, karambitRig;
         private Transform akMag, akBolt, akLeftHand;
         private Transform deagleSlide, deagleMag, deagleHammer, deagleLeftHand;
-        private Transform karambitPivot, karambitHand;
+        private Transform karambitPivot, karambitHand, karambitLeftHand;
         // While the knife spins the hand slides back to the finger ring.
-        private static readonly Vector3 RingHold = new Vector3(0.030f, -0.012f, -0.085f);
+        private static readonly Vector3 RingHold = new Vector3(-0.036f, -0.012f, 0f);
         private GameObject flashGroup;
         private Light flashLight;
 
@@ -184,16 +187,26 @@ namespace TacticalArena
             karambitRig.transform.SetParent(viewmodelRoot, false);
             karambitRig.transform.localPosition = KarambitHip;
             karambitRig.transform.localRotation = Quaternion.Euler(KarambitBaseRot);
+            Transform karambitGrip = new GameObject("KarambitGrip").transform;
+            karambitGrip.SetParent(karambitRig.transform, false);
+            karambitGrip.localPosition = KarambitGripPos;
+            karambitGrip.localRotation = Quaternion.Euler(KarambitGripRot);
             karambitPivot = new GameObject("KarambitPivot").transform;
-            karambitPivot.SetParent(karambitRig.transform, false);
+            karambitPivot.SetParent(karambitGrip, false);
             karambitPivot.localPosition = new Vector3(0f, 0f, -0.02f);
             GameObject kModel = HumanCharacter.BuildKarambit(1.08f);
             kModel.transform.SetParent(karambitPivot, false);
             kModel.transform.localPosition = new Vector3(0f, 0f, 0.02f);
             ApplyWeaponMaterial(kModel, ProceduralTextures.CreateUrpLitMaterial(Color.white, ProceduralTextures.GenerateKarambitFadeTexture(128), null, 0.86f, 0.88f, Vector2.one));
             karambitHand = HumanCharacter.BuildFpArm("KN_R", 1.05f);
-            karambitHand.SetParent(karambitRig.transform, false);
+            karambitHand.SetParent(karambitGrip, false);
             karambitRig.SetActive(false);
+
+            // Free left hand: outside the rig, so slashes and inspect do not swing it around
+            karambitLeftHand = HumanCharacter.BuildFpArm("KN_L", 1.05f);
+            karambitLeftHand.SetParent(viewmodelRoot, false);
+            karambitLeftHand.localRotation = Quaternion.Euler(KarambitBaseRot);
+            karambitLeftHand.gameObject.SetActive(false);
 
             // Soft transparent starburst muzzle flash + subtle point light (no solid square!)
             flashGroup = new GameObject("MuzzleFlash");
@@ -729,6 +742,18 @@ namespace TacticalArena
             float bobY = Mathf.Abs(Mathf.Sin(time * 8f)) * 0.012f * speedRatio;
             float rp = IsReloading ? 1f - (reloadTimer / reloadDuration) : 0f;
             float ep = IsEquipping ? 1f - (equipTimer / Mathf.Max(0.01f, equipDuration)) : 1f;
+
+            if (karambitLeftHand != null)
+            {
+                bool knifeOut = karambitRig != null && karambitRig.activeSelf;
+                if (karambitLeftHand.gameObject.activeSelf != knifeOut) karambitLeftHand.gameObject.SetActive(knifeOut);
+                float lower = IsEquipping ? 1f - Mathf.SmoothStep(0f, 1f, ep) : 0f;
+                float slash = knifeSwingTimer > 0f ? Mathf.Sin(knifeSwingTimer / (knifeSwingAlt ? 0.36f : 0.32f) * Mathf.PI) : 0f;
+                karambitLeftHand.localPosition = KarambitHip + new Vector3(
+                    -bobX * 0.6f - slash * 0.03f,
+                    -bobY - 0.20f * lower - slash * 0.025f,
+                    -0.04f * lower - slash * 0.03f);
+            }
 
             if (ActiveWeapon == 0 && akRig != null)
             {

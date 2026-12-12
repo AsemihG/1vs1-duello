@@ -1,8 +1,8 @@
 """Gloved hand builder shared by the first-person arms and the soldier.
 
 A hand is described by the axis it grips: C = point on the gripped object, F = direction of the
-palm toward the fingers, T = thumb side, r = radius of the object. GRIPS are in weapon space and
-are mirrored in HumanCharacter.cs (the soldier's IK uses the same wrist frames).
+palm toward the fingers, T = thumb side, r = radius of the object. GRIPS are in weapon space.
+HumanCharacter.cs has its own wrist frames for the soldier; only its DG_* and AK_R equal these.
 """
 import math
 
@@ -15,18 +15,25 @@ GRIPS = {
     "AK_R": dict(side=1, C=(0, -0.084, -0.086), r=0.016, F=(-0.30, -0.30, 0.91), T=(0, 0.95, 0.31), fo=0.016,
                  curls=((14, 40, 25), (58, 88, 45), (62, 88, 45), (66, 86, 45)),
                  thumb=((0.45, 0.45, 0.75), (0.80, 0.05, 0.60), (0.95, -0.12, 0.25)), elbow=(0.16, -0.22, -0.36)),
-    "AK_L": dict(side=-1, C=(0, 0.0, 0.232), r=0.026, F=(0.80, 0.05, 0.60), T=(-0.60, 0, 0.80), fo=0.012,
-                 curls=((52, 46, 22), (54, 48, 24), (56, 50, 25), (58, 50, 25)),
-                 thumb=((0.0, 0.55, 0.83), (0.45, 0.15, 0.88), (0.85, 0.0, 0.50)), elbow=(-0.20, -0.21, -0.06)),
+    # Palm under the left edge of the handguard, thumb up its side to the gas tube; contacts solved on SM_AK47
+    "AK_L": dict(side=-1, C=(0, -0.002, 0.215), r=0.0296, F=(0.66, -0.10, 0.74), T=(-0.62, 0.50, 0.60), fo=0.016,
+                 curls=((8, 48, 45), (17, 69, 45), (46, 69, 20), (74, 25, 35)), gauntlet=0.055,
+                 thumb=((0.62, 0.0, 0.78), (0.47, 0.58, 0.67), (0.81, 0.55, -0.20)), elbow=(-0.27, -0.30, -0.05)),
     "DG_R": dict(side=1, C=(0, -0.088, -0.072), r=0.018, F=(-0.28, -0.23, 0.93), T=(0, 0.97, 0.24), fo=0.022,
                  curls=((14, 48, 30), (56, 88, 45), (60, 88, 45), (64, 86, 45)),
                  thumb=((0.45, 0.50, 0.72), (0.88, 0.15, 0.40), (0.98, 0.0, 0.10)), elbow=(0.12, -0.20, -0.36)),
     "DG_L": dict(side=-1, C=(0.004, -0.098, -0.048), r=0.036, F=(0.36, -0.28, 0.89), T=(0, 0.95, 0.30), fo=0.020,
                  curls=((56, 74, 35), (58, 74, 35), (60, 74, 35), (62, 74, 35)),
                  thumb=((0.60, 0.60, 0.45), (0.94, 0.20, 0.20), (0.99, 0.05, 0.05)), elbow=(-0.18, -0.20, -0.32)),
-    "KN_R": dict(side=1, C=(0, 0.020, 0.064), r=0.014, F=(-0.72, -0.38, 0.58), T=(0.36, 0.12, 0.93), fo=0.010,
-                 curls=((66, 78, 40), (66, 80, 42), (66, 80, 42), (66, 80, 42)),
-                 thumb=((0.45, 0.35, 0.82), (0.85, 0.0, 0.50), (0.90, -0.15, -0.35)), elbow=(0.16, -0.17, -0.22)),
+    # Reverse grip: index finger through the ring (ring axis = knife X), blade leaves at
+    # the little finger. Long sleeve: its end must stay off screen during slashes
+    "KN_R": dict(side=1, C=(0, 0, 0.0079), r=0.0155, F=(0, -1, 0), T=(0, 0, -1), fo=-0.007,
+                 curls=((80, 42, 30), (37, 82, 60), (44, 91, 48), (36, 77, 31)),
+                 thumb=((0.92, 0.06, 0.39), (0.18, -0.93, 0.33), (-0.28, -0.95, 0.14)), elbow=(-0.116, 0.573, -0.12)),
+    # Free hand next to the knife, palm down. Placed for the game view: origin = Karambit_Rig, not the knife
+    "KN_L": dict(side=-1, C=(-0.40, 0.02, 0.10), r=0.016, F=(0.50, 0.16, 0.85), T=(0.80, -0.18, -0.45), fo=0.0,
+                 curls=((14, 22, 14), (20, 26, 16), (26, 30, 18), (30, 34, 20)),
+                 thumb=((0.68, 0.62, 0.30), (0.88, 0.32, 0.32), (0.94, 0.08, 0.32)), elbow=(-0.58, -0.16, -0.17)),
 }
 
 PALM = 0.090
@@ -88,6 +95,9 @@ def hand_parts(g, name, M, voxel=0.0021, faces=5200, forearm=True, W=None, axes=
         q = p + d * l * s
         cap(p, q, ra, rb)
         p = q
+    gauntlet = g.get("gauntlet", 0.0)       # glove length behind the wrist before the sleeve starts
+    if forearm and gauntlet:
+        cap(W, W + (Vector(g["elbow"]) - W).normalized() * (gauntlet + 0.035), 0.0235, 0.0290)
     glove = K.blob(name + "_glove", caps, M["glove"], voxel * s, 4, faces=faces)
     obs = [glove]
 
@@ -116,7 +126,7 @@ def hand_parts(g, name, M, voxel=0.0021, faces=5200, forearm=True, W=None, axes=
     if forearm:
         E = Vector(g["elbow"])
         d = (E - W).normalized()
-        a = W + d * 0.030
+        a = W + d * (0.030 + gauntlet)
         L = (E - a).length
         sl = [(a, a + d * L * 0.5, 0.0345, 0.0410), (a + d * L * 0.5, E, 0.0410, 0.0480)]
         sleeve = K.blob(name + "_sleeve", sl, M["cloth"], 0.0035, 2, displace=[(0.045, 0.011), (0.016, 0.0035)], faces=3200)

@@ -65,6 +65,8 @@ namespace TacticalArena.EditorTools
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             EditorSceneManager.SaveScene(scene, ScenePath);
+            BakeLighting();
+            EditorSceneManager.SaveScene(scene, ScenePath);
             RegisterInBuildSettings();
             AssetDatabase.SaveAssets();
             Debug.Log("[TacticalArena] Arena sahnesi kuruldu: " + ScenePath);
@@ -242,26 +244,58 @@ namespace TacticalArena.EditorTools
                 AssetDatabase.CreateAsset(sky, SkyMaterialPath);
             }
             sky.SetFloat("_SunSize", 0.045f);
-            sky.SetFloat("_AtmosphereThickness", 1.15f);
-            sky.SetColor("_SkyTint", new Color(0.55f, 0.72f, 0.90f));
+            sky.SetFloat("_AtmosphereThickness", 0.9f);
+            sky.SetColor("_SkyTint", new Color(0.5f, 0.5f, 0.5f));
             sky.SetColor("_GroundColor", new Color(0.38f, 0.33f, 0.27f));
-            sky.SetFloat("_Exposure", 1.1f);
+            sky.SetFloat("_Exposure", 2.0f);
             EditorUtility.SetDirty(sky);
 
             RenderSettings.skybox = sky;
-            RenderSettings.ambientMode = AmbientMode.Skybox;
-            RenderSettings.ambientIntensity = 1f;
+            // Explicit fill colours instead of the sky probe: keeps players readable in shadow.
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.66f, 0.69f, 0.74f);
+            RenderSettings.ambientEquatorColor = new Color(0.60f, 0.56f, 0.50f);
+            RenderSettings.ambientGroundColor = new Color(0.42f, 0.36f, 0.29f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = new Color(0.76f, 0.72f, 0.64f);
             RenderSettings.fogStartDistance = 30f;
             RenderSettings.fogEndDistance = 110f;
-            DynamicGI.UpdateEnvironment();
+
+            // Metals need something to reflect; baked together with the ambient probe in BakeLighting.
+            var probeGo = new GameObject("ArenaReflectionProbe");
+            probeGo.transform.position = new Vector3(0f, 2.5f, 0f);
+            var probe = probeGo.AddComponent<ReflectionProbe>();
+            probe.mode = ReflectionProbeMode.Baked;
+            probe.size = new Vector3(ArenaInfo.ArenaWidth + 2f, 14f, ArenaInfo.ArenaDepth + 2f);
+            probe.center = new Vector3(0f, 4f, 0f);
+            probe.boxProjection = true;
+            probe.resolution = 256;
 
             var volGo = new GameObject("PostProcess");
             var vol = volGo.AddComponent<Volume>();
             vol.isGlobal = true;
             vol.sharedProfile = CreateVolumeProfile();
+        }
+
+        /// <summary>
+        /// Bakes only the environment and reflection probe (no lightmaps). Without this the
+        /// saved scene has no reflections and metals render black.
+        /// </summary>
+        private static void BakeLighting()
+        {
+            const string settingsPath = "Assets/Art/Data/ArenaLighting.lighting";
+            var settings = AssetDatabase.LoadAssetAtPath<LightingSettings>(settingsPath);
+            if (settings == null)
+            {
+                settings = new LightingSettings { name = "ArenaLighting" };
+                AssetDatabase.CreateAsset(settings, settingsPath);
+            }
+            settings.bakedGI = false;
+            settings.realtimeGI = false;
+            Lightmapping.lightingSettings = settings;
+            if (!Lightmapping.Bake())
+                Debug.LogWarning("[TacticalArena] Işık bake edilemedi; Window > Rendering > Lighting'den Generate Lighting çalıştır.");
         }
 
         private static VolumeProfile CreateVolumeProfile()
@@ -284,7 +318,8 @@ namespace TacticalArena.EditorTools
             bloom.threshold.Override(1.0f);
             bloom.intensity.Override(0.35f);
             ColorAdjustments ca = Add<ColorAdjustments>();
-            ca.contrast.Override(10f);
+            ca.postExposure.Override(0.35f);
+            ca.contrast.Override(8f);
             ca.saturation.Override(6f);
             Vignette vig = Add<Vignette>();
             vig.intensity.Override(0.18f);

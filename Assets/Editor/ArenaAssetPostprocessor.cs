@@ -10,7 +10,7 @@ namespace TacticalArena.EditorTools
     ///
     /// Textures  T_*_Normal -> normal map, T_*_MS -> linear (metallic R / smoothness A).
     /// Models    UCX_* children -> convex MeshColliders (renderer removed).
-    ///           Without UCX: structure and cover get a BoxCollider fitted to the mesh.
+    ///           Without UCX: structure and cover get a BoxCollider with the exact gameplay size.
     ///           SM_CrateWood_* also get PenetrableCrate (bullets pass, 25% damage).
     /// </summary>
     public class ArenaAssetPostprocessor : AssetPostprocessor
@@ -19,11 +19,23 @@ namespace TacticalArena.EditorTools
         public const string TextureDir = "Assets/Art/Textures/Arena/";
 
         // Bump when the rules below change so Unity reimports existing assets.
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 3;
 
-        private static readonly string[] BoxColliderPrefixes =
+        // Gameplay sizes (width, height, depth; pivot at bottom center). Deliberately not the
+        // mesh bounds: lock bars, plinths and caps may stick out without changing cover.
+        private static readonly Dictionary<string, Vector3> BoxColliderSizes = new Dictionary<string, Vector3>
         {
-            "SM_Ground", "SM_Wall_", "SM_Pillar", "SM_CrateWood_", "SM_CrateSteel_"
+            { "SM_Wall_4m", new Vector3(4f, 5.94f, 1f) },
+            { "SM_Wall_2m", new Vector3(2f, 5.94f, 1f) },
+            { "SM_Pillar", new Vector3(1.5f, 5.6f, 1.5f) },
+            { "SM_CrateWood_A", new Vector3(2.2f, 1.25f, 1.2f) },
+            { "SM_CrateWood_B", new Vector3(2.0f, 2.1f, 1.8f) },
+            { "SM_CrateWood_C", new Vector3(2.0f, 1.3f, 1.6f) },
+            { "SM_CrateWood_D", new Vector3(1.3f, 0.76f, 1.3f) },
+            { "SM_CrateWood_E", new Vector3(1.8f, 1.35f, 1.1f) },
+            { "SM_CrateSteel_A", new Vector3(2.2f, 1.25f, 1.2f) },
+            { "SM_CrateSteel_B", new Vector3(2.3f, 2.2f, 2.1f) },
+            { "SM_CrateSteel_C", new Vector3(2.2f, 1.8f, 1.6f) },
         };
 
         private void OnPreprocessTexture()
@@ -100,8 +112,15 @@ namespace TacticalArena.EditorTools
 
             if (ucx.Count == 0)
             {
-                if (StartsWithAny(asset, BoxColliderPrefixes))
+                if (BoxColliderSizes.TryGetValue(asset, out Vector3 size))
                 {
+                    var bc = visualGo.AddComponent<BoxCollider>();
+                    bc.center = new Vector3(0f, size.y * 0.5f, 0f);
+                    bc.size = size;
+                }
+                else if (asset == "SM_Ground" || asset.StartsWith("SM_Wall_") || asset.StartsWith("SM_Crate"))
+                {
+                    // New variant without an explicit gameplay size: fall back to the mesh bounds.
                     Bounds b = visual.sharedMesh.bounds;
                     var bc = visualGo.AddComponent<BoxCollider>();
                     bc.center = b.center;
@@ -122,13 +141,6 @@ namespace TacticalArena.EditorTools
                 var mr = visualGo.GetComponent<MeshRenderer>();
                 if (mr != null) mr.shadowCastingMode = ShadowCastingMode.Off;
             }
-        }
-
-        private static bool StartsWithAny(string s, string[] prefixes)
-        {
-            foreach (string p in prefixes)
-                if (s.StartsWith(p)) return true;
-            return false;
         }
     }
 }

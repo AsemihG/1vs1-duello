@@ -382,7 +382,6 @@ class Builder:
             mod.segments = bevel_segments
             mod.limit_method = "ANGLE"
             mod.angle_limit = math.radians(40)
-            mod.harden_normals = True
             apply_modifiers(ob)
         shade_auto(ob, smooth_angle)
         box_uv(ob)
@@ -404,8 +403,6 @@ def shade_auto(ob, angle_deg):
     me = ob.data
     for p in me.polygons:
         p.use_smooth = True
-    if me.has_custom_normals:
-        return  # bevel's harden-normals already defines the shading
     # Mark sharp edges above the angle so the FBX keeps hard edges.
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -415,6 +412,16 @@ def shade_auto(ob, angle_deg):
             e.smooth = False
     bm.to_mesh(me)
     bm.free()
+
+
+def weight_normals(ob):
+    """Large flat faces own their vertex normals; only the bevels shade round.
+    Must run last: bmesh round-trips (UVs, sharp edges) drop custom normals."""
+    mod = ob.modifiers.new("WeightedNormal", "WEIGHTED_NORMAL")
+    mod.mode = "FACE_AREA"
+    mod.weight = 100
+    mod.keep_sharp = True
+    apply_modifiers(ob)
 
 
 def box_uv(ob):
@@ -472,16 +479,26 @@ def make_wall(M, coll, length):
     name = f"SM_Wall_{int(length)}m"
     b = Builder(name, [M["sandstone"], M["trim"]])
     h, t = 5.2, 1.0
-    b.box(M["trim"], (0, 0, 0.28), (length, t + 0.16, 0.56))          # plinth
-    b.box(M["sandstone"], (0, 0, h / 2), (length, t, h))                # body
-    b.box(M["trim"], (0, 0, 3.4), (length, t + 0.06, 0.16))            # string course
-    b.box(M["trim"], (0, 0, h + 0.15), (length, t + 0.25, 0.3))        # coping cap
+    over = length + 0.2   # built too long, trimmed below so joints have no bevel groove
+    b.box(M["trim"], (0, 0, 0.28), (over, t + 0.16, 0.56))            # plinth
+    b.box(M["sandstone"], (0, 0, h / 2), (over, t, h))                  # body
+    b.box(M["trim"], (0, 0, 3.4), (over, t + 0.06, 0.16))              # string course
+    b.box(M["trim"], (0, 0, h + 0.15), (over, t + 0.25, 0.3))          # coping cap
     # Merlons along the top, two per 4 m so modules tile cleanly
     n = max(1, int(length / 2))
     for i in range(n):
         x = -length / 2 + (i + 0.5) * (length / n)
         b.box(M["trim"], (x, 0, h + 0.3 + 0.22), (0.9, t * 0.8, 0.44))
-    return b.finish(coll, bevel=0.025)
+    ob = b.finish(coll, bevel=0.025)
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    for sgn in (-1, 1):
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+                               plane_co=(sgn * length / 2, 0, 0), plane_no=(sgn, 0, 0), clear_outer=True)
+    bm.to_mesh(ob.data)
+    bm.free()
+    box_uv(ob)
+    return ob
 
 
 def make_pillar(M, coll):
@@ -602,7 +619,7 @@ def make_car(M, coll):
     # Windows (inset glass slabs either side and front/back)
     win = [(0.5, 1.0), (-0.72, 1.0), (-0.72, 1.38), (0.47, 1.36)]
     b.prism(M["glass"], [(x, z) for x, z in win], -Wd / 2 - 0.01, Wd / 2 + 0.01)
-    b.box(M["glass"], (0.8, 0, 1.18), (0.05, Wd - 0.2, 0.42), (0, 40, 0))
+    b.box(M["glass"], (0.81, 0, 1.18), (0.05, Wd - 0.2, 0.56), (0, -45, 0))
     # Popped, rusty hood over the engine bay
     b.box(M["rust"], (1.55, 0.05, 1.12), (1.1, Wd - 0.06, 0.05), (4, -24, 0))
     b.box(M["steel_dark"], (1.5, 0, 0.75), (0.8, 0.9, 0.35))
@@ -639,8 +656,13 @@ def make_tire_stack(M, coll, count):
                 rot=(rng.uniform(-2, 2), rng.uniform(-2, 2), rng.uniform(0, 360)))
     b.cylinder(M["galvanized"], (0, 0, count * 0.27 - 0.02), 0.2, 0.03, segments=16)
     ob = b.finish(coll, smooth_angle=60)
-    add_ucx(ob, coll, [((0, 0, count * 0.135), (0.84, 0.84, count * 0.27), (0, 0, 0)),
-                       ((0, 0, count * 0.135), (0.84, 0.84, count * 0.27), (0, 0, 45))])
+    # One 12-sided hull: crossed boxes would leave invisible corners outside the tire.
+    c = Builder(f"UCX_{ob.name}_00", [M["rubber"]])
+    c.cylinder(M["rubber"], (0, 0, count * 0.135), 0.42, count * 0.27, segments=12)
+    hull = c.finish(coll)
+    hull.parent = ob
+    hull.display_type = "WIRE"
+    hull.hide_render = True
     return ob
 
 
@@ -840,6 +862,8 @@ def main():
         make_grass(M, kit_c),
     ]:
         kit[ob.name] = ob
+        if not ob.name.startswith(("SM_Grass", "SM_Dirt", "SM_Tire", "SM_Ground")):
+            weight_normals(ob)
 
     # Spread kit pieces on a shelf away from the preview so both are readable.
     bpy.context.view_layer.update()

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -51,6 +52,7 @@ namespace TacticalArena
         private Light flashLight;
 
         private float fireCooldown;
+        private float dryFireCooldown;
         private float reloadTimer;
         private float reloadDuration = 1.4f;
         private int sprayIdx;
@@ -67,6 +69,10 @@ namespace TacticalArena
         private Material bulletHoleMat;
         private Material knifeSlashMat;
         private Material bloodMat;
+        private Material sparkMat;
+        private Material woodChipMat;
+        private Material dirtPuffMat;
+        private Material stoneDustMat;
         private readonly Queue<GameObject> bulletHoles = new Queue<GameObject>();
         private Material tracerMat;
         private Material brassMat;
@@ -95,6 +101,10 @@ namespace TacticalArena
             bulletHoleMat = CreateTransparentDecalMaterial(safeUnlit, ProceduralTextures.GenerateBulletHoleTexture(64));
             knifeSlashMat = CreateTransparentDecalMaterial(safeUnlit, ProceduralTextures.GenerateKnifeSlashTexture(64));
             bloodMat = ProceduralTextures.CreateUrpLitMaterial(new Color(0.55f, 0.03f, 0.03f), null, null, 0.65f, 0.05f, Vector2.one);
+            sparkMat = new Material(safeUnlit) { color = new Color(1f, 0.82f, 0.25f) };
+            woodChipMat = ProceduralTextures.CreateUrpLitMaterial(new Color(0.58f, 0.34f, 0.14f), null, null, 0.15f, 0f, Vector2.one);
+            dirtPuffMat = ProceduralTextures.CreateUrpLitMaterial(new Color(0.36f, 0.28f, 0.18f), null, null, 0.08f, 0f, Vector2.one);
+            stoneDustMat = ProceduralTextures.CreateUrpLitMaterial(new Color(0.76f, 0.70f, 0.60f), null, null, 0.10f, 0f, Vector2.one);
 
             tracerMat = new Material(safeUnlit);
             tracerMat.color = new Color(1f, 0.90f, 0.45f, 0.9f);
@@ -271,6 +281,7 @@ namespace TacticalArena
         public void Tick(float dt, PlayerController player, bool canControl)
         {
             fireCooldown = Mathf.Max(0f, fireCooldown - dt);
+            dryFireCooldown = Mathf.Max(0f, dryFireCooldown - dt);
             InspectTimer = Mathf.Max(0f, InspectTimer - dt);
 
             if (sprayResetTimer > 0f)
@@ -367,9 +378,23 @@ namespace TacticalArena
 
         private void TryFire(PlayerController player)
         {
-            if (IsReloading || fireCooldown > 0f) return;
+            if (IsReloading)
+            {
+                if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && dryFireCooldown <= 0f)
+                {
+                    dryFireCooldown = 0.25f;
+                    ProceduralAudio.Instance?.PlayDryFire();
+                }
+                return;
+            }
+            if (fireCooldown > 0f) return;
             if (Ammo[ActiveWeapon] <= 0)
             {
+                if (dryFireCooldown <= 0f)
+                {
+                    dryFireCooldown = 0.30f;
+                    ProceduralAudio.Instance?.PlayDryFire();
+                }
                 StartReload();
                 return;
             }
@@ -417,6 +442,8 @@ namespace TacticalArena
                     float dmg = HitboxZone.GetBaseDamage(hz.Zone) * dmgMult;
                     hz.OnZoneHit?.Invoke(dmg, hz.Zone, wallbanged);
                     OnLocalHitEnemy?.Invoke(hz.Zone, dmg, wallbanged);
+                    HumanCharacter hc = hit.collider.GetComponentInParent<HumanCharacter>();
+                    if (hc != null) hc.TriggerHitFlinch(hz.Zone);
                     if (Settings == null || Settings.BloodEffects)
                         SpawnBloodSplash(hit.point, hit.normal, hz.Zone == HitZoneType.Head);
 
@@ -426,13 +453,38 @@ namespace TacticalArena
                 }
                 if (hit.collider.isTrigger) continue;
 
+                BreakableGlass glass = hit.collider.GetComponent<BreakableGlass>();
+                if (glass != null)
+                {
+                    glass.Shatter(hit.point, dir);
+                    continue; // Bullet shatters glass and keeps going!
+                }
+
+                PoppableTire tire = hit.collider.GetComponent<PoppableTire>();
+                if (tire != null && !tire.IsPopped)
+                {
+                    tire.Pop(hit.point, hit.normal);
+                    endPoint = hit.point;
+                    break;
+                }
+
+                BreakableLight lamp = hit.collider.GetComponent<BreakableLight>();
+                if (lamp != null && !lamp.IsBroken)
+                {
+                    lamp.Break(hit.point, hit.normal);
+                    endPoint = hit.point;
+                    break;
+                }
+
+                SurfaceType surf = GetSurfaceType(hit.collider);
                 PenetrableCrate pen = hit.collider.GetComponent<PenetrableCrate>();
                 if (pen != null)
                 {
                     SpawnBulletHole(hit.point, hit.normal);
+                    SpawnSurfaceImpactFX(hit.point, hit.normal, surf);
                     holePts.Add(hit.point);
                     holeNorms.Add(hit.normal);
-                    ProceduralAudio.Instance?.PlayCrateHit();
+                    ProceduralAudio.Instance?.PlaySurfaceHit(surf);
                     dmgMult = pen.DamageMultiplier; // 0.25f (%25)
                     wallbanged = true;
                     continue; // Bullet penetrates!
@@ -440,6 +492,8 @@ namespace TacticalArena
 
                 // Solid obstacle (wall, blue crate, car, tires, ground)
                 SpawnBulletHole(hit.point, hit.normal);
+                SpawnSurfaceImpactFX(hit.point, hit.normal, surf);
+                ProceduralAudio.Instance?.PlaySurfaceHit(surf);
                 holePts.Add(hit.point);
                 holeNorms.Add(hit.normal);
                 endPoint = hit.point;
@@ -474,6 +528,8 @@ namespace TacticalArena
                     float dmg = heavy || hz.Zone == HitZoneType.Head ? 100f : 50f;
                     hz.OnZoneHit?.Invoke(dmg, hz.Zone, false);
                     OnLocalHitEnemy?.Invoke(hz.Zone, dmg, false);
+                    HumanCharacter hc = hit.collider.GetComponentInParent<HumanCharacter>();
+                    if (hc != null) hc.TriggerHitFlinch(hz.Zone);
                     if (Settings == null || Settings.BloodEffects)
                         SpawnBloodSplash(hit.point, hit.normal, dmg >= 100f);
 
@@ -482,9 +538,29 @@ namespace TacticalArena
                     return;
                 }
                 if (hit.collider.isTrigger) continue;
-                // Hit a solid wall/crate/ground -> leave a knife slash mark!
+                BreakableGlass glass = hit.collider.GetComponent<BreakableGlass>();
+                if (glass != null)
+                {
+                    glass.Shatter(hit.point, dir);
+                    return;
+                }
+                PoppableTire tire = hit.collider.GetComponent<PoppableTire>();
+                if (tire != null && !tire.IsPopped)
+                {
+                    tire.Pop(hit.point, hit.normal);
+                    return;
+                }
+                BreakableLight lamp = hit.collider.GetComponent<BreakableLight>();
+                if (lamp != null && !lamp.IsBroken)
+                {
+                    lamp.Break(hit.point, hit.normal);
+                    return;
+                }
+                // Hit a solid wall/crate/ground -> leave a knife slash mark & play matching surface sound!
+                SurfaceType surf = GetSurfaceType(hit.collider);
                 SpawnKnifeSlash(hit.point, hit.normal, heavy);
-                ProceduralAudio.Instance?.PlayCrateHit();
+                SpawnSurfaceImpactFX(hit.point, hit.normal, surf);
+                ProceduralAudio.Instance?.PlaySurfaceHit(surf);
                 return;
             }
         }
@@ -701,6 +777,49 @@ namespace TacticalArena
             }
         }
 
+        private static SurfaceType GetSurfaceType(Collider col)
+        {
+            if (col == null) return SurfaceType.Stone;
+            SurfaceMaterial sm = col.GetComponent<SurfaceMaterial>();
+            if (sm != null) return sm.Surface;
+            sm = col.GetComponentInParent<SurfaceMaterial>();
+            if (sm != null) return sm.Surface;
+            if (col.GetComponent<PenetrableCrate>() != null) return SurfaceType.Wood;
+            return SurfaceType.Stone;
+        }
+
+        public void SpawnSurfaceImpactFX(Vector3 point, Vector3 normal, SurfaceType surf)
+        {
+            Material m;
+            int count;
+            float speed;
+            switch (surf)
+            {
+                case SurfaceType.Metal: m = sparkMat; count = 6; speed = 4.2f; break;
+                case SurfaceType.Wood: m = woodChipMat; count = 5; speed = 2.4f; break;
+                case SurfaceType.Dirt: m = dirtPuffMat; count = 5; speed = 2.0f; break;
+                case SurfaceType.Rubber: m = dirtPuffMat; count = 3; speed = 1.6f; break;
+                case SurfaceType.Glass: m = sparkMat; count = 6; speed = 3.0f; break;
+                default: m = stoneDustMat; count = 4; speed = 2.2f; break;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                GameObject p = GameObject.CreatePrimitive(surf == SurfaceType.Metal ? PrimitiveType.Cube : PrimitiveType.Sphere);
+                DestroyImmediate(p.GetComponent<Collider>());
+                p.name = "ImpactFX";
+                float s = surf == SurfaceType.Metal ? UnityEngine.Random.Range(0.012f, 0.024f) : UnityEngine.Random.Range(0.022f, 0.042f);
+                p.transform.localScale = surf == SurfaceType.Metal ? new Vector3(s * 0.6f, s * 0.6f, s * 2.2f) : Vector3.one * s;
+                p.transform.position = point + normal * 0.02f;
+                p.GetComponent<Renderer>().sharedMaterial = m;
+
+                Rigidbody rb = p.AddComponent<Rigidbody>();
+                rb.useGravity = true;
+                rb.linearVelocity = normal * UnityEngine.Random.Range(speed * 0.5f, speed) + UnityEngine.Random.insideUnitSphere * (speed * 0.45f) + Vector3.up * 0.6f;
+                Destroy(p, UnityEngine.Random.Range(0.18f, 0.36f));
+            }
+        }
+
         public void ClearBulletHoles()
         {
             while (bulletHoles.Count > 0)
@@ -739,6 +858,13 @@ namespace TacticalArena
             rb.linearVelocity = PlayerCamera.transform.right * UnityEngine.Random.Range(2.2f, 3.0f) + Vector3.up * 2.0f;
             rb.angularVelocity = UnityEngine.Random.insideUnitSphere * 15f;
             Destroy(shell, 1.0f);
+            StartCoroutine(PlayShellDropDelayed());
+        }
+
+        private IEnumerator PlayShellDropDelayed()
+        {
+            yield return new WaitForSeconds(UnityEngine.Random.Range(0.36f, 0.46f));
+            ProceduralAudio.Instance?.PlayShellDrop();
         }
     }
 

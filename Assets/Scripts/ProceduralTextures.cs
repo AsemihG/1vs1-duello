@@ -296,5 +296,48 @@ namespace TacticalArena
             tex.Apply();
             return tex;
         }
+
+        public static Texture2D GenerateGrassBladeTexture(int size = 128)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Color[] clear = new Color[size * size];
+            tex.SetPixels(clear);
+
+            // Draw 9 curved tapered grass blades with dark roots and sun-warmed tips
+            float[] roots = { 0.14f, 0.24f, 0.33f, 0.42f, 0.50f, 0.59f, 0.68f, 0.77f, 0.86f };
+            float[] heights = { 0.62f, 0.82f, 0.72f, 0.94f, 0.88f, 0.96f, 0.76f, 0.84f, 0.60f };
+            float[] bends = { -0.14f, -0.09f, 0.06f, -0.05f, 0.04f, 0.11f, -0.07f, 0.12f, 0.15f };
+
+            for (int y = 0; y < size; y++)
+            {
+                float ny = y / (float)(size - 1);
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = x / (float)(size - 1);
+                    Color best = new Color(0f, 0f, 0f, 0f);
+                    for (int b = 0; b < roots.Length; b++)
+                    {
+                        if (ny > heights[b]) continue;
+                        float hFrac = ny / heights[b];
+                        float center = roots[b] + bends[b] * hFrac * hFrac;
+                        float halfW = Mathf.Lerp(0.042f, 0.004f, hFrac);
+                        float d = Mathf.Abs(nx - center);
+                        if (d < halfW)
+                        {
+                            float edge = Mathf.Clamp01((halfW - d) / 0.012f);
+                            Color rootCol = new Color(0.14f, 0.24f, 0.08f, edge);
+                            Color midCol = new Color(0.26f, 0.40f, 0.14f, edge);
+                            Color tipCol = new Color(0.46f, 0.48f, 0.20f, edge);
+                            Color col = hFrac < 0.55f ? Color.Lerp(rootCol, midCol, hFrac / 0.55f) : Color.Lerp(midCol, tipCol, (hFrac - 0.55f) / 0.45f);
+                            if (col.a > best.a) best = col;
+                        }
+                    }
+                    if (best.a > 0.01f) tex.SetPixel(x, y, best);
+                }
+            }
+            tex.Apply();
+            tex.wrapMode = TextureWrapMode.Clamp;
+            return tex;
+        }
     }
 }

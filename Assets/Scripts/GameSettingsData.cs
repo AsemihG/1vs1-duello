@@ -20,8 +20,12 @@ namespace TacticalArena
         public float Sensitivity = 1.0f;
         public bool CrouchToggle = false;
         public int MasterVolume = 100;
+        public int WeaponVolume = 100;
+        public int EnvironmentVolume = 100;
+        public int AmbienceVolume = 40;
         public bool BloodEffects = true;
         public bool HitmarkerEnabled = true;
+        public bool HitTextEnabled = true;
 
         public Key Forward = Key.W;
         public Key Backward = Key.S;

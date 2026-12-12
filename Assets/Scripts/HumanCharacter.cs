@@ -12,6 +12,8 @@ namespace TacticalArena
         private Transform headPivot;
         private Transform leftLegPivot;
         private Transform rightLegPivot;
+        private Transform leftKneePivot;
+        private Transform rightKneePivot;
         private Transform leftArmPivot;
         private Transform rightArmPivot;
 
@@ -20,6 +22,9 @@ namespace TacticalArena
         private GameObject karambitMesh;
 
         private bool built;
+        private float hitFlinch;
+        private float headFlinch;
+        private float flinchSide;
 
         public void Build(Color uniformColor, string ownerId, Action<float, HitZoneType, bool> onHit)
         {
@@ -96,23 +101,28 @@ namespace TacticalArena
             torsoGroup.SetParent(transform, false);
             torsoGroup.localPosition = new Vector3(0f, 0.86f, 0f);
 
-            // LEGS (7 shots -> 15 dmg)
-            Transform BuildLeg(float sideX, string prefix)
+            // LEGS (7 shots -> 15 dmg) with articulated knee pivots for realistic walking stride
+            Transform BuildLeg(float sideX, string prefix, out Transform kneePivot)
             {
                 Transform pivot = new GameObject(prefix + "LegPivot").transform;
                 pivot.SetParent(transform, false);
                 pivot.localPosition = new Vector3(sideX, 0.86f, 0f);
 
                 MakeVisual(PrimitiveType.Cylinder, prefix + "Thigh", pivot, new Vector3(0, -0.21f, 0), new Vector3(0.16f, 0.22f, 0.16f), pantsMat);
-                MakeVisual(PrimitiveType.Cube, prefix + "KneePad", pivot, new Vector3(0, -0.43f, 0.02f), new Vector3(0.14f, 0.11f, 0.15f), vestMat);
-                MakeVisual(PrimitiveType.Cylinder, prefix + "Shin", pivot, new Vector3(0, -0.61f, 0), new Vector3(0.13f, 0.18f, 0.13f), pantsMat);
-                MakeVisual(PrimitiveType.Cube, prefix + "Boot", pivot, new Vector3(0, -0.79f, 0.045f), new Vector3(0.13f, 0.12f, 0.25f), bootMat);
+
+                kneePivot = new GameObject(prefix + "KneePivot").transform;
+                kneePivot.SetParent(pivot, false);
+                kneePivot.localPosition = new Vector3(0f, -0.43f, 0f);
+                MakeVisual(PrimitiveType.Cube, prefix + "KneePad", kneePivot, new Vector3(0, 0f, 0.02f), new Vector3(0.14f, 0.11f, 0.15f), vestMat);
+                MakeVisual(PrimitiveType.Cylinder, prefix + "Shin", kneePivot, new Vector3(0, -0.18f, 0), new Vector3(0.13f, 0.18f, 0.13f), pantsMat);
+                MakeVisual(PrimitiveType.Cube, prefix + "Boot", kneePivot, new Vector3(0, -0.36f, 0.045f), new Vector3(0.13f, 0.12f, 0.25f), bootMat);
+
                 AddHitboxCapsule(prefix + "LegHitbox", pivot, new Vector3(0f, -0.43f, 0.01f), 0.115f, 0.88f, HitZoneType.Legs);
                 return pivot;
             }
 
-            leftLegPivot = BuildLeg(-0.125f, "Left");
-            rightLegPivot = BuildLeg(0.125f, "Right");
+            leftLegPivot = BuildLeg(-0.125f, "Left", out leftKneePivot);
+            rightLegPivot = BuildLeg(0.125f, "Right", out rightKneePivot);
 
             // BODY / TORSO / ARMS (4 shots -> 25 dmg)
             MakeVisual(PrimitiveType.Cube, "Pelvis", torsoGroup, new Vector3(0, 0.04f, 0), new Vector3(0.36f, 0.16f, 0.22f), pantsMat);
@@ -174,24 +184,57 @@ namespace TacticalArena
             leftArmPivot.localRotation = Quaternion.Euler(-76f, 0f, 18f);
         }
 
+        public void TriggerHitFlinch(HitZoneType zone)
+        {
+            hitFlinch = Mathf.Min(1f, hitFlinch + (zone == HitZoneType.Legs ? 0.45f : 0.85f));
+            if (zone == HitZoneType.Head) headFlinch = 1f;
+            flinchSide = UnityEngine.Random.Range(-1f, 1f);
+        }
+
         public void UpdatePose(bool crouch, float walkPhase, float moveAmt, int weaponIdx, float pitchDeg, float inspectT)
         {
             if (!built) return;
 
-            float targetHipY = crouch ? 0.46f : 0.86f;
+            hitFlinch = Mathf.Lerp(hitFlinch, 0f, Time.deltaTime * 12f);
+            headFlinch = Mathf.Lerp(headFlinch, 0f, Time.deltaTime * 14f);
+
+            float strideBounce = Mathf.Abs(Mathf.Sin(walkPhase)) * 0.05f * moveAmt * (crouch ? 0.45f : 1f);
+            float strideSwayX = Mathf.Cos(walkPhase) * 0.025f * moveAmt;
+            float strideTwist = Mathf.Sin(walkPhase) * 5.5f * moveAmt;
+
+            float targetHipY = (crouch ? 0.46f : 0.86f) + strideBounce;
             Vector3 tp = torsoGroup.localPosition;
             tp.y = Mathf.Lerp(tp.y, targetHipY, Time.deltaTime * 14f);
+            tp.x = Mathf.Lerp(tp.x, strideSwayX, Time.deltaTime * 12f);
             torsoGroup.localPosition = tp;
+            torsoGroup.localRotation = Quaternion.Euler(
+                (crouch ? 10f : 4f * moveAmt) - hitFlinch * 14f,
+                strideTwist + flinchSide * hitFlinch * 10f,
+                -strideSwayX * 80f + flinchSide * hitFlinch * 6f
+            );
 
             leftLegPivot.localPosition = new Vector3(-0.125f, tp.y, 0f);
             rightLegPivot.localPosition = new Vector3(0.125f, tp.y, 0f);
 
-            float crouchBend = crouch ? -42f : 0f;
-            float legSwing = Mathf.Sin(walkPhase) * 32f * moveAmt;
+            float crouchBend = crouch ? -44f : 0f;
+            float legSin = Mathf.Sin(walkPhase) * moveAmt;
+            float legSwing = legSin * 34f;
             leftLegPivot.localRotation = Quaternion.Euler(crouchBend + legSwing, 0f, 0f);
             rightLegPivot.localRotation = Quaternion.Euler(crouchBend - legSwing, 0f, 0f);
 
-            headPivot.localRotation = Quaternion.Euler(pitchDeg * 0.65f, 0f, 0f);
+            // Natural knee bend during backswing & crouch
+            if (leftKneePivot != null)
+            {
+                float lKnee = (crouch ? 72f : 6f) + Mathf.Max(0f, legSin) * 42f;
+                leftKneePivot.localRotation = Quaternion.Euler(lKnee, 0f, 0f);
+            }
+            if (rightKneePivot != null)
+            {
+                float rKnee = (crouch ? 72f : 6f) + Mathf.Max(0f, -legSin) * 42f;
+                rightKneePivot.localRotation = Quaternion.Euler(rKnee, 0f, 0f);
+            }
+
+            headPivot.localRotation = Quaternion.Euler(pitchDeg * 0.65f - headFlinch * 26f, flinchSide * headFlinch * 15f, 0f);
             rightArmPivot.localRotation = Quaternion.Euler(-85f + pitchDeg * 0.55f, 0f, 0f);
             leftArmPivot.localRotation = Quaternion.Euler(-75f + pitchDeg * 0.5f, 0f, 18f);
 

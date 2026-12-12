@@ -256,6 +256,13 @@ namespace TacticalArena
                 }
                 if (hit.collider.isTrigger) continue;
 
+                BreakableGlass glass = hit.collider.GetComponent<BreakableGlass>();
+                if (glass != null)
+                {
+                    glass.Shatter(hit.point, dir);
+                    continue;
+                }
+
                 PenetrableCrate pen = hit.collider.GetComponent<PenetrableCrate>();
                 if (pen != null)
                 {

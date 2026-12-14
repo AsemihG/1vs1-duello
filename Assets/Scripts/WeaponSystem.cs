@@ -161,14 +161,13 @@ namespace TacticalArena
             viewmodelRoot = new GameObject("ViewmodelRoot").transform;
             viewmodelRoot.SetParent(cam.transform, false);
 
-            // 0: AK-47 (CS2 Slate matte tactical black) + two human hands
+            // 0: AK-47 (own PBR material: wood, steel and bakelite) + two human hands
             akRig = new GameObject("AK_Rig");
             akRig.transform.SetParent(viewmodelRoot, false);
             akRig.transform.localPosition = AkHip;
             akRig.transform.localRotation = Quaternion.Euler(AkBaseRot);
             GameObject akModel = HumanCharacter.BuildAk47(1f, out akMag, out akBolt);
             akModel.transform.SetParent(akRig.transform, false);
-            ApplyWeaponMaterial(akModel, ProceduralTextures.CreateUrpLitMaterial(new Color(0.11f, 0.12f, 0.14f), null, null, 0.40f, 0.58f, Vector2.one));
             HumanCharacter.BuildFpArm("AK_R", 1f).SetParent(akRig.transform, false);
             akLeftHand = HumanCharacter.BuildFpArm("AK_L", 1f);
             akLeftHand.SetParent(akRig.transform, false);

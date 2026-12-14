@@ -1,6 +1,7 @@
 """Weapon models: SM_AK47 (+ MagGroup, BoltGroup), SM_Deagle (+ SlideGroup, MagGroup, Hammer), SM_Karambit.
 
-blender -b --python Art/Source/weapons_kit.py -- [preview] [res=2048]
+blender -b --python Art/Source/weapons_kit.py -- [nobake] [only=AK47] [res=2048]
+only= rebuilds one weapon and takes the others, baked, from Weapons.blend.
 Original geometry without brand marks. Positions match the sockets the game code animates:
 origin = receiver centre, +Z = muzzle. MagGroup, BoltGroup and SlideGroup pivot at the origin.
 """
@@ -8,6 +9,7 @@ import math
 import os
 import sys
 
+import bmesh
 import bpy
 from mathutils import Vector
 
@@ -19,6 +21,7 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 MODELS = os.path.join(ROOT, "Assets", "Resources", "Weapons")
 TEX = os.path.join(ROOT, "Assets", "Art", "Textures", "Weapons")
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+ONLY = next((a[5:] for a in ARGS if a.startswith("only=")), None)
 RES = next((int(a[4:]) for a in ARGS if a.startswith("res=")), 2048)
 
 
@@ -42,112 +45,417 @@ def mats():
     return M
 
 
-def ak47(M):
-    R = K.ring
-    b = K.Part()
-    # Receiver, trunnion, rivets
-    b.side(M["blued"], [(-0.135, 0.022), (-0.135, -0.028), (-0.115, -0.040), (0.118, -0.040), (0.128, -0.030),
-                        (0.128, 0.022)], 0.0185, bevel=0.0025)
-    for z in (-0.115, -0.095, 0.095, 0.112):
-        for s in (-1, 1):
-            b.cyl(M["blued"], (s * 0.018, -0.008, z), (s * 0.0205, -0.008, z), 0.0042, 0.003, 10)
-    for s in (-1, 1):                                     # magazine well dimple
-        b.box(M["blued"], (s * 0.0185, -0.022, 0.045), (0.004, 0.018, 0.05), bevel=0.0018)
-    # Ribbed dust cover
-    prof = [(-0.132, 0.0), (-0.122, 1.0), (0.085, 1.0), (0.092, 0.96)]
+def laminate(nt, co):
+    """Plywood furniture: thin sheets stacked across the gun (X), so curved faces show contour lines."""
+    N, L = nt.nodes.new, nt.links.new
+
+    def node(kind, *ins, op=None, out=0):
+        n = N(kind)
+        if op:
+            n.operation = op
+        for i, v in enumerate(ins):
+            if v is None:
+                continue
+            if hasattr(v, "node"):
+                L(v, n.inputs[i])
+            else:
+                n.inputs[i].default_value = v
+        return n.outputs[out]
+
+    def noise(scale, detail, size=1.0):
+        mp = N("ShaderNodeMapping")
+        L(co, mp.inputs["Vector"])
+        mp.inputs["Scale"].default_value = scale
+        n = N("ShaderNodeTexNoise")
+        L(mp.outputs[0], n.inputs["Vector"])
+        n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = size, detail
+        return n.outputs["Fac"]
+    x = node("ShaderNodeSeparateXYZ", co)
+    sheet = node("ShaderNodeMath", node("ShaderNodeMath", x, 560.0, op="MULTIPLY"),
+                 node("ShaderNodeMath", noise((34, 5, 34), 2), 4.2, op="MULTIPLY"), op="ADD")
+    tone = node("ShaderNodeTexWhiteNoise", None, node("ShaderNodeMath", sheet, op="FLOOR"))
+    tone.node.noise_dimensions = "1D"
+    glue = node("ShaderNodeMath", node("ShaderNodeMath", sheet, op="FRACT"), 0.14, op="LESS_THAN")
+    fibre = noise((900, 16, 900), 4)
+    f = node("ShaderNodeMath", node("ShaderNodeMath", tone, 0.62, op="MULTIPLY"),
+             node("ShaderNodeMath", fibre, 0.55, op="MULTIPLY"), op="ADD")
+    r = N("ShaderNodeValToRGB")
+    L(f, r.inputs[0])
+    r.color_ramp.elements[0].position, r.color_ramp.elements[0].color = 0.18, (0.050, 0.010, 0.004, 1)
+    r.color_ramp.elements[1].position, r.color_ramp.elements[1].color = 0.95, (0.230, 0.056, 0.016, 1)
+    e = r.color_ramp.elements.new(0.55)
+    e.color = (0.125, 0.027, 0.009, 1)
+    m = N("ShaderNodeMix")
+    m.data_type = "RGBA"
+    L(node("ShaderNodeMath", glue, 0.6, op="MULTIPLY"), m.inputs[0])
+    L(r.outputs[0], m.inputs[6])
+    m.inputs[7].default_value = (0.034, 0.007, 0.003, 1)
+    return m.outputs[2]
+
+
+def akm_mats(M):
+    k = K.material
+    M["gun"] = k("A_Gunmetal", (0.118, 0.122, 0.131), 0.43, 0.92, (0.082, 0.085, 0.093), 70, bump=0.10, bump_scale=1500,
+                 wear=(0.46, 0.46, 0.46), wear_amount=0.85, wear_radius=0.0011, rounded=0.0009, scratch=0.45)
+    M["gunmag"] = k("A_MagSteel", (0.100, 0.103, 0.110), 0.47, 0.92, (0.068, 0.070, 0.076), 26, bump=0.14, bump_scale=1300,
+                    wear=(0.44, 0.44, 0.44), wear_amount=0.95, wear_radius=0.0013, rounded=0.0009, scratch=0.65)
+    M["bright"] = k("A_BrightSteel", (0.44, 0.44, 0.45), 0.30, 1.0, (0.34, 0.34, 0.35), 110, bump=0.12, bump_scale=900,
+                    grain=(1, 0.06, 1), wear=(0.62, 0.62, 0.62), wear_amount=0.7, wear_radius=0.001, rounded=0.0007, scratch=0.4)
+    M["lam"] = k("A_Laminate", (0.2, 0.05, 0.015), 0.34, 0, None, 60, bump=0.14, bump_scale=420, grain=(1.6, 0.10, 1.6),
+                 wear=(0.40, 0.17, 0.07), wear_amount=0.55, wear_radius=0.0016, rounded=0.0012, color_fn=laminate)
+    M["bake"] = k("A_Bakelite", (0.185, 0.038, 0.013), 0.36, 0, (0.115, 0.022, 0.009), 46, bump=0.35, bump_scale=1100,
+                  wear=(0.34, 0.12, 0.055), wear_amount=0.5, wear_radius=0.0014, rounded=0.0010)
+    M["mark"] = k("A_Mark", (0.72, 0.105, 0.022), 0.6, 0, (0.60, 0.085, 0.020), 300)
+    return M
+
+
+def ribbon(part, mat, path, half_w, thick):
+    """Flat steel strip bent in the YZ plane: path = [(z, y)], half_w / thick one value or one per point."""
+    n = len(path)
+    hw = [half_w] * n if isinstance(half_w, (int, float)) else half_w
+    th = [thick] * n if isinstance(thick, (int, float)) else thick
     rings = []
-    for z, k in prof:
-        hh = 0.023 * max(0.35, k)
-        rings.append([(math.cos(a) * 0.0175, 0.020 + math.sin(a) * hh, z)
-                      for a in [math.pi * i / 14 for i in range(15)]])
-    b.loft(M["blued"], rings)
-    for z in (-0.095, -0.062, -0.029, 0.004, 0.060):
-        arc = [(math.cos(a) * 0.0175, 0.020 + math.sin(a) * 0.0232, z) for a in [math.pi * i / 14 for i in range(1, 14)]]
-        b.tube(M["blued"], arc, 0.0022, 8)
-    b.box(M["dark"], (0.0150, 0.0245, 0.030), (0.008, 0.016, 0.080), bevel=0.002)       # ejection port
-    # Rear sight
-    b.box(M["blued"], (0, 0.028, 0.115), (0.030, 0.034, 0.046), bevel=0.003)
-    b.box(M["blued"], (0, 0.049, 0.112), (0.015, 0.005, 0.062), (4, 0, 0), bevel=0.001)
-    for s in (-1, 1):
-        b.box(M["blued"], (s * 0.0055, 0.0565, 0.084), (0.005, 0.010, 0.005), bevel=0.0008)
-    # Handguards (wood) and gas tube
-    b.loft(M["wood"], [R((0, 0.000, z), w, h, p=3.0) for z, w, h in
-                       ((0.138, 0.0205, 0.023), (0.143, 0.0225, 0.025), (0.19, 0.0245, 0.027), (0.24, 0.0245, 0.0265),
-                        (0.30, 0.0215, 0.0235), (0.315, 0.0205, 0.0225))])
-    b.box(M["blued"], (0, 0.001, 0.322), (0.043, 0.047, 0.014), bevel=0.004)
-    b.loft(M["wood"], [R((0, 0.0445, z), w, h, p=2.2) for z, w, h in
-                       ((0.142, 0.014, 0.0125), (0.15, 0.0165, 0.0145), (0.21, 0.0175, 0.0155), (0.285, 0.016, 0.014),
-                        (0.292, 0.014, 0.012))])
-    for s in (-1, 1):
-        for i in range(3):
-            b.box(M["dark"], (s * 0.0172, 0.0445, 0.185 + i * 0.026), (0.002, 0.005, 0.016), bevel=0.0008)
-    b.cyl(M["blued"], (0, 0.0445, 0.285), (0, 0.0445, 0.405), 0.0095, seg=20)
-    b.cyl(M["blued"], (0, 0.0445, 0.30), (0, 0.0445, 0.312), 0.0118, seg=20, chamfer=0.001)
-    # Barrel, gas block, front sight, brake
-    b.cyl(M["blued"], (0, 0.014, 0.12), (0, 0.014, 0.655), 0.0085, 0.0078, 24)
-    b.side(M["blued"], [(0.385, 0.004), (0.43, 0.004), (0.43, 0.026), (0.412, 0.055), (0.385, 0.056)], 0.0105, bevel=0.003)
-    b.cyl(M["blued"], (0, 0.014, 0.382), (0, 0.014, 0.434), 0.0135, seg=20, chamfer=0.0015)
-    b.side(M["blued"], [(0.560, 0.003), (0.604, 0.003), (0.604, 0.024), (0.592, 0.058), (0.574, 0.058), (0.560, 0.024)],
-           0.0085, bevel=0.0025)
-    b.cyl(M["blued"], (0, 0.014, 0.556), (0, 0.014, 0.608), 0.0135, seg=20, chamfer=0.0015)
-    b.tube(M["blued"], [(math.sin(a) * 0.0125, 0.0715 + math.cos(a) * 0.0135, 0.583)
-                        for a in [math.radians(x) for x in range(35, 326, 18)]], 0.0026, 8)
-    b.cyl(M["blued"], (0, 0.055, 0.583), (0, 0.0755, 0.583), 0.0016, 0.0013, 8)
-    b.tube(M["blued"], [(0, 0.014, 0.612), (0, 0.014, 0.614), (0, 0.014, 0.640), (0, 0.0125, 0.664)],
-           [0.0105, 0.0122, 0.0122, 0.0112], 22)
-    b.cyl(M["dark"], (0, 0.0140, 0.6545), (0, 0.0125, 0.6652), 0.0062, seg=16)
-    b.cyl(M["steel"], (0, -0.0035, 0.33), (0, -0.0035, 0.628), 0.0026, seg=10)        # cleaning rod
-    # Stock: steel tang, wood body, butt plate
-    st = [(-0.128, -0.006, 0.0155, 0.0205), (-0.150, -0.010, 0.0165, 0.0215), (-0.19, -0.020, 0.0185, 0.0265),
-          (-0.25, -0.035, 0.0198, 0.038), (-0.31, -0.050, 0.0205, 0.0505), (-0.352, -0.0595, 0.0205, 0.0585)]
-    b.loft(M["wood"], [R((0, y, z), w, h, tilt=-8, p=2.8) for z, y, w, h in st])
-    b.loft(M["blued"], [R((0, y, z), w, h, tilt=-8, p=2.8) for z, y, w, h in
-                        ((-0.352, -0.0595, 0.0208, 0.0590), (-0.359, -0.0605, 0.0208, 0.0590), (-0.362, -0.061, 0.019, 0.057))])
-    b.cyl(M["blued"], (-0.0195, -0.012, -0.20), (-0.0235, -0.012, -0.20), 0.008, seg=14)
-    # Pistol grip (black polymer), trigger group
-    b.loft(M["polymer"], [R((0, y, z), w, h, tilt=-18, p=2.5, plane="yup") for y, z, w, h in
-                          ((-0.036, -0.070, 0.0135, 0.0205), (-0.052, -0.076, 0.0150, 0.0190), (-0.075, -0.0845, 0.0160, 0.0198),
-                           (-0.100, -0.0935, 0.0160, 0.0208), (-0.122, -0.101, 0.0165, 0.0222), (-0.130, -0.104, 0.0155, 0.0205))])
-    b.tube(M["blued"], [(0, -0.040, -0.052), (0, -0.056, -0.050), (0, -0.0685, -0.040), (0, -0.0715, -0.020),
-                        (0, -0.0685, 0.000), (0, -0.056, 0.0075), (0, -0.040, 0.0085)], 0.0026, 10)
-    b.tube(M["steel"], [(0, -0.037, -0.026), (0, -0.048, -0.0235), (0, -0.0575, -0.025), (0, -0.063, -0.0205)],
-           [0.0035, 0.0033, 0.0028, 0.002], 10)
-    b.box(M["blued"], (0, -0.050, 0.0165), (0.012, 0.022, 0.006), (14, 0, 0), bevel=0.0015)
-    # Selector lever (right side)
-    b.side(M["blued"], [(-0.080, 0.014), (-0.072, 0.019), (0.020, 0.0075), (0.030, 0.0005), (0.020, -0.001), (-0.078, 0.006)],
-           0.0012, x=0.0207, bevel=0.0006, seg=1)
-    b.cyl(M["blued"], (0.0185, 0.012, -0.076), (0.0232, 0.012, -0.076), 0.0068, 0.006, 14)
-    body = b.to_object("SM_AK47")
+    for i, (z, y) in enumerate(path):
+        a, b = path[max(0, i - 1)], path[min(n - 1, i + 1)]
+        t = Vector((0, b[1] - a[1], b[0] - a[0])).normalized()
+        u = Vector((0, t.z, -t.y))
+        c = Vector((0, y, z))
+        rings.append([c + Vector((sx * hw[i], 0, 0)) + u * (sy * th[i] / 2) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    part.loft(mat, rings)
 
-    # Curved magazine
-    g = K.Part()
-    ring_list, n = [], 13
-    for i in range(n):
-        t = i / (n - 1)
-        a = math.radians(-4 - 34 * t)
-        rr = 0.36
-        c = Vector((0, -0.030 - rr * (math.sin(math.radians(38 * t))) * 0.86, 0.045 + rr * (1 - math.cos(math.radians(38 * t))) * 0.92))
-        ring_list.append(R(c, 0.0125, 0.0335 - 0.002 * t, tilt=-math.degrees(a), p=5, n=24, plane="yup"))
-    g.loft(M["bakelite"], ring_list)
-    for off in (-0.014, 0.010):                            # stiffening ribs on both faces
+
+def spline(pts, k=4):
+    """Catmull-Rom through 2D points."""
+    out = []
+    for i in range(len(pts) - 1):
+        p = [Vector(pts[max(0, min(len(pts) - 1, j))]) for j in (i - 1, i, i + 1, i + 2)]
+        for s in range(k):
+            t = s / k
+            out.append(tuple(0.5 * (2 * p[1] + (p[2] - p[0]) * t + (2 * p[0] - 5 * p[1] + 4 * p[2] - p[3]) * t * t
+                                    + (3 * p[1] - p[0] - 3 * p[2] + p[3]) * t ** 3)))
+    return out + [tuple(pts[-1])]
+
+
+def carve(ob, *cutters):
+    """Boolean cuts; cutter faces keep the cutter's material."""
+    for c in cutters:
+        m = ob.modifiers.new("B", "BOOLEAN")
+        m.operation, m.object, m.solver = "DIFFERENCE", c, "EXACT"
+        m.material_mode = "TRANSFER"
+    K.apply_mods(ob)
+    for c in cutters:
+        bpy.data.objects.remove(c, do_unlink=True)
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2e-5)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    for f in bm.faces:
+        f.smooth = True
+    for e in bm.edges:
+        e.smooth = not (len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(34))
+    bm.to_mesh(ob.data)
+    bm.free()
+    return ob
+
+
+def rivet(p, mat, x, y, z, r=0.0034, h=0.0013):
+    s = 1 if x > 0 else -1
+    p.tube(mat, [(x - s * 0.0004, y, z), (x + s * h * 0.50, y, z), (x + s * h, y, z)], [r, r * 0.92, r * 0.50], 10)
+
+
+def rib(part, mat, path, side, width, height):
+    """Pressed stiffening rib on a side face: flat top, sloped flanks, fading out at both ends."""
+    n, rings = len(path), []
+    for i, p in enumerate(path):
+        t = (path[min(n - 1, i + 1)] - path[max(0, i - 1)]).normalized()
+        w = Vector((0, t.z, -t.y))
+        k = 0.0 if i in (0, n - 1) else 1.0
+        hw = width / 2 * (0.55 + 0.45 * k)
+        rings.append([p + w * (o * hw) + Vector((side * h, 0, 0)) for o, h in ((-1, -0.0006), (-0.55, height * k), (0.55, height * k), (1, -0.0006))])
+    part.loft(mat, rings)
+
+
+def sight_marks(M, y, z0, z1):
+    """Range numbers P, 1-10 and their lines on the sight leaf, read from behind the gun."""
+    obs = []
+    labels = ["P"] + [str(i) for i in range(1, 11)]
+    for i, s in enumerate(labels):
+        z = z0 + (z1 - z0) * i / 10
+        side = -1 if i % 2 else 1
+        cu = bpy.data.curves.new("mark", "FONT")
+        cu.body, cu.size, cu.resolution_u = s, 0.0046, 1
+        cu.align_x, cu.align_y = "CENTER", "CENTER"
+        to = bpy.data.objects.new("mark", cu)
+        bpy.context.scene.collection.objects.link(to)
+        me = bpy.data.meshes.new_from_object(to.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        bpy.data.objects.remove(to, do_unlink=True)
+        for v in me.vertices:
+            v.co = K.u2b((side * 0.0037 + v.co.x, y, z + v.co.y))
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        xs = [side * -0.0010, side * -0.0056]
+        bm.faces.new([bm.verts.new(K.u2b((x, y, z + o))) for x, o in ((xs[0], -0.0003), (xs[1], -0.0003), (xs[1], 0.0003), (xs[0], 0.0003))])
+        bm.normal_update()
+        bmesh.ops.reverse_faces(bm, faces=[f for f in bm.faces if f.normal.z < 0])
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.clear()
+        me.materials.append(M["mark"])
+        for f in me.polygons:
+            f.material_index = 0
+        ob = bpy.data.objects.new("mark", me)
+        bpy.context.scene.collection.objects.link(ob)
+        obs.append(ob)
+    return obs
+
+
+def ak47(M):
+    """AKM pattern rifle, 1.04 m. Handguard and grip sizes are what hands.py solved the fingers on: keep them."""
+    R = K.ring
+    akm_mats(M)
+    G = M["gun"]
+    parts = []
+
+    def done(p, name, smooth=34):
+        parts.append(p.to_object(name, smooth=smooth))
+        return parts[-1]
+
+    # --- stamped receiver, with the magazine-well dimples pressed in
+    r = K.Part()
+    r.side(G, [(-0.135, 0.022), (-0.135, -0.026), (-0.118, -0.040), (0.112, -0.040), (0.128, -0.032), (0.128, 0.022)], 0.0185, bevel=0.0022, seg=2)
+    rec = done(r, "receiver")
+    cuts = []
+    for s in (-1, 1):
+        c = K.Part()
+        c.box(G, (s * 0.0190, -0.0195, 0.0450), (0.0056, 0.0180, 0.0520), bevel=0.0026, seg=2)
+        cuts.append(c.to_object("cut"))
+    c = K.Part()                                          # magazine well
+    c.box(M["dark"], (0, -0.036, 0.045), (0.0270, 0.030, 0.071))
+    cuts.append(c.to_object("cut"))
+    carve(rec, *cuts)
+    d = K.Part()
+    for s in (-1, 1):
+        x = s * 0.0185
+        for z, y in ((0.094, 0.010), (0.112, 0.010), (0.103, -0.018), (0.119, -0.018), (-0.098, 0.004), (-0.118, 0.004), (-0.112, -0.018)):
+            rivet(d, G, x, y, z)
+        rivet(d, G, x, -0.012, -0.012, 0.0030)
+        rivet(d, G, x, -0.030, 0.090, 0.0027)
+        for z, y in ((-0.046, -0.0095), (-0.022, -0.0095)):  # trigger and hammer pins
+            d.cyl(G, (x - s * 0.001, y, z), (x + s * 0.0007, y, z), 0.0026, seg=12, chamfer=0.0003)
+    # front trunnion and handguard ferrule
+    d.loft(G, [R((0, 0.004, z), w, h, p=4.5, n=28) for z, w, h in ((0.124, 0.0195, 0.0235), (0.126, 0.0212, 0.0255), (0.1385, 0.0212, 0.0255), (0.140, 0.0200, 0.0240))])
+    d.box(G, (0, 0.0245, -0.1325), (0.026, 0.012, 0.010), bevel=0.0025)                              # rear trunnion
+    # selector lever: stamped plate, stiffening rib, finger tab, stop notch
+    d.side(G, [(-0.086, 0.010), (-0.083, 0.0175), (-0.074, 0.0195), (-0.060, 0.0170), (0.016, 0.0085), (0.031, 0.0035), (0.033, -0.0010), (0.026, -0.0025),
+               (0.012, 0.0005), (-0.062, 0.0070), (-0.074, 0.0035), (-0.083, 0.0045)], 0.0008, x=0.0204, bevel=0.0004, seg=1)
+    rib(d, G, [Vector(q) for q in ((0.0208, 0.0128, -0.060), (0.0208, 0.0122, -0.054), (0.0208, 0.0060, 0.002), (0.0208, 0.0052, 0.010))], 1, 0.0056, 0.0017)
+    d.box(G, (0.0236, -0.0006, 0.0290), (0.0060, 0.0016, 0.0080), (0, 0, -8), bevel=0.0006)
+    d.tube(G, [(0.0185, 0.0115, -0.076), (0.0216, 0.0115, -0.076), (0.0230, 0.0115, -0.076), (0.0234, 0.0115, -0.076)], [0.0072, 0.0072, 0.0060, 0.0032], 18)
+    d.box(G, (-0.0192, 0.004, -0.072), (0.0016, 0.0035, 0.026), bevel=0.0006, seg=1)                 # side plate edge, left
+    # bottom: guard, trigger, magazine catch
+    ribbon(d, G, [(-0.066, -0.0408)] + spline([(-0.056, -0.0412), (-0.0505, -0.0480), (-0.0465, -0.0620), (-0.0380, -0.0700), (-0.0180, -0.0722), (-0.0010, -0.0700),
+                                              (0.0068, -0.0600), (0.0080, -0.0460), (0.0125, -0.0412)], 3) + [(0.026, -0.0408)], 0.0060, 0.0017)
+    for z in (-0.061, 0.0200):
         for s in (-1, 1):
-            path = []
-            for i in range(2, n - 1):
-                t = i / (n - 1)
-                a = math.radians(4 + 34 * t)
-                c = (-0.030 - 0.36 * math.sin(math.radians(38 * t)) * 0.86, 0.045 + 0.36 * (1 - math.cos(math.radians(38 * t))) * 0.92)
-                path.append((s * 0.0122, c[0] + math.sin(a) * off, c[1] + math.cos(a) * off))
-            g.tube(M["bakelite"], path, 0.0024, 8)
-    end = ring_list[-1]
-    ce = sum((Vector(p) for p in end), Vector()) / len(end)
-    g.box(M["blued"], ce, (0.029, 0.007, 0.072), (-38, 0, 0), bevel=0.002)
-    mag = g.to_object("MagGroup")
+            d.tube(G, [(s * 0.0035, -0.0410, z), (s * 0.0035, -0.0424, z), (s * 0.0035, -0.0429, z)], [0.0020, 0.0019, 0.0008], 10)
+    tp = spline([(-0.0270, -0.0380), (-0.0240, -0.0470), (-0.0250, -0.0570), (-0.0200, -0.0650)], 4)
+    ribbon(d, M["bright"], tp, [0.0036 - 0.0006 * i / (len(tp) - 1) for i in range(len(tp))], [0.0060 - 0.0034 * i / (len(tp) - 1) for i in range(len(tp))])
+    ribbon(d, G, spline([(0.0120, -0.0390), (0.0135, -0.0480), (0.0160, -0.0580), (0.0130, -0.0655)], 4), 0.0055, 0.0030)
+    for s in (-1, 1):
+        d.box(G, (s * 0.0068, -0.0440, 0.0135), (0.0016, 0.0100, 0.0110), bevel=0.0006, seg=1)
+    done(d, "fittings")
 
+    # --- ribbed dust cover; ejection port cut open, the bolt carrier shows inside
+    ribs = (-0.104, -0.079, -0.054, -0.029)
+    zs = {-0.1335: 0, -0.1325: 0, -0.129: 0, -0.0150: 0, 0.006: 0, 0.027: 0, 0.048: 0, 0.069: 0, 0.0900: 0, 0.0935: 0}
+    for z in ribs:
+        for o, h in ((-0.0046, 0), (-0.0021, 0.75), (0.0, 1), (0.0021, 0.75), (0.0046, 0)):
+            zs[z + o] = h
+    rings = []
+    for z in sorted(zs):
+        k = {-0.1335: 0.90, -0.1325: 0.96}.get(z, 1.0)
+        k = 0.97 if z == 0.0935 else k
+        ring = []
+        for i in range(21):
+            a = math.pi * i / 20
+            win = max(0.0, min(1.0, (math.sin(a) - 0.22) / 0.25))
+            rad = 1 + zs[z] * win * 0.075
+            c, s = math.cos(a), math.sin(a)
+            ring.append((math.copysign(abs(c) ** 0.80, c) * 0.0178 * k * rad, 0.0195 + s ** 0.86 * 0.0235 * k * rad, z))
+        rings.append(ring)
+    p = K.Part()
+    p.loft(G, rings)
+    cover = done(p, "cover")
     c = K.Part()
-    c.cyl(M["steel"], (0.0062, 0.0255, -0.012), (0.0062, 0.0255, 0.068), 0.0112, seg=20, chamfer=0.001)
-    c.box(M["steel"], (0.0215, 0.0235, 0.060), (0.016, 0.009, 0.013), bevel=0.002)
-    c.tube(M["steel"], [(0.026, 0.0235, 0.060), (0.034, 0.0245, 0.059), (0.0425, 0.026, 0.0565)], [0.0048, 0.0042, 0.0052], 12)
-    bolt = c.to_object("BoltGroup")
+    c.box(M["dark"], (0.0115, 0.0285, 0.0375), (0.0350, 0.0165, 0.1040), bevel=0.003, seg=2)
+    c2 = K.Part()                                         # slot for the charging handle
+    c2.box(M["dark"], (0.0165, 0.0235, -0.0200), (0.0140, 0.0080, 0.0700), bevel=0.002, seg=1)
+    carve(cover, c.to_object("cut"), c2.to_object("cut"))
+    p = K.Part()
+    p.box(G, (0, 0.0290, -0.1350), (0.0100, 0.0135, 0.0060), bevel=0.0018, seg=2)                    # recoil spring guide button
+    p.box(M["bright"], (0, 0.0290, -0.1383), (0.0062, 0.0090, 0.0016), bevel=0.0005, seg=1)
+
+    # --- rear sight: base, leaf with range marks, slider, notch
+    p.side(G, [(0.0925, 0.022), (0.0925, 0.038), (0.099, 0.0465), (0.124, 0.0480), (0.139, 0.0440), (0.1395, 0.022)], 0.0148, bevel=0.0022, seg=2)
+    for s in (-1, 1):
+        p.side(G, [(0.100, 0.044), (0.102, 0.0500), (0.112, 0.0530), (0.136, 0.0505), (0.138, 0.043)], 0.0012, x=s * 0.0098, bevel=0.0005, seg=1)
+    p.box(G, (0, 0.0527, 0.1060), (0.0150, 0.0022, 0.0620), (-1.0, 0, 0), bevel=0.0006, seg=1)
+    p.box(G, (0, 0.0530, 0.0990), (0.0210, 0.0062, 0.0075), (-1.0, 0, 0), bevel=0.0012)              # slider
+    p.cyl(G, (0.0100, 0.0530, 0.0990), (0.0126, 0.0530, 0.0990), 0.0029, seg=12, chamfer=0.0004)
+    p.cyl(G, (-0.0120, 0.0500, 0.1325), (0.0120, 0.0500, 0.1325), 0.0017, seg=10)
+    for s in (-1, 1):
+        p.box(G, (s * 0.0046, 0.0578, 0.0760), (0.0058, 0.0090, 0.0040), bevel=0.0007, seg=1)
+    p.box(G, (0, 0.0550, 0.0763), (0.0154, 0.0042, 0.0054), bevel=0.0006, seg=1)
+    done(p, "rearsight")
+    parts += sight_marks(M, 0.05445, 0.1045, 0.1335)
+
+    # --- furniture
+    w = K.Part()
+    lower = [(0.1395, 0.0198, 0.0222), (0.1415, 0.0218, 0.0242), (0.150, 0.0228, 0.0252), (0.170, 0.0238, 0.0264), (0.195, 0.0245, 0.0271), (0.220, 0.0246, 0.0270),
+             (0.250, 0.0241, 0.0262), (0.275, 0.0229, 0.0248), (0.300, 0.0215, 0.0235), (0.3135, 0.0208, 0.0228), (0.3150, 0.0200, 0.0218)]
+    w.loft(M["lam"], [R((0, 0.0, z), a, b, p=3.0, n=28) for z, a, b in lower])
+    upper = [(0.1420, 0.0135, 0.0120), (0.1440, 0.0158, 0.0138), (0.160, 0.0168, 0.0150), (0.210, 0.0175, 0.0157), (0.260, 0.0169, 0.0150), (0.2840, 0.0158, 0.0138), (0.2860, 0.0140, 0.0122)]
+    w.loft(M["lam"], [R((0, 0.0445, z), a, b, p=2.3, n=28) for z, a, b in upper])
+    stock = [(-0.1300, -0.0070, 0.0150, 0.0195), (-0.1330, -0.0075, 0.0163, 0.0208), (-0.1500, -0.0100, 0.0168, 0.0218), (-0.1750, -0.0158, 0.0178, 0.0240),
+             (-0.2000, -0.0225, 0.0188, 0.0283), (-0.2300, -0.0300, 0.0196, 0.0341), (-0.2650, -0.0385, 0.0202, 0.0412), (-0.3000, -0.0472, 0.0206, 0.0483),
+             (-0.3300, -0.0545, 0.0206, 0.0541), (-0.3500, -0.0592, 0.0204, 0.0578)]
+    w.loft(M["lam"], [R((0, y, z), a, b, tilt=-8, p=2.9, n=28) for z, y, a, b in stock])
+    furn = done(w, "furniture", 50)
+    cuts = []
+    for s in (-1, 1):                                     # cooling slots in the upper handguard
+        for z in (0.190, 0.224):
+            c = K.Part()
+            c.box(M["dark"], (s * 0.0178, 0.0470, z), (0.0060, 0.0052, 0.0230), bevel=0.0018, seg=2)
+            cuts.append(c.to_object("cut"))
+    carve(furn, *cuts)
+    h = K.Part()
+    # handguard retainer with sling loop, gas tube ferrules
+    h.loft(G, [R((0, 0.001, z), a, b, p=3.6, n=32) for z, a, b in ((0.3125, 0.0205, 0.0225), (0.3140, 0.0222, 0.0243), (0.3270, 0.0222, 0.0243), (0.3290, 0.0205, 0.0226))])
+    h.tube(G, [(-0.0222, 0.004, 0.3205), (-0.0300, 0.005, 0.3205), (-0.0345, 0.000, 0.3205), (-0.0350, -0.012, 0.3205), (-0.0330, -0.021, 0.3205),
+               (-0.0270, -0.0235, 0.3205), (-0.0200, -0.0195, 0.3205)], 0.0016, 6)
+    h.box(G, (0.0222, -0.004, 0.3205), (0.0040, 0.0150, 0.0070), bevel=0.0012)
+    for z in (0.1405, 0.2850):
+        h.loft(G, [R((0, 0.0440, z + o), a, b, p=2.3, n=28) for o, a, b in ((0, 0.0150, 0.0130), (0.0008, 0.0176, 0.0154), (0.0052, 0.0176, 0.0154), (0.0060, 0.0150, 0.0130))])
+    # steel butt plate, screws, trap door, swivel
+    bp = [(-0.3495, -0.0590, 0.0209, 0.0583), (-0.3505, -0.0592, 0.0213, 0.0588), (-0.3585, -0.0608, 0.0213, 0.0588), (-0.3610, -0.0613, 0.0200, 0.0574), (-0.3620, -0.0615, 0.0170, 0.0545)]
+    h.loft(M["gunmag"], [R((0, y, z), a, b, tilt=-8, p=2.9, n=28) for z, y, a, b in bp])
+    for y in (-0.0230, -0.1000):
+        zc = -0.3625 + (y + 0.0615) * math.tan(math.radians(8))
+        h.tube(M["bright"], [(0, y, zc + 0.002), (0, y, zc - 0.0006), (0, y, zc - 0.0012)], [0.0046, 0.0044, 0.0022], 14)
+    zc = -0.3622
+    h.tube(G, [(0, -0.0600, zc + 0.002), (0, -0.0600, zc - 0.0003), (0, -0.0600, zc - 0.0008)], [0.0095, 0.0095, 0.0086], 22)
+    h.tube(G, [(-0.0185, -0.066, -0.290), (-0.0222, -0.066, -0.290), (-0.0228, -0.066, -0.290)], [0.0085, 0.0085, 0.0070], 16)
+    h.tube(G, [(-0.0215, -0.066, -0.281), (-0.0280, -0.0665, -0.279), (-0.0290, -0.073, -0.2795), (-0.0290, -0.088, -0.284), (-0.0290, -0.0935, -0.290), (-0.0290, -0.088, -0.296),
+               (-0.0290, -0.073, -0.3005), (-0.0280, -0.0665, -0.301), (-0.0215, -0.066, -0.299)], 0.0015, 6)
+    h.side(G, [(-0.128, 0.0125), (-0.128, 0.0160), (-0.172, 0.0100), (-0.176, 0.0070), (-0.172, 0.0055)], 0.0070, bevel=0.0010, seg=1)        # upper tang
+    for z, y in ((-0.146, 0.0137), (-0.163, 0.0113)):
+        h.tube(M["bright"], [(0, y - 0.002, z), (0, y + 0.0005, z), (0, y + 0.0010, z)], [0.0032, 0.0031, 0.0016], 12)
+    done(h, "furniture_steel")
+
+    # --- pistol grip: bakelite, same size as the old one, swell and flared base
+    g = K.Part()
+    g.loft(M["bake"], [R((0, y, z), a, b, tilt=-18, p=2.5, plane="yup", n=24) for y, z, a, b in
+                       ((-0.0370, -0.0700, 0.0125, 0.0195), (-0.0400, -0.0712, 0.0138, 0.0204), (-0.0520, -0.0760, 0.0149, 0.0190), (-0.0640, -0.0805, 0.0157, 0.0192),
+                        (-0.0780, -0.0856, 0.0161, 0.0199), (-0.0920, -0.0906, 0.0161, 0.0204), (-0.1060, -0.0955, 0.0161, 0.0211), (-0.1200, -0.1003, 0.0165, 0.0221),
+                        (-0.1285, -0.1032, 0.0166, 0.0222), (-0.1310, -0.1040, 0.0150, 0.0203))])
+    for s in (-1, 1):                                     # raised gripping ridges on both sides
+        for i in range(7):
+            y = -0.0590 - i * 0.0082
+            z = -0.0786 + (y + 0.0590) * 0.355
+            x = 0.0150 + 0.0011 * min(1.0, i / 3)
+            g.tube(M["bake"], [(s * (x - 0.0022), y + 0.0030, z + 0.0125), (s * (x - 0.0002), y + 0.0024, z + 0.0095), (s * (x + 0.0002), y, z),
+                               (s * (x - 0.0002), y - 0.0024, z - 0.0095), (s * (x - 0.0022), y - 0.0030, z - 0.0125)], [0.0004, 0.0011, 0.0012, 0.0011, 0.0004], 5)
+    g.cyl(M["bright"], (0, -0.1300, -0.1037), (0, -0.1318, -0.1043), 0.0042, seg=14, chamfer=0.0005)
+    done(g, "grip", 40)
+
+    # --- barrel group
+    b = K.Part()
+    b.tube(G, [(0, 0.014, z) for z in (0.130, 0.330, 0.332, 0.440, 0.442, 0.640)], [0.0092, 0.0092, 0.0084, 0.0084, 0.0078, 0.0078], 22)
+    n = 48                                                # fluted gas tube
+    b.loft(G, [[(math.cos(a) * rr, 0.0445 + math.sin(a) * rr, z) for a, rr in
+                [(2 * math.pi * i / n, 0.0098 * k - (0.0011 * f if i % 6 in (2, 3, 4) else 0)) for i in range(n)]]
+               for z, k, f in ((0.290, 1, 0), (0.298, 1, 0), (0.301, 1, 1), (0.352, 1, 1), (0.355, 1, 0), (0.376, 1, 0))])
+    b.loft(G, [R((0, 0.0445, z), a, a, p=2, n=24) for z, a in ((0.364, 0.0098), (0.365, 0.0112), (0.371, 0.0112), (0.372, 0.0098))])
+    for s in (-1, 1):
+        for z in (0.378, 0.3845):                          # gas ports
+            b.cyl(M["dark"], (s * 0.0088, 0.0470, z), (s * 0.0115, 0.0470, z), 0.0016, seg=10)
+    # gas block with the 45 degree port
+    b.side(G, [(0.3745, 0.0345), (0.3745, 0.0530), (0.3790, 0.0560), (0.3930, 0.0560), (0.4330, 0.0225), (0.4330, 0.0045), (0.3960, 0.0045), (0.3920, 0.0200), (0.3870, 0.0330)],
+           0.0105, bevel=0.0030, seg=2)
+    for z0, z1 in ((0.3945, 0.4005), (0.4275, 0.4365)):
+        b.loft(G, [R((0, 0.014, z), a, a, p=2, n=20) for z, a in ((z0, 0.0120), (z0 + 0.0008, 0.0138), (z1 - 0.0008, 0.0138), (z1, 0.0120))])
+    b.tube(G, [(0, 0.0052, 0.414), (0, -0.0005, 0.414), (0, -0.0075, 0.414)], [0.0060, 0.0058, 0.0046], 14)         # rod guide
+    # front sight: base, hood ears, post
+    b.side(G, [(0.5600, 0.0035), (0.5600, 0.0230), (0.5690, 0.0440), (0.5720, 0.0590), (0.5945, 0.0590), (0.5965, 0.0440), (0.6040, 0.0240), (0.6040, 0.0035)], 0.0075, bevel=0.0022, seg=2)
+    for z0, z1 in ((0.5560, 0.5640), (0.5995, 0.6080)):
+        b.loft(G, [R((0, 0.014, z), a, a, p=2, n=20) for z, a in ((z0, 0.0118), (z0 + 0.0009, 0.0136), (z1 - 0.0009, 0.0136), (z1, 0.0118))])
+    for s in (-1, 1):
+        rings = []
+        for i in range(11):
+            a = math.radians(168 - 136 * i / 10)           # from the base up and over, open at the top
+            c, u = Vector((s * math.sin(a) * 0.0122, 0.0715 + math.cos(a) * 0.0138, 0.5832)), Vector((s * math.sin(a), math.cos(a), 0))
+            hw = 0.0052 - 0.0012 * i / 10
+            rings.append([c + u * o + Vector((0, 0, zz)) for o, zz in ((-0.0011, -hw), (0.0011, -hw), (0.0011, hw), (-0.0011, hw))])
+        b.loft(G, rings)
+    b.tube(G, [(0, 0.0570, 0.5832), (0, 0.0625, 0.5832), (0, 0.0630, 0.5832), (0, 0.0738, 0.5832)], [0.0036, 0.0036, 0.0013, 0.0011], 12)
+    b.cyl(G, (-0.0088, 0.0500, 0.5832), (0.0088, 0.0500, 0.5832), 0.0034, seg=14, chamfer=0.0004)
+    # slant compensator: the cut faces up, the lower lip reaches forward
+    seg = 22
+
+    def slant(z, rr, k):
+        return [(math.cos(a) * rr, 0.014 + math.sin(a) * rr, z - k * math.sin(a) * rr) for a in [2 * math.pi * i / seg for i in range(seg)]]
+    b.loft(G, [slant(0.6080, 0.0095, 0), slant(0.6090, 0.0108, 0), slant(0.6210, 0.0108, 0), slant(0.6225, 0.0119, 0), slant(0.6400, 0.0119, 0.2), slant(0.6660, 0.0119, 1.0),
+               slant(0.6662, 0.0112, 1.0), slant(0.6645, 0.0090, 1.0), slant(0.6420, 0.0088, 0.2)], cap=False)
+    b.loft(M["dark"], [slant(0.6425, 0.0089, 0.2), slant(0.6420, 0.0050, 0.2), slant(0.6300, 0.0040, 0)])
+    # cleaning rod under the barrel
+    b.tube(M["bright"], [(0, -0.0038, z) for z in (0.325, 0.6235, 0.6245, 0.6320, 0.6330, 0.6365, 0.6375)], [0.0023, 0.0023, 0.0032, 0.0032, 0.0022, 0.0022, 0.0012], 10)
+    done(b, "barrel")
+    for o in parts:
+        print("PART", o.name, sum(len(f.vertices) - 2 for f in o.data.polygons))
+    body = K.join(parts, "SM_AK47")
+
+    # --- 30 round ribbed steel magazine
+    def mp(t, off=0.0):
+        """Point on the magazine's centre arc; off = distance toward the muzzle."""
+        a, rr = math.radians(38 * t), 0.36
+        tl = math.radians(4 + 34 * t)
+        return Vector((0, -0.030 - rr * math.sin(a) * 0.86 + math.sin(tl) * off, 0.045 + rr * (1 - math.cos(a)) * 0.92 + math.cos(tl) * off)), math.degrees(tl)
+    S = M["gunmag"]
+    g = K.Part()
+    rings = []
+    for i in range(15):
+        t = i / 14
+        c, tl = mp(t)
+        rings.append(R(c, 0.0122, 0.0335 - 0.002 * t, tilt=tl, p=6, n=24, plane="yup"))
+    g.loft(S, rings)
+    for s in (-1, 1):
+        for off, t0 in ((-0.0215, 0.20), (-0.0075, 0.20), (0.0065, 0.20), (0.0205, 0.20)):
+            path = [mp(t0 + (0.93 - t0) * i / 12, off)[0] + Vector((s * 0.0121, 0, 0)) for i in range(13)]
+            rib(g, S, path, s, 0.0088, 0.0019)
+        path = [mp(0.155, o)[0] + Vector((s * 0.0121, 0, 0)) for o in (-0.026, -0.022, 0.0, 0.022, 0.026)]                   # cross rib under the receiver
+        rib(g, S, path, s, 0.0070, 0.0015)
+    spine = [mp(0.10 + 0.86 * i / 12, -0.0335)[0] for i in range(13)]
+    ribbon(g, S, [(p.z, p.y) for p in spine], 0.0048, 0.0042)
+    c, tl = mp(1.0)                                       # floor plate with rolled edge
+    g.loft(S, [R(c + Vector((0, o, -o * 0.75)), a, b, tilt=tl, p=6, n=28, plane="yup") for o, a, b in
+               ((0.0035, 0.0128, 0.0330), (0.0030, 0.0146, 0.0352), (-0.0020, 0.0146, 0.0352), (-0.0034, 0.0132, 0.0335))])
+    c0 = mp(0.0)[0]                                       # feed lips, follower, locking lugs
+    for s in (-1, 1):
+        g.box(S, c0 + Vector((s * 0.0088, 0.0035, -0.004)), (0.0040, 0.0090, 0.0500), (-4, 0, s * 18), bevel=0.0010, seg=1)
+    g.box(M["bright"], c0 + Vector((0, 0.0005, 0)), (0.0130, 0.0040, 0.0540), (-4, 0, 0), bevel=0.0010, seg=1)
+    g.box(S, c0 + Vector((0, -0.012, 0.0330)), (0.0100, 0.0080, 0.0050), (-4, 0, 0), bevel=0.0010, seg=1)
+    g.box(S, c0 + Vector((0, -0.014, -0.0345)), (0.0090, 0.0090, 0.0050), (-4, 0, 0), bevel=0.0010, seg=1)
+    mag = g.to_object("MagGroup", smooth=34)
+
+    # --- bolt carrier and charging handle
+    c = K.Part()
+    B = M["bright"]
+    c.tube(B, [(0.0048, 0.0262, z) for z in (-0.0140, -0.0130, 0.0500, 0.0520, 0.0700, 0.0710)], [0.0096, 0.0106, 0.0106, 0.0094, 0.0094, 0.0084], 24)
+    c.box(B, (0.0122, 0.0232, 0.0190), (0.0080, 0.0066, 0.0600), bevel=0.0012)
+    c.box(B, (0.0180, 0.0238, 0.0560), (0.0120, 0.0072, 0.0150), bevel=0.0018)
+    hp = [(0.0200, 0.0238, 0.0565), (0.0250, 0.0240, 0.0570), (0.0300, 0.0246, 0.0568), (0.0350, 0.0256, 0.0552), (0.0395, 0.0268, 0.0530), (0.0418, 0.0274, 0.0519), (0.0428, 0.0277, 0.0514)]
+    c.tube(B, hp, [0.0048, 0.0042, 0.0038, 0.0040, 0.0046, 0.0034, 0.0014], 14)
+    bolt = c.to_object("BoltGroup", smooth=34)
     return body, [mag, bolt]
 
 
@@ -260,21 +568,42 @@ def karambit(M):
     return b.to_object("SM_Karambit", smooth=28), []
 
 
+def from_blend(name):
+    """Finished weapon out of Weapons.blend."""
+    with bpy.data.libraries.load(os.path.join(HERE, "Weapons.blend")) as (src, dst):
+        dst.objects = [o for o in src.objects if o == "SM_" + name or o.startswith(name + "_")]
+    for lib in list(bpy.data.libraries):                    # objects are appended copies; a listed library blocks saving over it
+        bpy.data.libraries.remove(lib)
+    for o in dst.objects:
+        bpy.context.scene.collection.objects.link(o)
+    body = next(o for o in dst.objects if o.name == "SM_" + name)
+    return body, [o for o in dst.objects if o != body]
+
+
 def main():
     K.reset()
     M = mats()
     out = {}
     for name, fn in (("AK47", ak47), ("Deagle", deagle), ("Karambit", karambit)):
-        body, kids = fn(M)
+        body, kids = from_blend(name) if ONLY and name != ONLY else fn(M)
         out[name] = (body, kids)
     prev = os.environ.get("KIT_PREVIEW")
     if "nobake" not in ARGS:
         for name, (body, kids) in out.items():
+            if ONLY and name != ONLY:
+                continue
             for n2, (b2, k2) in out.items():
                 for o in [b2] + k2:
                     o.hide_render = n2 != name
-            K.unwrap([body] + kids)
+            K.unwrap([body] + kids, *((0.0015,) if name == "AK47" else ()))
+            if name == "AK47":                              # moving parts apart: no baked shadow where they leave
+                for i, o in enumerate(kids):
+                    o.location.x += 2.0 * (i + 1)
             K.bake_set([body] + kids, name, TEX, RES)
+            if name == "AK47":
+                for i, o in enumerate(kids):
+                    o.location.x -= 2.0 * (i + 1)
+                bpy.context.view_layer.update()
             # Blender names are unique per file, the game looks parts up by their plain name.
             plain = [k.name.split(".")[0] for k in kids]
             for k, n in zip(kids, plain):
@@ -290,11 +619,21 @@ def main():
                 o.hide_render = n2 != name
         if prev:
             t, d = {"AK47": ((0, -0.02, 0.15), 1.35), "Deagle": ((0, -0.04, 0.045), 0.62), "Karambit": ((0, -0.03, 0.09), 0.5)}[name]
+            if ONLY and name != ONLY:
+                continue
             K.preview(f"{prev}/w_{name}.png", (t[0] + d * 0.85, t[1] + d * 0.3, t[2] - d * 0.45), t)
+            if name == "AK47":
+                K.preview(f"{prev}/w_{name}_left.png", (-1.35, 0.15, 0.15), t, res=(1800, 800), lens=42)
+                K.preview(f"{prev}/w_{name}_right.png", (1.35, 0.10, 0.15), t, res=(1800, 800), lens=42)
+                K.preview(f"{prev}/w_{name}_rec.png", (0.34, 0.20, -0.10), (0, 0.0, 0.03), lens=50)
+                K.preview(f"{prev}/w_{name}_front.png", (0.30, 0.16, 0.80), (0, 0.02, 0.50), lens=50)
+                K.preview(f"{prev}/w_{name}_sight.png", (-0.05, 0.20, -0.12), (0, 0.04, 0.10), lens=60)
     for n2, (b2, k2) in out.items():
         for o in [b2] + k2:
             o.hide_render = False
     if "nobake" not in ARGS:
+        for o in [o for o in bpy.data.objects if o.name.startswith("PREV_")]:
+            bpy.data.objects.remove(o, do_unlink=True)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "Weapons.blend"), compress=True)
 
 

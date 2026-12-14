@@ -28,8 +28,11 @@ def reset():
 # ------------------------------------------------------------------ procedural materials
 
 def material(name, color, rough, metal=0.0, color2=None, scale=60.0, bump=0.0, bump_scale=None,
-             wear=None, wear_amount=0.0, weave=0.0, wear_radius=0.0014, grain=None):
-    """Principled material: two-tone noise, optional fabric weave and worn edges (pointiness)."""
+             wear=None, wear_amount=0.0, weave=0.0, wear_radius=0.0014, grain=None, rounded=0.0, scratch=0.0, color_fn=None):
+    """Principled material: two-tone noise, optional fabric weave and worn edges (pointiness).
+
+    rounded: radius of the soft edges baked into the normal map. scratch: amount of fine scratches in the
+    wear colour. color_fn(node_tree, object_coords): returns a colour socket that replaces color/color2."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -38,7 +41,7 @@ def material(name, color, rough, metal=0.0, color2=None, scale=60.0, bump=0.0, b
     out, b = N("ShaderNodeOutputMaterial"), N("ShaderNodeBsdfPrincipled")
     b.name = "BSDF"
     L(b.outputs[0], out.inputs[0])
-    co = N("ShaderNodeTexCoord").outputs["Object"]
+    raw = co = N("ShaderNodeTexCoord").outputs["Object"]
 
     if grain:                                  # stretch the noise along one Blender axis
         mp = N("ShaderNodeMapping")
@@ -77,7 +80,10 @@ def material(name, color, rough, metal=0.0, color2=None, scale=60.0, bump=0.0, b
         return x.outputs[0]
 
     n1 = noise(scale)
-    col = mix(ramp(n1, 0.35, 0.65), color, color2 or tuple(c * 0.75 for c in color))
+    if color_fn:
+        col = color_fn(nt, raw)
+    else:
+        col = mix(ramp(n1, 0.35, 0.65), color, color2 or tuple(c * 0.75 for c in color))
     rgh = mixf(ramp(n1, 0.3, 0.7), rough * 0.88, min(1.0, rough * 1.12))
     met = None
     if wear:
@@ -104,6 +110,25 @@ def material(name, color, rough, metal=0.0, color2=None, scale=60.0, bump=0.0, b
         k.operation = "MULTIPLY"
         L(f, k.inputs[0])
         k.inputs[1].default_value = wear_amount
+        for i in range(2 if scratch else 0):               # thin lines: stretched noise close to its middle value
+            mp = N("ShaderNodeMapping")
+            L(raw, mp.inputs["Vector"])
+            mp.inputs["Rotation"].default_value = ((0.5, 0.2, 0.3), (-0.35, -0.3, 0.9))[i]
+            mp.inputs["Scale"].default_value = ((700, 14, 700), (12, 520, 520))[i]
+            sn = N("ShaderNodeTexNoise")
+            L(mp.outputs[0], sn.inputs["Vector"])
+            sn.inputs["Scale"].default_value, sn.inputs["Detail"].default_value = 1.0, 1.0
+            line = ramp(sn.outputs["Fac"], 0.74, 0.80)
+            where = ramp(noise(38 + 17 * i, 3.0), 0.54, 0.66)
+            s1, s2, mx = (N("ShaderNodeMath") for _ in range(3))
+            s1.operation, s2.operation, mx.operation = "MULTIPLY", "MULTIPLY", "MAXIMUM"
+            L(line, s1.inputs[0])
+            L(where, s1.inputs[1])
+            L(s1.outputs[0], s2.inputs[0])
+            s2.inputs[1].default_value = scratch
+            L(k.outputs[0], mx.inputs[0])
+            L(s2.outputs[0], mx.inputs[1])
+            k = mx
         col = mix(k.outputs[0], col, wear)
         if metal > 0:
             rgh2 = N("ShaderNodeMix")
@@ -130,11 +155,19 @@ def material(name, color, rough, metal=0.0, color2=None, scale=60.0, bump=0.0, b
         L(w[0], mul.inputs[0])
         L(w[1], mul.inputs[1])
         h = mul.outputs[0]
+    soft = None
+    if rounded:
+        soft = N("ShaderNodeBevel")
+        soft.samples = 12
+        soft.inputs["Radius"].default_value = rounded
+        L(soft.outputs[0], b.inputs["Normal"])
     if h is not None:
         bp = N("ShaderNodeBump")
         bp.inputs["Strength"].default_value = bump or 0.3
         bp.inputs["Distance"].default_value = 0.001
         L(h, bp.inputs["Height"])
+        if soft:
+            L(soft.outputs[0], bp.inputs["Normal"])
         L(bp.outputs[0], b.inputs["Normal"])
     return m
 

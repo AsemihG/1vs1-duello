@@ -376,9 +376,10 @@ def unwrap(obs, margin=0.004):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def bake_set(obs, name, out_dir, res=2048):
+def bake_set(obs, name, out_dir, res=2048, highs=None):
     """Bake every material of `obs` into T_<name>_BaseColor / _Normal / _MS
-    (R metallic, G ambient occlusion, A smoothness) and swap in one image material MAT_<name>."""
+    (R metallic, G ambient occlusion, A smoothness) and swap in one image material MAT_<name>.
+    highs: dense version of each object, same order; its surface is baked onto the light one."""
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     try:
@@ -400,22 +401,33 @@ def bake_set(obs, name, out_dir, res=2048):
     if sc.world is None:
         sc.world = bpy.data.worlds.new("W")
     mats = {m for o in obs for m in o.data.materials}
+    target = None
+    if highs:
+        target = bpy.data.materials.new("BAKE_TARGET")
+        target.use_nodes = True
+        for o in obs:
+            o.data.materials.clear()
+            o.data.materials.append(target)
+            for f in o.data.polygons:
+                f.material_index = 0
     imgs = {}
 
     def run(tag, kind, samples, non_color, emit=None):
         img = bpy.data.images.new(f"{name}_{tag}", res, res, alpha=False, float_buffer=False)
         img.colorspace_settings.name = "Non-Color" if non_color else "sRGB"
         undo = []
-        for m in mats:
+        for m in mats | ({target} if target else set()):
             nt = m.node_tree
-            t = nt.nodes.new("ShaderNodeTexImage")
-            t.image = img
-            for n in nt.nodes:
-                n.select = False
-            t.select = True
-            nt.nodes.active = t
-            extra = [t]
-            if emit:
+            extra = []
+            if not target or m is target:
+                t = nt.nodes.new("ShaderNodeTexImage")
+                t.image = img
+                for n in nt.nodes:
+                    n.select = False
+                t.select = True
+                nt.nodes.active = t
+                extra.append(t)
+            if emit and m is not target:
                 b = nt.nodes["BSDF"]
                 e = nt.nodes.new("ShaderNodeEmission")
                 s = b.inputs[emit]
@@ -433,9 +445,18 @@ def bake_set(obs, name, out_dir, res=2048):
         bpy.ops.object.select_all(action="DESELECT")
         for o in obs:
             o.select_set(True)
-        bpy.context.view_layer.objects.active = obs[0]
         sc.render.bake.use_clear = True
-        bpy.ops.object.bake(type=kind)
+        if highs:
+            for hi, lo in zip(highs, obs):
+                bpy.ops.object.select_all(action="DESELECT")
+                hi.select_set(True)
+                lo.select_set(True)
+                bpy.context.view_layer.objects.active = lo
+                bpy.ops.object.bake(type=kind, use_selected_to_active=True, use_cage=True, cage_extrusion=0.006, max_ray_distance=0.020)
+                sc.render.bake.use_clear = False
+        else:
+            bpy.context.view_layer.objects.active = obs[0]
+            bpy.ops.object.bake(type=kind)
         for nt, a, out in undo:
             if out is None:
                 for n in a:

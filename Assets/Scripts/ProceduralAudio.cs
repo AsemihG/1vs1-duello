@@ -25,6 +25,7 @@ namespace TacticalArena
         private AudioClip shellWoodClip;
         private AudioClip weaponSwitchClip;
         private AudioClip bulletWhizClip;
+        private AudioClip clothRustleClip;
         private AudioClip headshotClip;
         private AudioClip bodyHitClip;
         private AudioClip killConfirmClip;
@@ -90,6 +91,7 @@ namespace TacticalArena
             shellWoodClip = GenerateShellSurface("Shell_Wood", SurfaceType.Wood);
             weaponSwitchClip = GenerateWeaponSwitch("Weapon_Switch");
             bulletWhizClip = GenerateBulletWhiz("Bullet_Whiz");
+            clothRustleClip = GenerateClothRustle("Cloth_Rustle");
             headshotClip = GenerateHeadshot("Headshot_Crit");
             bodyHitClip = GenerateFleshHit("Body_FleshHit");
             killConfirmClip = GenerateKillConfirm("Kill_Confirm", false);
@@ -733,6 +735,30 @@ namespace TacticalArena
             return clip;
         }
 
+        private AudioClip GenerateClothRustle(string name)
+        {
+            int sr = 44100;
+            float dur = 0.24f;
+            int len = Mathf.FloorToInt(sr * dur);
+            float[] data = new float[len];
+            System.Random rng = new System.Random(6123);
+            float lp1 = 0f, lp2 = 0f;
+            for (int i = 0; i < len; i++)
+            {
+                float t = i / (float)sr;
+                float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+                // Soft band-limited fabric/gear brush
+                lp1 += (n - lp1) * 0.16f;
+                lp2 += (lp1 - lp2) * 0.18f;
+                float env = Mathf.Sin(Mathf.Clamp01(t / dur) * Mathf.PI);
+                float mod = 0.72f + 0.28f * Mathf.Sin(t * 36f);
+                data[i] = Mathf.Clamp((lp1 - lp2 * 0.65f) * env * mod * 1.45f, -0.7f, 0.7f);
+            }
+            AudioClip clip = AudioClip.Create(name, len, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
         private void Play3DAt(AudioClip clip, Vector3 pos, float vol, float minDist, float maxDist, float pitchMin = 0.92f, float pitchMax = 1.08f, bool allowOcclusion = true)
         {
             if (clip == null || vol <= 0.001f) return;
@@ -802,6 +828,7 @@ namespace TacticalArena
             else Play("weapon_switch", weaponSwitchClip, 0.45f * weaponVol, 0.94f, 1.08f);
         }
         public void PlayDryFire() => Play("dry_fire", dryFireClip, 0.62f * weaponVol, 0.96f, 1.04f);
+        public void PlayCrouchRustle(bool crouchingDown) => Play("cloth_rustle", clothRustleClip, 0.24f * envVol, crouchingDown ? 0.86f : 1.02f, crouchingDown ? 0.96f : 1.14f);
         public void PlayShellDrop() => Play("shell_drop", shellDropClip, 0.28f * weaponVol, 0.90f, 1.12f);
         public void PlayHeadshot() => Play("headshot", headshotClip, 0.75f * weaponVol, 0.96f, 1.05f);
         public void PlayBodyHit() => Play("body_hit", bodyHitClip, 0.65f * weaponVol, 0.90f, 1.10f);

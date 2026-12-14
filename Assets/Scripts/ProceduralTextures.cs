@@ -235,5 +235,74 @@ namespace TacticalArena
             tex.Apply();
             return tex;
         }
+
+        public static Texture2D GenerateBloodSplatterTexture(int size = 128)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            float center = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - center) / center;
+                    float dy = (y - center) / center;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (r >= 1f) { tex.SetPixel(x, y, Color.clear); continue; }
+
+                    float angle = Mathf.Atan2(dy, dx);
+                    // Organic asymmetric splatter lobes + fine radial streaks (zero circular ball look!)
+                    float lobe1 = Mathf.Sin(angle * 3f + 0.8f) * 0.16f + Mathf.Cos(angle * 5f - 1.2f) * 0.12f;
+                    float streak = Mathf.Pow(Mathf.Abs(Mathf.Sin(angle * 7f + 0.4f)), 4f) * 0.24f;
+                    float n1 = Mathf.PerlinNoise(x * 0.11f + 4.2f, y * 0.11f + 1.9f);
+                    float n2 = Mathf.PerlinNoise(x * 0.26f + 11.7f, y * 0.26f + 8.3f);
+                    float maxR = Mathf.Clamp(0.40f + lobe1 + streak + (n1 - 0.5f) * 0.34f, 0.14f, 0.94f);
+
+                    float alpha = 0f;
+                    if (r < maxR)
+                    {
+                        float edge = Mathf.Clamp01((maxR - r) / 0.12f);
+                        // Break up interior with subtle spray noise so it reads like mist/splatter
+                        alpha = edge * Mathf.Clamp01(0.65f + n2 * 0.45f) * Mathf.Clamp01((1f - r) * 2.2f);
+                    }
+                    else if (r < 0.92f && n2 > 0.74f && n1 > 0.56f)
+                    {
+                        // Tiny outer satellite droplets
+                        alpha = Mathf.Clamp01((n2 - 0.74f) * 5.5f) * (1f - r);
+                    }
+
+                    // Deep dark arterial crimson core -> richer red edges
+                    Color col = Color.Lerp(new Color(0.46f, 0.015f, 0.015f, alpha), new Color(0.24f, 0.005f, 0.008f, alpha), Mathf.Clamp01(1f - r * 1.4f));
+                    tex.SetPixel(x, y, col);
+                }
+            }
+            tex.Apply();
+            return tex;
+        }
+
+        public static Texture2D GenerateSmokePuffTexture(int size = 64)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            float center = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - center) / center;
+                    float dy = (y - center) / center;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (r >= 1f) { tex.SetPixel(x, y, Color.clear); continue; }
+
+                    float n = Mathf.PerlinNoise(x * 0.14f + 2.3f, y * 0.14f + 6.1f);
+                    float falloff = Mathf.Clamp01(1f - r);
+                    falloff = falloff * falloff;
+                    float alpha = Mathf.Clamp01(falloff * (0.48f + n * 0.65f));
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+            }
+            tex.Apply();
+            return tex;
+        }
     }
 }

@@ -33,6 +33,7 @@ namespace TacticalArena
         private bool crouchToggled;
         private float stepTimer;
         private bool wasGrounded = true;
+        private bool wasCrouching;
         private float tagTimer;
         private float tagSpeedMult = 1f;
         private float aimPunchPitch;
@@ -95,6 +96,7 @@ namespace TacticalArena
             verticalVel = 0f;
             stepTimer = 0f;
             wasGrounded = true;
+            wasCrouching = false;
             tagTimer = 0f;
             tagSpeedMult = 1f;
             aimPunchPitch = 0f;
@@ -158,6 +160,9 @@ namespace TacticalArena
                 crouchToggled = !crouchToggled;
 
             IsCrouching = canControl && IsAlive && (Settings.CrouchToggle ? crouchToggled : holdCrouch);
+            if (IsCrouching != wasCrouching && IsAlive && cc.isGrounded)
+                ProceduralAudio.Instance?.PlayCrouchRustle(IsCrouching);
+            wasCrouching = IsCrouching;
             IsSlowWalking = canControl && IsAlive && IsKeyHeld(Settings.SlowWalk);
 
             float targetEye = IsCrouching ? 1.02f : 1.62f;
@@ -249,6 +254,7 @@ namespace TacticalArena
             {
                 SurfaceType landSurf = DetectGroundSurface();
                 ProceduralAudio.Instance?.PlayFootstep(landSurf, true);
+                Weapons?.SpawnLandingDust(transform.position, landSurf);
                 OnPlayerLanded?.Invoke(landSurf);
             }
             wasGrounded = cc.isGrounded;

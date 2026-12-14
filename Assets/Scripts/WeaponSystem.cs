@@ -83,6 +83,8 @@ namespace TacticalArena
         private float recoilRoll;
         private float blowback;
         private float flashTimer;
+        private float barrelHeat;
+        private float barrelSmokeTimer;
         private float knifeSwingTimer;
         private bool knifeSwingAlt;
         public float InspectTimer { get; private set; }
@@ -90,6 +92,8 @@ namespace TacticalArena
         private Material bulletHoleMat;
         private Material knifeSlashMat;
         private Material bloodMat;
+        private Texture2D bloodSplatterTex;
+        private Texture2D smokePuffTex;
         private Material sparkMat;
         private Material woodChipMat;
         private Material dirtPuffMat;
@@ -125,7 +129,9 @@ namespace TacticalArena
             Shader safeUnlit = ProceduralTextures.GetSafeUnlitShader();
             bulletHoleMat = CreateTransparentDecalMaterial(safeUnlit, ProceduralTextures.GenerateBulletHoleTexture(64));
             knifeSlashMat = CreateTransparentDecalMaterial(safeUnlit, ProceduralTextures.GenerateKnifeSlashTexture(64));
-            bloodMat = ProceduralTextures.CreateUrpLitMaterial(new Color(0.55f, 0.03f, 0.03f), null, null, 0.65f, 0.05f, Vector2.one);
+            bloodSplatterTex = ProceduralTextures.GenerateBloodSplatterTexture(128);
+            smokePuffTex = ProceduralTextures.GenerateSmokePuffTexture(64);
+            bloodMat = ProceduralTextures.CreateUrpLitMaterial(new Color(0.44f, 0.015f, 0.015f), null, null, 0.65f, 0.05f, Vector2.one);
             sparkMat = new Material(safeUnlit) { color = new Color(1f, 0.84f, 0.28f) };
             woodChipMat = ProceduralTextures.CreateUrpLitMaterial(new Color(0.62f, 0.38f, 0.16f), null, null, 0.12f, 0f, Vector2.one);
             dirtPuffMat = ProceduralTextures.CreateUrpLitMaterial(new Color(0.42f, 0.33f, 0.22f), null, null, 0.05f, 0f, Vector2.one);
@@ -271,6 +277,8 @@ namespace TacticalArena
             VisualRecoilPitch = 0f;
             VisualRecoilYaw = 0f;
             flashTimer = 0f;
+            barrelHeat = 0f;
+            barrelSmokeTimer = 0f;
             NearbyPickup = null;
             if (flashGroup != null) flashGroup.SetActive(false);
             ClearBulletHoles();
@@ -422,6 +430,16 @@ namespace TacticalArena
             dryFireCooldown = Mathf.Max(0f, dryFireCooldown - dt);
             equipTimer = Mathf.Max(0f, equipTimer - dt);
             InspectTimer = Mathf.Max(0f, InspectTimer - dt);
+            barrelHeat = Mathf.Max(0f, barrelHeat - dt * 0.28f);
+            if (ActiveWeapon == 0 && !IsReloading && !IsEquipping && barrelHeat > 0.42f && fireCooldown <= 0f && akRig != null && viewmodelRoot != null)
+            {
+                barrelSmokeTimer -= dt;
+                if (barrelSmokeTimer <= 0f)
+                {
+                    barrelSmokeTimer = UnityEngine.Random.Range(0.11f, 0.17f);
+                    SpawnBarrelSmokeWisp();
+                }
+            }
             NearbyPickup = canControl ? FindBestPickup() : null;
 
             if (sprayResetTimer > 0f)
@@ -550,6 +568,7 @@ namespace TacticalArena
             VisualRecoilYaw = rec.y * 0.65f;
 
             TriggerViewmodelRecoil(ActiveWeapon == 0 ? 0.38f : 0.95f);
+            if (ActiveWeapon == 0) barrelHeat = Mathf.Min(1.35f, barrelHeat + 0.19f);
             SpawnShellCasing();
             ProceduralAudio.Instance?.PlayWeaponShot(ActiveWeapon);
 
@@ -585,7 +604,7 @@ namespace TacticalArena
                     HumanCharacter hc = hit.collider.GetComponentInParent<HumanCharacter>();
                     if (hc != null) hc.TriggerHitFlinch(hz.Zone);
                     if (Settings == null || Settings.BloodEffects)
-                        SpawnBloodSplash(hit.point, hit.normal, hz.Zone == HitZoneType.Head);
+                        SpawnBloodSplash(hit.point, hit.normal, hz.Zone == HitZoneType.Head, dir);
 
                     if (hz.Zone == HitZoneType.Head) ProceduralAudio.Instance?.PlayHeadshot();
                     else ProceduralAudio.Instance?.PlayBodyHit();
@@ -681,7 +700,7 @@ namespace TacticalArena
                     OnLocalHitEnemy?.Invoke(hz.Zone, dmg, false);
                     if (hc != null) hc.TriggerHitFlinch(hz.Zone);
                     if (Settings == null || Settings.BloodEffects)
-                        SpawnBloodSplash(hit.point, hit.normal, dmg >= 100f);
+                        SpawnBloodSplash(hit.point, hit.normal, dmg >= 100f, dir);
 
                     if (dmg >= 100f) ProceduralAudio.Instance?.PlayHeadshot();
                     else ProceduralAudio.Instance?.PlayBodyHit();
@@ -970,25 +989,156 @@ namespace TacticalArena
             }
         }
 
-        public void SpawnBloodSplash(Vector3 point, Vector3 normal, bool headshot)
+        public void SpawnBloodSplash(Vector3 point, Vector3 normal, bool headshot, Vector3 shotDir = default)
         {
-            int count = headshot ? 12 : 7;
+            // 1. Elongated crimson blood streaks (no round spheres!)
+            int count = headshot ? 20 : 12;
             for (int i = 0; i < count; i++)
             {
-                GameObject drop = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                GameObject drop = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 DestroyImmediate(drop.GetComponent<Collider>());
-                drop.name = "BloodDrop";
-                float s = UnityEngine.Random.Range(0.022f, headshot ? 0.048f : 0.036f);
-                drop.transform.localScale = Vector3.one * s;
-                drop.transform.position = point + normal * 0.03f;
+                drop.name = "BloodStreak";
+                float thick = UnityEngine.Random.Range(0.008f, headshot ? 0.018f : 0.014f);
+                float len = thick * UnityEngine.Random.Range(2.4f, 4.6f);
+                drop.transform.localScale = new Vector3(thick, thick, len);
+                drop.transform.position = point + normal * 0.035f + UnityEngine.Random.insideUnitSphere * 0.04f;
                 drop.GetComponent<Renderer>().sharedMaterial = bloodMat;
 
                 Rigidbody rb = drop.AddComponent<Rigidbody>();
                 rb.useGravity = true;
-                Vector3 burst = normal * UnityEngine.Random.Range(1.2f, 3.0f) + UnityEngine.Random.insideUnitSphere * (headshot ? 1.8f : 1.2f) + Vector3.up * UnityEngine.Random.Range(0.4f, 1.4f);
+                Vector3 burst = normal * UnityEngine.Random.Range(1.8f, 4.4f)
+                    + UnityEngine.Random.insideUnitSphere * (headshot ? 2.5f : 1.7f)
+                    + Vector3.up * UnityEngine.Random.Range(0.4f, 1.8f);
                 rb.linearVelocity = burst;
-                Destroy(drop, UnityEngine.Random.Range(0.35f, 0.60f));
+                if (burst.sqrMagnitude > 0.01f) drop.transform.rotation = Quaternion.LookRotation(burst);
+                Destroy(drop, UnityEngine.Random.Range(0.35f, 0.62f));
             }
+
+            // 2. Organic jagged blood splatter billboards (replaces round red balls!)
+            int puffs = headshot ? 3 : 2;
+            for (int i = 0; i < puffs; i++)
+            {
+                Vector3 offset = UnityEngine.Random.insideUnitSphere * (headshot ? 0.09f : 0.05f);
+                SpawnTexturedBillboard(
+                    point + offset,
+                    bloodSplatterTex,
+                    new Color(1f, 1f, 1f, headshot ? 0.92f : 0.80f),
+                    headshot ? 0.18f : 0.14f,
+                    headshot ? 0.72f : 0.52f,
+                    normal * 0.35f + Vector3.up * 0.12f,
+                    headshot ? 0.36f : 0.28f
+                );
+            }
+
+            // 3. Headshot helmet dink sparks!
+            if (headshot)
+            {
+                for (int i = 0; i < 6; i++)
+                {
+                    GameObject sp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    DestroyImmediate(sp.GetComponent<Collider>());
+                    sp.name = "HelmetSpark";
+                    float w = UnityEngine.Random.Range(0.008f, 0.015f);
+                    sp.transform.localScale = new Vector3(w, w, w * 4.2f);
+                    sp.transform.position = point + normal * 0.03f;
+                    sp.GetComponent<Renderer>().sharedMaterial = sparkMat;
+
+                    Rigidbody rb = sp.AddComponent<Rigidbody>();
+                    rb.useGravity = true;
+                    Vector3 vel = normal * UnityEngine.Random.Range(3.2f, 6.2f)
+                        + UnityEngine.Random.insideUnitSphere * 2.6f
+                        + Vector3.up * UnityEngine.Random.Range(0.8f, 2.2f);
+                    rb.linearVelocity = vel;
+                    if (vel.sqrMagnitude > 0.01f) sp.transform.rotation = Quaternion.LookRotation(vel);
+                    Destroy(sp, UnityEngine.Random.Range(0.14f, 0.26f));
+                }
+            }
+
+            // 4. Exit blood splatter decal on wall/crate behind the enemy
+            if (shotDir.sqrMagnitude > 0.01f)
+            {
+                RaycastHit[] behind = Physics.RaycastAll(point + shotDir.normalized * 0.25f, shotDir.normalized, 3.2f, ~0, QueryTriggerInteraction.Ignore);
+                Array.Sort(behind, (a, b) => a.distance.CompareTo(b.distance));
+                for (int i = 0; i < behind.Length; i++)
+                {
+                    Collider col = behind[i].collider;
+                    if (col == null || col is CharacterController || col.gameObject.layer == HumanCharacter.CorpseLayer) continue;
+                    if (col.GetComponent<HitboxZone>() != null) continue;
+                    SpawnBloodDecal(behind[i].point, behind[i].normal, headshot);
+                    break;
+                }
+            }
+        }
+
+        private void SpawnBloodDecal(Vector3 point, Vector3 normal, bool headshot)
+        {
+            GameObject decalGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            DestroyImmediate(decalGo.GetComponent<Collider>());
+            decalGo.name = "BloodDecal";
+            decalGo.transform.position = point + normal * 0.007f;
+            decalGo.transform.rotation = Quaternion.LookRotation(-normal);
+            decalGo.transform.Rotate(0f, 0f, UnityEngine.Random.Range(0f, 360f));
+            float sz = UnityEngine.Random.Range(headshot ? 0.44f : 0.30f, headshot ? 0.64f : 0.46f);
+            decalGo.transform.localScale = new Vector3(sz, sz * UnityEngine.Random.Range(0.82f, 1.18f), 1f);
+
+            Material instMat = CreateTransparentDecalMaterial(ProceduralTextures.GetSafeUnlitShader(), bloodSplatterTex);
+            instMat.color = new Color(0.95f, 0.95f, 0.95f, 0.88f);
+            decalGo.GetComponent<Renderer>().sharedMaterial = instMat;
+
+            BulletHoleDecal decal = decalGo.AddComponent<BulletHoleDecal>();
+            decal.Initialize(instMat, 15f, 3.0f);
+
+            while (bulletHoles.Count > 0 && bulletHoles.Peek() == null) bulletHoles.Dequeue();
+            bulletHoles.Enqueue(decalGo);
+        }
+
+        public void SpawnLandingDust(Vector3 feetPos, SurfaceType surf)
+        {
+            if (surf != SurfaceType.Dirt && surf != SurfaceType.Stone) return;
+            Color col = surf == SurfaceType.Dirt
+                ? new Color(0.56f, 0.47f, 0.34f, 0.42f)
+                : new Color(0.76f, 0.74f, 0.68f, 0.36f);
+            for (int i = 0; i < 4; i++)
+            {
+                float ang = (i / 4f) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.35f, 0.35f);
+                Vector3 outDir = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+                SpawnTexturedBillboard(
+                    feetPos + outDir * 0.22f + Vector3.up * 0.08f,
+                    smokePuffTex,
+                    col,
+                    0.16f,
+                    0.62f,
+                    outDir * 0.85f + Vector3.up * 0.32f,
+                    0.52f
+                );
+            }
+        }
+
+        private void SpawnBarrelSmokeWisp()
+        {
+            if (akRig == null || viewmodelRoot == null) return;
+            Vector3 worldTip = akRig.transform.TransformPoint(new Vector3(0f, 0.022f, 0.72f));
+            Vector3 localTip = viewmodelRoot.InverseTransformPoint(worldTip);
+
+            GameObject wisp = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            DestroyImmediate(wisp.GetComponent<Collider>());
+            wisp.name = "BarrelSmoke";
+            wisp.layer = ViewmodelLayer;
+            wisp.transform.SetParent(viewmodelRoot, false);
+            wisp.transform.localPosition = localTip + new Vector3(UnityEngine.Random.Range(-0.006f, 0.006f), 0f, 0f);
+            wisp.transform.localRotation = Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 360f));
+            wisp.transform.localScale = Vector3.one * 0.032f;
+
+            float heatAlpha = Mathf.Clamp01((barrelHeat - 0.40f) / 0.70f) * 0.36f;
+            Color col = new Color(0.84f, 0.84f, 0.86f, heatAlpha);
+            Material mat = CreateTransparentDecalMaterial(ProceduralTextures.GetSafeUnlitShader(), smokePuffTex);
+            mat.color = col;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
+            wisp.GetComponent<Renderer>().sharedMaterial = mat;
+
+            ImpactDustPuff anim = wisp.AddComponent<ImpactDustPuff>();
+            Vector3 localDrift = new Vector3(UnityEngine.Random.Range(-0.04f, 0.04f), UnityEngine.Random.Range(0.14f, 0.22f), UnityEngine.Random.Range(-0.02f, 0.03f));
+            anim.Initialize(mat, col, 0.032f, 0.14f, localDrift, UnityEngine.Random.Range(0.75f, 1.15f), false, true);
         }
 
         private static SurfaceType GetSurfaceType(Collider col)
@@ -1130,19 +1280,24 @@ namespace TacticalArena
 
         private void SpawnImpactDustPuff(Vector3 point, Vector3 normal, Color color, float startScale, float endScale, float duration)
         {
-            GameObject puff = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            SpawnTexturedBillboard(point + normal * 0.04f, smokePuffTex, color, startScale, endScale, normal * 0.45f + Vector3.up * 0.35f, duration);
+        }
+
+        private void SpawnTexturedBillboard(Vector3 pos, Texture2D tex, Color color, float startScale, float endScale, Vector3 drift, float duration)
+        {
+            GameObject puff = GameObject.CreatePrimitive(PrimitiveType.Quad);
             DestroyImmediate(puff.GetComponent<Collider>());
-            puff.name = "ImpactDust";
-            puff.transform.position = point + normal * 0.04f;
+            puff.name = "ImpactBillboard";
+            puff.transform.position = pos;
             puff.transform.localScale = Vector3.one * startScale;
 
-            Material mat = CreateTransparentDecalMaterial(ProceduralTextures.GetSafeUnlitShader(), null);
+            Material mat = CreateTransparentDecalMaterial(ProceduralTextures.GetSafeUnlitShader(), tex);
             mat.color = color;
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
             puff.GetComponent<Renderer>().sharedMaterial = mat;
 
             ImpactDustPuff anim = puff.AddComponent<ImpactDustPuff>();
-            anim.Initialize(mat, color, startScale, endScale, normal * 0.45f + Vector3.up * 0.35f, duration);
+            anim.Initialize(mat, color, startScale, endScale, drift, duration, true, false);
         }
 
         public void ClearBulletHoles()
@@ -1295,8 +1450,11 @@ namespace TacticalArena
         private Vector3 drift;
         private float duration;
         private float elapsed;
+        private bool faceCamera;
+        private bool useLocalSpace;
+        private float spinAngle;
 
-        public void Initialize(Material m, Color col, float s0, float s1, Vector3 vel, float dur)
+        public void Initialize(Material m, Color col, float s0, float s1, Vector3 vel, float dur, bool billboard = false, bool localSpace = false)
         {
             mat = m;
             baseColor = col;
@@ -1304,6 +1462,11 @@ namespace TacticalArena
             endScale = s1;
             drift = vel;
             duration = Mathf.Max(0.05f, dur);
+            faceCamera = billboard;
+            useLocalSpace = localSpace;
+            spinAngle = UnityEngine.Random.Range(0f, 360f);
+            if (faceCamera && Camera.main != null)
+                transform.rotation = Camera.main.transform.rotation * Quaternion.Euler(0f, 0f, spinAngle);
         }
 
         private void Update()
@@ -1315,7 +1478,14 @@ namespace TacticalArena
                 Destroy(gameObject);
                 return;
             }
-            transform.position += drift * Time.deltaTime * (1f - t);
+            if (useLocalSpace)
+                transform.localPosition += drift * Time.deltaTime * (1f - t * 0.5f);
+            else
+                transform.position += drift * Time.deltaTime * (1f - t);
+
+            if (faceCamera && Camera.main != null)
+                transform.rotation = Camera.main.transform.rotation * Quaternion.Euler(0f, 0f, spinAngle);
+
             float s = Mathf.Lerp(startScale, endScale, 1f - (1f - t) * (1f - t));
             transform.localScale = Vector3.one * s;
             if (mat != null)

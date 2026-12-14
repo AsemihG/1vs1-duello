@@ -172,7 +172,7 @@ namespace TacticalArena
             akLeftHand = HumanCharacter.BuildFpArm("AK_L", 1f);
             akLeftHand.SetParent(akRig.transform, false);
 
-            // 1: Desert Eagle (own PBR material: worn gunmetal and rubber) + two-handed grip
+            // 1: Desert Eagle (uses its 2K PBR MAT_Deagle material) + two-handed grip
             deagleRig = new GameObject("Deagle_Rig");
             deagleRig.transform.SetParent(viewmodelRoot, false);
             deagleRig.transform.localPosition = DeagleHip;
@@ -184,7 +184,7 @@ namespace TacticalArena
             deagleLeftHand.SetParent(deagleRig.transform, false);
             deagleRig.SetActive(false);
 
-            // 2: Karambit (CS2 Fade/Doppler finish) + clean right-hand reverse-grip stance
+            // 2: Karambit (uses its 2K PBR MAT_Karambit material) + clean right-hand reverse-grip stance
             karambitRig = new GameObject("Karambit_Rig");
             karambitRig.transform.SetParent(viewmodelRoot, false);
             karambitRig.transform.localPosition = KarambitHip;
@@ -199,7 +199,6 @@ namespace TacticalArena
             GameObject kModel = HumanCharacter.BuildKarambit(1.08f);
             kModel.transform.SetParent(karambitPivot, false);
             kModel.transform.localPosition = new Vector3(0f, 0f, 0.02f);
-            ApplyWeaponMaterial(kModel, ProceduralTextures.CreateUrpLitMaterial(Color.white, ProceduralTextures.GenerateKarambitFadeTexture(128), null, 0.86f, 0.88f, Vector2.one));
             karambitHand = HumanCharacter.BuildFpArm("KN_R", 1.05f);
             karambitHand.SetParent(karambitGrip, false);
             karambitRig.SetActive(false);

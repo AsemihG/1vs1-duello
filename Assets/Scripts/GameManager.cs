@@ -53,6 +53,7 @@ namespace TacticalArena
         private int lanWeapon;
         private float lastLanSend;
         private float lanStepTimer;
+        private bool lastLanHitAirborne;
         private float lastEnemyShotTime = -99f;
 
         private void Start()
@@ -171,7 +172,7 @@ namespace TacticalArena
                 ui.ShowHitFeedback(zone, dmg, wb);
                 if (currentMode == GameMode.Lan)
                 {
-                    net.Send(new NetPacket { type = "hit", damage = dmg, zone = (int)zone, wallbang = wb });
+                    net.Send(new NetPacket { type = "hit", damage = dmg, zone = (int)zone, wallbang = wb, airborne = !player.IsGrounded });
                 }
             };
 
@@ -344,7 +345,8 @@ namespace TacticalArena
                 scores[0]++;
                 p1Kills++;
                 p2Deaths++;
-                ui.AddKill(localName, enemyName, weapons.ActiveWeapon, true, zone, wallbang);
+                bool airborneKill = player != null && !player.IsGrounded;
+                ui.AddKill(localName, enemyName, weapons.ActiveWeapon, true, zone, wallbang, airborneKill);
                 EndRound(true, hs && !wallbang);
             }
         }
@@ -388,9 +390,11 @@ namespace TacticalArena
                 scores[1]++;
                 p2Kills++;
                 p1Deaths++;
-                ui.AddKill(enemyName, localName, currentMode == GameMode.Lan ? lanWeapon : 0, false, zone, wallbang);
+                int killerWep = currentMode == GameMode.Lan ? lanWeapon : (bot != null ? bot.ActiveWeapon : 0);
+                bool killerAirborne = currentMode == GameMode.Lan ? lastLanHitAirborne : (bot != null && bot.IsAirborne);
+                ui.AddKill(enemyName, localName, killerWep, false, zone, wallbang, killerAirborne);
                 if (currentMode == GameMode.Lan)
-                    net.Send(new NetPacket { type = "killed", zone = (int)zone, wallbang = wallbang });
+                    net.Send(new NetPacket { type = "killed", zone = (int)zone, wallbang = wallbang, airborne = lastLanHitAirborne });
                 EndRound(false, zone == HitZoneType.Head && !wallbang);
             }
         }
@@ -430,6 +434,7 @@ namespace TacticalArena
             }
             else if (pkt.type == "hit")
             {
+                lastLanHitAirborne = pkt.airborne;
                 OnLocalPlayerHit(pkt.damage, (HitZoneType)pkt.zone, pkt.wallbang);
             }
             else if (pkt.type == "killed")
@@ -444,7 +449,7 @@ namespace TacticalArena
                 scores[0]++;
                 p1Kills++;
                 p2Deaths++;
-                ui.AddKill(localName, enemyName, weapons.ActiveWeapon, true, z, pkt.wallbang);
+                ui.AddKill(localName, enemyName, weapons.ActiveWeapon, true, z, pkt.wallbang, pkt.airborne);
                 EndRound(true, hs && !pkt.wallbang);
             }
             else if (pkt.type == "reload")

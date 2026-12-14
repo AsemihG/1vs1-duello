@@ -47,6 +47,7 @@ namespace TacticalArena
 
         private RectTransform killfeed;
         private readonly List<(GameObject go, float expire)> killfeedItems = new List<(GameObject, float)>();
+        private Texture2D headshotIconTex, airborneIconTex, wallbangIconTex;
 
         private Image resultBand;
         private Text resultTitle, resultNote, resultDamage, resultScore;
@@ -75,7 +76,10 @@ namespace TacticalArena
             BuildWeapons(live);
 
             BuildTopBar(live);
-            killfeed = At(live, "Killfeed", TopRight, 48, 24, 700, 300);
+            killfeed = At(live, "Killfeed", TopRight, 48, 24, 760, 320);
+            headshotIconTex = ProceduralTextures.GenerateHeadshotIconTexture(64);
+            airborneIconTex = ProceduralTextures.GenerateAirborneIconTexture(64);
+            wallbangIconTex = ProceduralTextures.GenerateWallbangIconTexture(64);
             BuildResult(hud);
             BuildScoreboard(hud);
             BuildPause(hud);
@@ -450,31 +454,51 @@ namespace TacticalArena
         /// <summary>Plain notice, for example when the other player joins or leaves.</summary>
         public void AddKillfeed(string msg) => FeedRow(row => FeedText(row, msg, Color.white));
 
-        public void AddKill(string killer, string victim, int weapon, bool byLocal, HitZoneType zone, bool wallbang)
+        public void AddKill(string killer, string victim, int weapon, bool byLocal, HitZoneType zone, bool wallbang, bool airborne = false)
         {
-            Color mine = new Color32(0x9C, 0xC8, 0xFF, 255), theirs = new Color32(0xFF, 0x8A, 0x80, 255);
+            // Vibrant CS2-style team contrast: killer vs victim clearly separated in color
+            Color localCol = new Color32(0x4C, 0xC3, 0xFF, 255);  // Bright CT sky-blue
+            Color enemyCol = new Color32(0xFF, 0x6B, 0x4A, 255);  // Bright T coral-orange/red
             FeedRow(row =>
             {
-                FeedText(row, ShortName(killer), byLocal ? mine : theirs);
-                RectTransform icon = NewRect(row, "Icon");
-                OnScene(Picture(icon, weaponIcons[Mathf.Clamp(weapon, 0, 2)], Color.white));
-                LayoutElement size = icon.gameObject.AddComponent<LayoutElement>();
-                size.preferredWidth = 92; size.preferredHeight = 46;
-                if (wallbang) FeedText(row, "kutudan", Color.white);
-                else if (zone == HitZoneType.Head) FeedText(row, "kafadan", Color.white);
-                FeedText(row, ShortName(victim), byLocal ? theirs : mine);
+                RectTransform pill = NewRect(row, "Pill");
+                Paint(pill, byLocal ? new Color(0.05f, 0.08f, 0.13f, 0.84f) : new Color(0.13f, 0.05f, 0.06f, 0.84f));
+                HorizontalLayoutGroup ph = pill.gameObject.AddComponent<HorizontalLayoutGroup>();
+                ph.childAlignment = TextAnchor.MiddleRight;
+                ph.spacing = 10;
+                ph.padding = new RectOffset(14, 14, 4, 4);
+                ph.childForceExpandWidth = ph.childForceExpandHeight = false;
+                ContentSizeFitter csf = pill.gameObject.AddComponent<ContentSizeFitter>();
+                csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+                csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+                FeedText(pill, ShortName(killer), byLocal ? localCol : enemyCol);
+                FeedIcon(pill, weaponIcons[Mathf.Clamp(weapon, 0, 2)], Color.white, 86, 40);
+                if (airborne) FeedIcon(pill, airborneIconTex, new Color32(0x7C, 0xE8, 0xFF, 255), 30, 30);
+                if (wallbang) FeedIcon(pill, wallbangIconTex, new Color32(0xFF, 0xB3, 0x47, 255), 30, 30);
+                if (zone == HitZoneType.Head) FeedIcon(pill, headshotIconTex, new Color32(0xFF, 0x3B, 0x3B, 255), 30, 30);
+                FeedText(pill, ShortName(victim), byLocal ? enemyCol : localCol);
             });
+        }
+
+        private void FeedIcon(RectTransform parent, Texture tex, Color color, float w, float h)
+        {
+            RectTransform icon = NewRect(parent, "Icon");
+            OnScene(Picture(icon, tex, color));
+            LayoutElement size = icon.gameObject.AddComponent<LayoutElement>();
+            size.preferredWidth = w;
+            size.preferredHeight = h;
         }
 
         private void FeedRow(Action<RectTransform> fill)
         {
-            RectTransform row = Row(killfeed, "Entry", killfeedItems.Count * 48, 46);
+            RectTransform row = Row(killfeed, "Entry", killfeedItems.Count * 54, 48);
             HorizontalLayoutGroup h = row.gameObject.AddComponent<HorizontalLayoutGroup>();
             h.childAlignment = TextAnchor.MiddleRight;
-            h.spacing = 14;
+            h.spacing = 12;
             h.childForceExpandWidth = h.childForceExpandHeight = false;
             fill(row);
-            killfeedItems.Add((row.gameObject, Time.time + 4f));
+            killfeedItems.Add((row.gameObject, Time.time + 5.0f));
         }
 
         private void FeedText(RectTransform row, string text, Color color)

@@ -17,7 +17,7 @@ namespace TacticalArena
         public string type;
         public string name;
         public float x, y, z, yaw, pitch;
-        public bool crouch, wallbang;
+        public bool crouch, wallbang, airborne;
         public int weapon, zone;
         public float inspect, damage;
         public float sx, sy, sz, ex, ey, ez;

@@ -19,6 +19,8 @@ namespace TacticalArena
         public float Health { get; set; } = 100f;
         public bool IsAlive { get; set; } = true;
         public bool HasLineOfSight { get; private set; }
+        public bool IsAirborne => cc != null && !cc.isGrounded;
+        public int ActiveWeapon => weaponIdx;
         public Action<Vector3> OnBotFired;
         public BotDifficulty Difficulty { get; private set; } = BotDifficulty.Medium;
 

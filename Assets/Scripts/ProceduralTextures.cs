@@ -304,5 +304,107 @@ namespace TacticalArena
             tex.Apply();
             return tex;
         }
+
+        /// <summary>CS2-style Headshot icon: clean circular target crosshair over a head silhouette.</summary>
+        public static Texture2D GenerateHeadshotIconTexture(int size = 64)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            float c = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y - c) / c;
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x - c) / c;
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float a = 0f;
+
+                    // Outer crosshair ring
+                    if (Mathf.Abs(r - 0.68f) < 0.09f) a = 1f;
+                    // 4 crosshair ticks extending past the ring
+                    if ((Mathf.Abs(nx) < 0.08f && Mathf.Abs(ny) > 0.44f && Mathf.Abs(ny) < 0.94f) ||
+                        (Mathf.Abs(ny) < 0.08f && Mathf.Abs(nx) > 0.44f && Mathf.Abs(nx) < 0.94f))
+                        a = 1f;
+                    // Center head/skull dot
+                    if (r < 0.30f) a = 1f;
+                    // Small jaw notch at bottom of skull
+                    if (Mathf.Abs(nx) < 0.16f && ny < -0.22f && ny > -0.44f) a = 1f;
+
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            tex.Apply();
+            return tex;
+        }
+
+        /// <summary>CS2-style Airborne (jump-shot) icon: upward jump figure + curved motion arcs.</summary>
+        public static Texture2D GenerateAirborneIconTexture(int size = 64)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            float c = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y - c) / c;
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x - c) / c;
+                    float a = 0f;
+
+                    // Double upward jump chevrons (clean, instantly readable at 36px)
+                    float d1 = Mathf.Abs((ny - 0.38f) + Mathf.Abs(nx) * 0.85f);
+                    float d2 = Mathf.Abs((ny + 0.02f) + Mathf.Abs(nx) * 0.85f);
+                    if ((d1 < 0.13f && Mathf.Abs(nx) < 0.68f) || (d2 < 0.13f && Mathf.Abs(nx) < 0.68f))
+                        a = 1f;
+
+                    // Small center vertical thrust stem + wings flare
+                    if (Mathf.Abs(nx) < 0.10f && ny > -0.78f && ny < 0.36f)
+                        a = 1f;
+
+                    // Ground line dash below to emphasize "in mid-air"
+                    if (ny < -0.72f && ny > -0.88f && Mathf.Abs(nx) < 0.72f)
+                        a = 0.85f;
+
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            tex.Apply();
+            return tex;
+        }
+
+        /// <summary>CS2-style Wallbang icon: bullet arrow piercing through a vertical wall block.</summary>
+        public static Texture2D GenerateWallbangIconTexture(int size = 64)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            float c = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y - c) / c;
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x - c) / c;
+                    float a = 0f;
+
+                    // Vertical wall slab in the middle
+                    if (Mathf.Abs(nx) < 0.16f && Mathf.Abs(ny) < 0.82f)
+                        a = 1f;
+                    // Cutout gap in wall where bullet pierces through
+                    if (Mathf.Abs(nx) < 0.18f && Mathf.Abs(ny) < 0.16f)
+                        a = 0f;
+                    // Bullet streak piercing left -> right
+                    if (Mathf.Abs(ny) < 0.09f && nx > -0.85f && nx < 0.62f)
+                        a = 1f;
+                    // Arrowhead tip on right
+                    if (nx >= 0.45f && nx < 0.88f && Mathf.Abs(ny) < (0.88f - nx) * 0.72f)
+                        a = 1f;
+
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            tex.Apply();
+            return tex;
+        }
     }
 }

@@ -409,10 +409,11 @@ def unwrap(obs, margin=0.004):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def bake_set(obs, name, out_dir, res=2048, highs=None):
+def bake_set(obs, name, out_dir, res=2048, highs=None, cage=0.006, ray=0.020):
     """Bake every material of `obs` into T_<name>_BaseColor / _Normal / _MS
     (R metallic, G ambient occlusion, A smoothness) and swap in one image material MAT_<name>.
-    highs: dense version of each object, same order; its surface is baked onto the light one."""
+    highs: dense version of each object, same order; its surface is baked onto the light one.
+    cage / ray: how far above the light surface the search starts, and its length; keep small between fingers. One value, or one per pair."""
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     try:
@@ -433,7 +434,7 @@ def bake_set(obs, name, out_dir, res=2048, highs=None):
     sc.render.bake.margin = 8
     if sc.world is None:
         sc.world = bpy.data.worlds.new("W")
-    mats = {m for o in obs for m in o.data.materials}
+    mats = {m for o in list(obs) + list(highs or []) for m in o.data.materials if m}
     target = None
     if highs:
         target = bpy.data.materials.new("BAKE_TARGET")
@@ -480,12 +481,13 @@ def bake_set(obs, name, out_dir, res=2048, highs=None):
             o.select_set(True)
         sc.render.bake.use_clear = True
         if highs:
-            for hi, lo in zip(highs, obs):
+            for i, (hi, lo) in enumerate(zip(highs, obs)):
                 bpy.ops.object.select_all(action="DESELECT")
                 hi.select_set(True)
                 lo.select_set(True)
                 bpy.context.view_layer.objects.active = lo
-                bpy.ops.object.bake(type=kind, use_selected_to_active=True, use_cage=True, cage_extrusion=0.006, max_ray_distance=0.020)
+                bpy.ops.object.bake(type=kind, use_selected_to_active=True, use_cage=True, cage_extrusion=cage[i] if isinstance(cage, (list, tuple)) else cage,
+                                    max_ray_distance=ray[i] if isinstance(ray, (list, tuple)) else ray)
                 sc.render.bake.use_clear = False
         else:
             bpy.context.view_layer.objects.active = obs[0]

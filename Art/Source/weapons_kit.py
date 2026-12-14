@@ -459,64 +459,200 @@ def ak47(M):
     return body, [mag, bolt]
 
 
-def deagle(M):
-    R = K.ring
-    s = K.Part()
-    # Slide with the triangular barrel shroud: cross-section (x, y) lofted along z
-    half = [(0.0155, 0.000), (0.0175, 0.004), (0.0175, 0.030), (0.0155, 0.036), (0.0085, 0.054), (0.0060, 0.057)]
-    sec = half + [(-x, y) for x, y in reversed(half)]
+def deagle_mats(M):
+    k = K.material
+    M["dg"] = k("D_Gunmetal", (0.125, 0.128, 0.135), 0.38, 0.95, (0.092, 0.094, 0.100), 60, bump=0.10, bump_scale=1100, grain=(1, 0.06, 1),
+                wear=(0.50, 0.50, 0.50), wear_amount=0.85, wear_radius=0.0010, rounded=0.0008, scratch=0.45)
+    M["dgdark"] = k("D_DarkSteel", (0.060, 0.061, 0.065), 0.46, 0.92, (0.042, 0.043, 0.046), 70, bump=0.12, bump_scale=1300,
+                    wear=(0.42, 0.42, 0.42), wear_amount=0.8, wear_radius=0.0009, rounded=0.0006, scratch=0.35)
+    M["dgbright"] = k("D_BareSteel", (0.275, 0.275, 0.282), 0.33, 1.0, (0.235, 0.235, 0.242), 60, bump=0.05, bump_scale=1400,
+                      wear=(0.60, 0.60, 0.60), wear_amount=0.6, wear_radius=0.001, rounded=0.0006, scratch=0.4)
+    M["dgrub"] = k("D_Rubber", (0.034, 0.035, 0.037), 0.74, 0, (0.026, 0.027, 0.028), 60, bump=0.35, bump_scale=1400,
+                   wear=(0.085, 0.085, 0.085), wear_amount=0.5, wear_radius=0.0016, rounded=0.0010)
+    M["dgstip"] = k("D_Stipple", (0.030, 0.031, 0.033), 0.82, 0, (0.046, 0.047, 0.049), 620, bump=1.0, bump_scale=620,
+                    wear=(0.090, 0.090, 0.090), wear_amount=0.5, wear_radius=0.0014, rounded=0.0008)
+    M["dgsight"] = k("D_Sight", (0.016, 0.016, 0.017), 0.80, 0.3, None, 200, bump=0.1, bump_scale=1500,
+                     wear=(0.20, 0.20, 0.20), wear_amount=0.4, wear_radius=0.0006, rounded=0.0005)
+    return M
 
-    def slab(z, k=1.0):
-        return [(x * k, 0.026 + (y - 0.026) * k, z) for x, y in sec]
-    s.loft(M["chrome"], [slab(-0.083, 0.93), slab(-0.0805), slab(0.170), slab(0.1735, 0.95)])
-    for i in range(9):                                      # rear serrations
-        for sd in (-1, 1):
-            s.box(M["dark"], (sd * 0.0173, 0.017, -0.073 + i * 0.0052), (0.0016, 0.024, 0.0020), (0, 0, 0))
-    s.box(M["dark"], (0.0105, 0.041, 0.040), (0.013, 0.014, 0.050), (0, 0, 21), bevel=0.002)      # ejection port
-    for i in range(12):                                     # ribbed top rail
-        s.box(M["chrome"], (0, 0.0585, -0.030 + i * 0.0150), (0.0115, 0.0045, 0.0090), bevel=0.0010)
-    s.side(M["polymer"], [(0.150, 0.060), (0.166, 0.060), (0.166, 0.072), (0.162, 0.072)], 0.0018, bevel=0.0004, seg=1)
-    for sd in (-1, 1):
-        s.box(M["polymer"], (sd * 0.0075, 0.0635, -0.066), (0.0085, 0.011, 0.010), bevel=0.001)
-    s.cyl(M["chrome"], (0, 0.026, 0.168), (0, 0.026, 0.1765), 0.0115, seg=24, chamfer=0.0012)
-    s.cyl(M["dark"], (0, 0.026, 0.160), (0, 0.026, 0.1769), 0.0066, seg=20)
-    slide = s.to_object("SlideGroup")
+
+def deagle(M):
+    """Heavy .50 pistol: fixed triangular barrel, short slide. Grip size is what hands.py solved the fingers on: keep it."""
+    R = K.ring
+    deagle_mats(M)
+    G, D, B = M["dg"], M["dgdark"], M["dgbright"]
+    cy = 0.0300                                             # bore axis
+
+    def sec(half):
+        pts = half + [(-x, y) for x, y in reversed(half)]
+        return lambda z, k=1.0: [(x * k, 0.028 + (y - 0.028) * k, z) for x, y in pts]
+    parts = []
+
+    # --- fixed barrel: flat rib, bevelled flanks, two scope slots, recessed bore
+    bar = sec([(0.0150, 0.0000), (0.0170, 0.0026), (0.0172, 0.0285), (0.0164, 0.0315), (0.0080, 0.0520), (0.0070, 0.0545), (0.0062, 0.0572)])
+    b = K.Part()
+    b.loft(G, [bar(0.0550, 0.94), bar(0.0565), bar(0.1745), bar(0.1760, 0.985), bar(0.1770, 0.95)])
+    barrel = b.to_object("barrel", smooth=24)
+    cuts = []
+    for z in (0.0820, 0.1180):
+        c = K.Part()
+        c.box(D, (0, 0.0575, z), (0.040, 0.0076, 0.0056), bevel=0.0006, seg=1)
+        cuts.append(c.to_object("cut"))
+    c = K.Part()                                            # crown and bore
+    c.tube(B, [(0, cy, z) for z in (0.1800, 0.1768, 0.1752, 0.1748)], [0.0112, 0.0108, 0.0092, 0.0068], 44)
+    cuts.append(c.to_object("cut"))
+    c = K.Part()
+    c.tube(M["dark"], [(0, cy, 0.1780), (0, cy, 0.1400)], 0.0066, 36)
+    cuts.append(c.to_object("cut"))
+    parts.append(carve(barrel, *cuts))
 
     b = K.Part()
-    b.side(M["chrome"], [(-0.082, -0.001), (-0.088, -0.010), (-0.074, -0.024), (-0.020, -0.032), (0.028, -0.030),
-                         (0.040, -0.024), (0.168, -0.024), (0.172, -0.018), (0.172, -0.001)], 0.0150, bevel=0.0022)
-    b.box(M["chrome"], (0, -0.0245, 0.110), (0.020, 0.008, 0.090), bevel=0.002)
-    # Trigger guard with squared front, trigger
-    b.tube(M["chrome"], [(0, -0.030, 0.032), (0, -0.046, 0.033), (0, -0.060, 0.0315), (0, -0.0660, 0.022), (0, -0.0665, 0.000),
-                         (0, -0.0640, -0.018), (0, -0.054, -0.030)], 0.0037, 12)
-    b.tube(M["blued"], [(0, -0.028, 0.002), (0, -0.040, 0.0035), (0, -0.050, 0.0010), (0, -0.0565, 0.0045)],
-           [0.0045, 0.0042, 0.0036, 0.0025], 12)
-    # Grip
-    grip = ((-0.020, -0.051, 0.0150, 0.0300), (-0.034, -0.0555, 0.0165, 0.0275), (-0.060, -0.0635, 0.0178, 0.0272),
-            (-0.095, -0.0735, 0.0180, 0.0278), (-0.128, -0.0825, 0.0182, 0.0290), (-0.150, -0.0885, 0.0178, 0.0295))
-    b.loft(M["polymer"], [R((0, y, z), w, h, tilt=-14, p=2.9, plane="yup") for y, z, w, h in grip])
-    for sd in (-1, 1):                                      # grip panel ribs and screw
-        for i in range(8):
-            y = -0.052 - i * 0.0105
-            z = -0.0615 - i * 0.0030
-            b.box(M["polymer"], (sd * 0.0178, y, z), (0.0030, 0.0036, 0.034), (-14, 0, 0), bevel=0.001)
-        b.cyl(M["steel"], (sd * 0.0165, -0.140, -0.086), (sd * 0.0190, -0.140, -0.086), 0.0035, seg=12)
-        b.box(M["blued"], (sd * 0.0165, -0.004, -0.060), (0.004, 0.009, 0.020), (6, 0, 0), bevel=0.0012)   # safety
-    b.cyl(M["blued"], (-0.0150, -0.046, -0.032), (-0.0195, -0.046, -0.032), 0.0045, seg=14, chamfer=0.0006)
-    body = b.to_object("SM_Deagle")
+    # bare steel chamber in the ejection port, with the barrel lug below it
+    b.tube(B, [(0, cy, z) for z in (-0.0085, -0.0070, 0.0200, 0.0215, 0.0235, 0.0250, 0.0600)], [0.0128, 0.0142, 0.0142, 0.0134, 0.0134, 0.0146, 0.0146], 44)
+    b.tube(M["dark"], [(0, cy, -0.0080), (0, cy, -0.0088)], [0.0076, 0.0070], 20)
+    b.side(G, [(-0.0060, -0.002), (-0.0060, 0.0200), (0.0560, 0.0200), (0.0560, -0.002)], 0.0132, bevel=0.0010, seg=1)
+    # front sight: ramped blade on a base
+    b.side(M["dgsight"], [(0.1400, 0.0568), (0.1400, 0.0590), (0.1715, 0.0590), (0.1730, 0.0568)], 0.0046, bevel=0.0006, seg=1)
+    b.side(M["dgsight"], [(0.1430, 0.0580), (0.1480, 0.0615), (0.1640, 0.0705), (0.1672, 0.0705), (0.1690, 0.0580)], 0.0017, bevel=0.0004, seg=1)
+    parts.append(b.to_object("chamber", smooth=34))
 
+    # --- frame with dust cover
+    f = K.Part()
+    f.side(G, [(-0.0800, -0.0010), (-0.0890, -0.0040), (-0.0900, -0.0110), (-0.0760, -0.0250), (-0.0200, -0.0320), (0.0280, -0.0310), (0.0400, -0.0270),
+               (0.0480, -0.0170), (0.1715, -0.0170), (0.1745, -0.0140), (0.1745, -0.0010)], 0.0155, bevel=0.0022, seg=4)
+    # beavertail, curved over the hand
+    tail = spline([(-0.0640, -0.0120), (-0.0800, -0.0090), (-0.0930, -0.0074), (-0.1035, -0.0088), (-0.1085, -0.0112)], 4)
+    n = len(tail) - 1
+    rings = []
+    for i, (z, y) in enumerate(tail):
+        t = i / n
+        rings.append(R((0, y, z), 0.0150 - 0.0055 * t ** 2 - (0.0025 if i == n else 0), 0.0070 - 0.0042 * t - (0.0012 if i == n else 0), tilt=-18 * t, p=3.0, n=32))
+    f.loft(G, rings)
+    # Picatinny rail: neck and separate teeth
+    f.box(G, (0, -0.0185, 0.1095), (0.0150, 0.0060, 0.1250), bevel=0.0008, seg=1)
+    tooth = [(0.0078, -0.0175), (0.0106, -0.0200), (0.0106, -0.0222), (0.0082, -0.0250)]
+    tooth = tooth + [(-x, y) for x, y in reversed(tooth)]
+    for i in range(12):
+        z = 0.0515 + i * 0.0105
+        f.loft(G, [[(x * k, -0.0212 + (y + 0.0212) * k, zz) for x, y in tooth] for zz, k in ((z, 0.94), (z + 0.0005, 1), (z + 0.0049, 1), (z + 0.0054, 0.94))])
+    # squared trigger guard with a ribbed front
+    gp = [(0.0330, -0.0270), (0.0338, -0.0360), (0.0345, -0.0600), (0.0342, -0.0625), (0.0332, -0.0648), (0.0315, -0.0664), (0.0292, -0.0675), (0.0240, -0.0680)] + \
+        spline([(0.0000, -0.0680), (-0.0140, -0.0655), (-0.0250, -0.0590), (-0.0320, -0.0500), (-0.0390, -0.0430)], 5)
+    ribbon(f, G, gp, [0.0058] + [0.0055] * 7 + [0.0052] * (len(gp) - 8), 0.0042)
+    for i in range(6):
+        f.box(G, (0, -0.0400 - i * 0.0036, 0.0364 + i * 0.0001), (0.0096, 0.0017, 0.0012), bevel=0.0004, seg=1)
+    tp = spline([(0.0010, -0.0280), (0.0035, -0.0380), (0.0010, -0.0480), (0.0050, -0.0575)], 5)
+    ribbon(f, D, tp, [0.0042 - 0.0008 * i / (len(tp) - 1) for i in range(len(tp))], [0.0078 - 0.0048 * i / (len(tp) - 1) for i in range(len(tp))])
+    for s in (-1, 1):                                       # frame pins
+        for z, y, r in ((0.0020, -0.0225, 0.0024), (-0.0520, -0.0150, 0.0027), (-0.0680, -0.0115, 0.0020)):
+            f.tube(D, [(s * 0.0150, y, z), (s * 0.0158, y, z), (s * 0.0161, y, z)], [r, r, r * 0.8], 14)
+    # left side: takedown latch, slide release
+    f.tube(D, [(-0.0150, -0.0095, 0.0405), (-0.0176, -0.0095, 0.0405), (-0.0182, -0.0095, 0.0405)], [0.0056, 0.0056, 0.0046], 22)
+    f.side(D, [(0.0380, -0.0100), (0.0385, -0.0215), (0.0405, -0.0235), (0.0430, -0.0215), (0.0435, -0.0100)], 0.0013, x=-0.0168, bevel=0.0005, seg=1)
+    f.side(D, [(-0.0330, -0.0070), (-0.0330, -0.0120), (-0.0290, -0.0135), (-0.0120, -0.0130), (0.0160, -0.0118), (0.0200, -0.0090), (0.0160, -0.0062), (-0.0120, -0.0050), (-0.0200, -0.0040)],
+           0.0011, x=-0.0164, bevel=0.0005, seg=1)
+    f.box(D, (-0.0185, -0.0092, -0.0255), (0.0046, 0.0066, 0.0130), bevel=0.0010, seg=2)
+    for i in range(5):
+        f.box(D, (-0.0208, -0.0092, -0.0303 + i * 0.0024), (0.0012, 0.0062, 0.0011), bevel=0.0003, seg=1)
+    f.tube(D, [(-0.0160, -0.0090, 0.0130), (-0.0180, -0.0090, 0.0130), (-0.0184, -0.0090, 0.0130)], [0.0034, 0.0034, 0.0026], 16)
+    # magazine release with a guard ring
+    f.tube(G, [(-0.0135, -0.0420, -0.0345), (-0.0172, -0.0420, -0.0345), (-0.0177, -0.0420, -0.0345)], [0.0064, 0.0064, 0.0056], 22)
+    f.tube(D, [(-0.0160, -0.0420, -0.0345), (-0.0196, -0.0420, -0.0345), (-0.0201, -0.0420, -0.0345)], [0.0044, 0.0044, 0.0036], 18)
+    parts.append(f.to_object("frame", smooth=34))
+
+    # --- wraparound rubber grip
     g = K.Part()
-    g.loft(M["blued"], [R((0, y, z), 0.0112, 0.0215, tilt=-14, p=4, plane="yup") for y, z in
-                        ((-0.030, -0.0545), (-0.152, -0.0890))])
-    g.loft(M["polymer"], [R((0, y, z), w, h, tilt=-14, p=3.2, plane="yup") for y, z, w, h in
-                          ((-0.1515, -0.0888, 0.0180, 0.0300), (-0.1575, -0.0905, 0.0185, 0.0310), (-0.1620, -0.0917, 0.0170, 0.0295))])
-    mag = g.to_object("MagGroup")
+    shape = ((-0.0200, -0.0510, 0.0150, 0.0300), (-0.0270, -0.0532, 0.0158, 0.0285), (-0.0340, -0.0555, 0.0165, 0.0275), (-0.0470, -0.0595, 0.0172, 0.0272), (-0.0600, -0.0635, 0.0177, 0.0272),
+             (-0.0780, -0.0687, 0.0179, 0.0274), (-0.0950, -0.0735, 0.0180, 0.0278), (-0.1120, -0.0781, 0.0181, 0.0284), (-0.1280, -0.0825, 0.0182, 0.0290), (-0.1440, -0.0868, 0.0179, 0.0294))
+    g.loft(M["dgrub"], [R((0, y, z), w, h, tilt=-14, p=2.9, plane="yup", n=48) for y, z, w, h in shape])
+    g.loft(G, [R((0, y, z), w, h, tilt=-14, p=2.9, plane="yup", n=48) for y, z, w, h in                              # steel heel
+               ((-0.1425, -0.0864, 0.0168, 0.0285), (-0.1440, -0.0868, 0.0183, 0.0299), (-0.1500, -0.0884, 0.0183, 0.0300), (-0.1512, -0.0888, 0.0172, 0.0290))])
+    g.loft(M["dark"], [R((0, y, z), 0.0122, 0.0228, tilt=-14, p=4, plane="yup", n=24) for y, z in ((-0.1490, -0.0882), (-0.1520, -0.0890))])
+    a = math.radians(14)
 
+    def zax(y):                                            # grip centre line
+        return -0.0555 + (y + 0.034) * 0.287
+    for s in (-1, 1):                                       # stippled side panels
+        rows = []
+        for y, ha, hb, d in ((-0.0520, 0.0120, 0.0100, -0.0012), (-0.0535, 0.0135, 0.0120, 0.0009), (-0.0700, 0.0165, 0.0160, 0.0011), (-0.0950, 0.0172, 0.0168, 0.0011),
+                             (-0.1200, 0.0178, 0.0174, 0.0010), (-0.1330, 0.0160, 0.0150, 0.0009), (-0.1345, 0.0145, 0.0135, -0.0012)):
+            w = 0.0172 if y > -0.06 else 0.0179
+            row = []
+            for u, e in ((-1.0, -0.0030), (-0.94, 0.0), (-0.5, 1.0), (0.0, 1.15), (0.5, 1.0), (0.94, 0.0), (1.0, -0.0030)):
+                o = u * (ha if u > 0 else hb)
+                x = w * (1 - (abs(o) / 0.0275) ** 2.9) ** (1 / 2.9) + d + (e if e < 0 else 0)
+                row.append((s * x, y - o * math.sin(a), zax(y) + o * math.cos(a)))
+            # close the strip on the inside
+            rows.append(row + [(s * 0.010, p[1], p[2]) for p in (row[-1], row[0])])
+        g.loft(M["dgstip"], rows)
+        g.tube(D, [(s * 0.0170, -0.1385, zax(-0.1385)), (s * 0.0187, -0.1385, zax(-0.1385)), (s * 0.0190, -0.1385, zax(-0.1385))], [0.0038, 0.0038, 0.0030], 16)
+        g.box(M["dark"], (s * 0.0190, -0.1385, zax(-0.1385)), (0.0004, 0.0010, 0.0056), (30, 0, 0))
+    for i in range(13):                                     # ribbed backstrap
+        y = -0.0560 - i * 0.0063
+        z = zax(y) - 0.0260 - 0.0016 * max(0.0, (-y - 0.06) / 0.085)
+        g.box(M["dgrub"], (0, y + 0.0070, z + 0.0002), (0.0140, 0.0026, 0.0016), (-14, 0, 0), bevel=0.0006, seg=1)
+    parts.append(g.to_object("grip", smooth=40))
+    body = K.join(parts, "SM_Deagle")
+
+    # --- short slide: angled serrations, arms reaching along the chamber
+    sl = sec([(0.0155, 0.0000), (0.0174, 0.0024), (0.0177, 0.0290), (0.0168, 0.0320), (0.0102, 0.0500), (0.0086, 0.0550), (0.0070, 0.0566)])
+    s = K.Part()
+    s.loft(G, [sl(-0.0835, 0.93), sl(-0.0825, 0.975), sl(-0.0808), sl(-0.0125), sl(-0.0112, 0.975)])
+    block = s.to_object("block", smooth=24)
+    cuts = []
+    for sd in (-1, 1):
+        for i in range(9):
+            c = K.Part()
+            c.box(D, (sd * 0.0183, 0.0185, -0.0545 + i * 0.0046), (0.0034, 0.0250, 0.0034), (14, 45, 0))
+            cuts.append(c.to_object("cut"))
+    c = K.Part()                                            # channel the hammer swings in
+    c.box(M["dark"], (0, 0.0130, -0.0830), (0.0094, 0.0300, 0.0120), bevel=0.0008, seg=1)
+    cuts.append(c.to_object("cut"))
+    sparts = [carve(block, *cuts)]
+    s = K.Part()
+    for sd in (-1, 1):
+        s.side(G, [(-0.0140, 0.0004), (-0.0140, 0.0240), (-0.0070, 0.0190), (0.0440, 0.0165), (0.0530, 0.0100), (0.0530, 0.0004)], 0.0019, x=sd * 0.0157, bevel=0.0008, seg=2)
+        # thumb safety: hub, lever, serrated pad
+        s.tube(D, [(sd * 0.0170, 0.0120, -0.0705), (sd * 0.0196, 0.0120, -0.0705), (sd * 0.0203, 0.0120, -0.0705)], [0.0056, 0.0056, 0.0046], 22)
+        s.side(D, [(-0.0735, 0.0150), (-0.0660, 0.0160), (-0.0520, 0.0125), (-0.0490, 0.0090), (-0.0520, 0.0062), (-0.0680, 0.0078), (-0.0740, 0.0090)], 0.0013, x=sd * 0.0193, bevel=0.0005, seg=1)
+        for i in range(5):
+            s.box(D, (sd * 0.0208, 0.0096, -0.0605 + i * 0.0022), (0.0015, 0.0052, 0.0011), bevel=0.0003, seg=1)
+    # bolt face with extractor
+    s.tube(B, [(0, cy, -0.0130), (0, cy, -0.0100), (0, cy, -0.0092)], [0.0118, 0.0118, 0.0108], 24)
+    s.box(B, (0.0117, cy + 0.0030, -0.0230), (0.0098, 0.0052, 0.0260), bevel=0.0010, seg=1)
+    # rear sight: dovetailed base, trapezoid notch
+    s.side(M["dgsight"], [(-0.0755, 0.0555), (-0.0745, 0.0602), (-0.0610, 0.0602), (-0.0585, 0.0555)], 0.0104, bevel=0.0007, seg=1)
+    for sd in (-1, 1):
+        pts = [(sd * 0.0021, 0.0590), (sd * 0.0034, 0.0692), (sd * 0.0078, 0.0692), (sd * 0.0102, 0.0590)]
+        s.loft(M["dgsight"], [[(x, y - dy * (y > 0.06), z) for x, y in pts] for z, dy in ((-0.0742, 0.0006), (-0.0738, 0), (-0.0690, 0), (-0.0630, 0.0050))])
+    sparts.append(s.to_object("slidebits", smooth=34))
+    slide = K.join(sparts, "SlideGroup")
+
+    # --- magazine
+    g = K.Part()
+    g.loft(D, [R((0, y, z), w, h, tilt=-14, p=4.5, plane="yup", n=24) for y, z, w, h in
+               ((-0.0290, -0.0542, 0.0090, 0.0205), (-0.0360, -0.0562, 0.0112, 0.0215), (-0.1530, -0.0892, 0.0112, 0.0215))])
+    g.box(B, (0, -0.0285, -0.0541), (0.0110, 0.0030, 0.0350), (-14, 0, 0), bevel=0.0008, seg=1)                       # follower
+    for sd in (-1, 1):
+        g.box(D, (sd * 0.0078, -0.0285, -0.0570), (0.0028, 0.0070, 0.0320), (-14, 0, sd * 16), bevel=0.0007, seg=1)
+        for i in range(6):                                  # witness holes
+            y = -0.0620 - i * 0.0130
+            g.cyl(M["dark"], (sd * 0.0105, y, zax(y) - 0.0110), (sd * 0.01135, y, zax(y) - 0.0110), 0.0017, seg=12)
+    g.loft(D, [R((0, y, z), w, h, tilt=-14, p=3.0, plane="yup", n=48) for y, z, w, h in
+               ((-0.1518, -0.0889, 0.0170, 0.0288), (-0.1526, -0.0891, 0.0181, 0.0299), (-0.1595, -0.0911, 0.0183, 0.0302), (-0.1615, -0.0916, 0.0172, 0.0290))])
+    mag = g.to_object("MagGroup", smooth=34)
+
+    # --- spur hammer; the game turns it about this pivot
     piv = (0, 0.004, -0.083)
     h = K.Part()
-    h.side(M["blued"], [(-0.079, -0.002), (-0.087, -0.002), (-0.0915, 0.016), (-0.1010, 0.024), (-0.0985, 0.030), (-0.0860, 0.027),
-                        (-0.0800, 0.014)], 0.0038, bevel=0.0010)
-    ham = h.to_object("Hammer", pivot=piv)
+    hp = spline([(-0.0790, -0.0020), (-0.0785, 0.0120), (-0.0835, 0.0235), (-0.0900, 0.0275), (-0.1005, 0.0292)], 4)
+    hb = spline([(-0.1025, 0.0262), (-0.0950, 0.0222), (-0.0905, 0.0150), (-0.0880, 0.0060), (-0.0870, -0.0020)], 4)
+    h.side(D, hp + hb, 0.0037, bevel=0.0007, seg=2)
+    for i in range(5):                                      # spur serrations
+        t = i / 4
+        h.box(D, (0, 0.0285 + 0.0011 * t, -0.0915 - 0.0090 * t), (0.0076, 0.0014, 0.0011), (-8, 0, 0), bevel=0.0003, seg=1)
+    h.cyl(B, (-0.0041, 0.0040, -0.0830), (0.0041, 0.0040, -0.0830), 0.0030, seg=16, chamfer=0.0004)
+    ham = h.to_object("Hammer", pivot=piv, smooth=34)
     return body, [slide, mag, ham]
 
 
@@ -595,12 +731,12 @@ def main():
             for n2, (b2, k2) in out.items():
                 for o in [b2] + k2:
                     o.hide_render = n2 != name
-            K.unwrap([body] + kids, *((0.0015,) if name == "AK47" else ()))
-            if name == "AK47":                              # moving parts apart: no baked shadow where they leave
+            K.unwrap([body] + kids, *((0.0015,) if name != "Karambit" else ()))
+            if name != "Karambit":                          # moving parts apart: no baked shadow where they leave
                 for i, o in enumerate(kids):
                     o.location.x += 2.0 * (i + 1)
             K.bake_set([body] + kids, name, TEX, RES)
-            if name == "AK47":
+            if name != "Karambit":
                 for i, o in enumerate(kids):
                     o.location.x -= 2.0 * (i + 1)
                 bpy.context.view_layer.update()
@@ -628,6 +764,11 @@ def main():
                 K.preview(f"{prev}/w_{name}_rec.png", (0.34, 0.20, -0.10), (0, 0.0, 0.03), lens=50)
                 K.preview(f"{prev}/w_{name}_front.png", (0.30, 0.16, 0.80), (0, 0.02, 0.50), lens=50)
                 K.preview(f"{prev}/w_{name}_sight.png", (-0.05, 0.20, -0.12), (0, 0.04, 0.10), lens=60)
+            if name == "Deagle":
+                K.preview(f"{prev}/w_{name}_left.png", (-0.48, 0.03, 0.03), t, res=(1600, 1000), lens=48)
+                K.preview(f"{prev}/w_{name}_right.png", (0.48, 0.03, 0.03), t, res=(1600, 1000), lens=48)
+                K.preview(f"{prev}/w_{name}_rear.png", (-0.14, 0.15, -0.27), (0, 0.01, 0.0), lens=55)
+                K.preview(f"{prev}/w_{name}_front.png", (0.16, 0.10, 0.36), (0, 0.01, 0.10), lens=55)
     for n2, (b2, k2) in out.items():
         for o in [b2] + k2:
             o.hide_render = False

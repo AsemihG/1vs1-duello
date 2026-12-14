@@ -172,16 +172,13 @@ namespace TacticalArena
             akLeftHand = HumanCharacter.BuildFpArm("AK_L", 1f);
             akLeftHand.SetParent(akRig.transform, false);
 
-            // 1: Desert Eagle (CS2 Mint-Cyan & Gold accent) + two-handed grip
+            // 1: Desert Eagle (own PBR material: worn gunmetal and rubber) + two-handed grip
             deagleRig = new GameObject("Deagle_Rig");
             deagleRig.transform.SetParent(viewmodelRoot, false);
             deagleRig.transform.localPosition = DeagleHip;
             deagleRig.transform.localRotation = Quaternion.Euler(DeagleBaseRot);
             GameObject dModel = HumanCharacter.BuildDeagle(1.05f, out deagleSlide, out deagleMag, out deagleHammer);
             dModel.transform.SetParent(deagleRig.transform, false);
-            ApplyWeaponMaterial(dModel, ProceduralTextures.CreateUrpLitMaterial(Color.white, ProceduralTextures.GenerateDeagleMintTexture(128), null, 0.62f, 0.35f, Vector2.one));
-            if (deagleHammer != null)
-                ApplyWeaponMaterial(deagleHammer.gameObject, ProceduralTextures.CreateUrpLitMaterial(new Color(0.86f, 0.66f, 0.24f), null, null, 0.80f, 0.85f, Vector2.one));
             HumanCharacter.BuildFpArm("DG_R", 1.05f).SetParent(deagleRig.transform, false);
             deagleLeftHand = HumanCharacter.BuildFpArm("DG_L", 1.05f);
             deagleLeftHand.SetParent(deagleRig.transform, false);

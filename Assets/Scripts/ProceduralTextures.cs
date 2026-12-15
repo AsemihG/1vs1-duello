@@ -207,6 +207,38 @@ namespace TacticalArena
             return tex;
         }
 
+        public static Texture2D GenerateKarambitBlackLaminateTexture(int size = 128)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Repeat;
+            Color bladeBlack = new Color(0.08f, 0.09f, 0.11f);
+            Color bladeSteel = new Color(0.18f, 0.20f, 0.23f);
+            Color edgeHone = new Color(0.36f, 0.38f, 0.42f);
+            Color lamDark = new Color(0.09f, 0.09f, 0.10f);
+            Color lamAsh = new Color(0.26f, 0.22f, 0.19f);
+
+            for (int y = 0; y < size; y++)
+            {
+                float v = y / (float)(size - 1);
+                for (int x = 0; x < size; x++)
+                {
+                    float u = x / (float)(size - 1);
+                    float patina = Mathf.PerlinNoise(u * 10f + 1.5f, v * 10f + 4.2f);
+                    float grain = Mathf.PerlinNoise(u * 24f, v * 6f);
+                    // Subtle Black Laminate layered wood/G10 banding blended with blackened steel patina
+                    float bands = Mathf.Sin((u * 18f + v * 12f + patina * 3.5f) * Mathf.PI) * 0.5f + 0.5f;
+                    Color steel = Color.Lerp(bladeBlack, bladeSteel, patina * 0.85f);
+                    Color lam = Color.Lerp(lamDark, lamAsh, bands * 0.72f + grain * 0.20f);
+                    Color c = Color.Lerp(lam, steel, Mathf.SmoothStep(0.32f, 0.62f, u));
+                    if (v > 0.84f && u > 0.45f)
+                        c = Color.Lerp(c, edgeHone, Mathf.Clamp01((v - 0.84f) / 0.16f) * 0.65f);
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            return tex;
+        }
+
         public static Texture2D GenerateDeagleMintTexture(int size = 128)
         {
             Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);

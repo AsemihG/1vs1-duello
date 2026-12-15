@@ -199,6 +199,7 @@ namespace TacticalArena
             GameObject kModel = HumanCharacter.BuildKarambit(1.08f);
             kModel.transform.SetParent(karambitPivot, false);
             kModel.transform.localPosition = new Vector3(0f, 0f, 0.02f);
+            ApplyWeaponMaterial(kModel, ProceduralTextures.CreateUrpLitMaterial(Color.white, ProceduralTextures.GenerateKarambitBlackLaminateTexture(128), null, 0.62f, 0.76f, Vector2.one));
             karambitHand = HumanCharacter.BuildFpArm("KN_R", 1.05f);
             karambitHand.SetParent(karambitGrip, false);
             karambitRig.SetActive(false);

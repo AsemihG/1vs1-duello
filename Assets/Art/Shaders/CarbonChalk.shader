@@ -103,8 +103,11 @@ Shader "TacticalArena/CarbonChalk"
                 float _RedGlowBoost;
             CBUFFER_END
 
-            // Driven globally by ArenaLightingController (1 = normal night/day, ~0.16 = blackout).
+            // Driven globally by ArenaLightingController:
+            // _CarbonChalkBlackout: 0 = normal night/day, 1 = full power cut (pitch-dark void).
+            // _CarbonChalkEdgeScale: 1 = normal, 0 = power cut.
             float _CarbonChalkEdgeScale;
+            float _CarbonChalkBlackout;
 
             struct Attributes
             {
@@ -185,6 +188,7 @@ Shader "TacticalArena/CarbonChalk"
 
                 float3 V = normalize(GetWorldSpaceViewDir(IN.positionWS));
                 float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
+                half blackout = saturate((half)_CarbonChalkBlackout);
 
                 // Main directional light (moonlight or sun)
                 Light mainLight = GetMainLight(shadowCoord);
@@ -193,9 +197,10 @@ Shader "TacticalArena/CarbonChalk"
                 half mainStep = SteppedToon(mainNdotL * mainAtten);
                 half3 mainContrib = mainLight.color * mainStep;
 
-                // Additional lights (flashlights, floodlights, flares, wall lamps, beacons, muzzle)
+                // Additional lights (flashlights, floodlights, flares, wall lamps, beacons, muzzle, NVG IR)
                 half3 addContrib = half3(0, 0, 0);
                 half3 specContrib = half3(0, 0, 0);
+                half dynPresence = 0.0h;
 
                 #if defined(_ADDITIONAL_LIGHTS)
                     InputData inputData = (InputData)0;
@@ -208,20 +213,25 @@ Shader "TacticalArena/CarbonChalk"
                         half atten = light.distanceAttenuation * light.shadowAttenuation;
                         half ndl = saturate(dot(N, light.direction));
                         half rawPower = ndl * atten;
-                        // Graphic stepped pools with rich smooth edge for flashlight/flare falloff
-                        half stepped = smoothstep(0.015h, 0.22h, rawPower) * 0.55h + saturate(rawPower * 1.15h) * 0.45h;
+                        // Graphic stepped pools with rich smooth edge for flashlight/flare/NVG falloff
+                        half stepped = smoothstep(0.012h, 0.20h, rawPower) * 0.55h + saturate(rawPower * 1.25h) * 0.45h;
                         addContrib += light.color * stepped;
+                        // Edge reveal also responds to grazing flashlight angles on corners/rims
+                        half lightLum = dot(light.color, half3(0.299h, 0.587h, 0.114h));
+                        dynPresence += lightLum * atten * (0.28h + 0.72h * ndl);
 
                         if (_SpecStrength > 0.01)
                         {
                             float3 H = normalize(light.direction + V);
                             half sp = pow(saturate(dot(N, H)), 28.0h);
-                            specContrib += light.color * smoothstep(0.35h, 0.55h, sp) * atten * _SpecStrength;
+                            specContrib += light.color * smoothstep(0.32h, 0.52h, sp) * atten * _SpecStrength;
                         }
                     LIGHT_LOOP_END
                 #endif
 
-                half3 ambient = SampleSH(N) * _AmbientFloor;
+                // True blackout plunges unlit surfaces into obsidian ink — flashlight/flare/NVG becomes mandatory!
+                half worldDim = blackout * (half)_EdgeDimInBlackout;
+                half3 ambient = SampleSH(N) * _AmbientFloor * lerp(1.0h, 0.02h, worldDim);
                 half3 totalLight = ambient + mainContrib + addContrib;
                 half lightLuma = dot(totalLight, half3(0.299h, 0.587h, 0.114h));
                 half dynLuma = dot(addContrib, half3(0.299h, 0.587h, 0.114h));
@@ -231,34 +241,42 @@ Shader "TacticalArena/CarbonChalk"
                 half hatchZone = smoothstep(0.03h, 0.18h, lightLuma) * (1.0h - smoothstep(0.32h, 0.65h, lightLuma));
                 half hatchMask = lerp(1.0h, hatch, _HatchStrength * hatchZone);
 
-                half3 litColor = max(albedo * totalLight, albedo * _ShadowColor.rgb * (0.6h + _AmbientFloor)) * hatchMask;
+                // No self-illuminating brown/grey crates in total darkness: shadow floor drops to near-zero in blackout.
+                half shadowFloor = lerp(0.24h, 0.004h, worldDim);
+                half3 litColor = max(albedo * totalLight, albedo * _ShadowColor.rgb * shadowFloor) * hatchMask;
                 litColor += specContrib * (0.25h + albedo);
 
                 // Crisp 3D geometric edge chalk/ink contour lines via screen-space normal derivatives
                 float3 dNx = ddx(geoN);
                 float3 dNy = ddy(geoN);
                 float normalEdge = sqrt(dot(dNx, dNx) + dot(dNy, dNy));
-                // Smoothstep avoids speckled 1px noise on distant thin bevels while keeping 90-deg corners crisp
                 half edgeMask = smoothstep(_EdgeThreshold, _EdgeThreshold + 1.0 / max(0.5, _EdgeSharpness), normalEdge);
 
                 // Subtle Fresnel chalk/ink rim highlight
                 half rim = pow(1.0h - saturate(dot(N, V)), _RimPower) * _RimStrength;
 
-                float globalEdge = (_CarbonChalkEdgeScale > 0.001) ? _CarbonChalkEdgeScale : 1.0;
-                float blackoutFactor = lerp(1.0, globalEdge, _EdgeDimInBlackout);
-                // Active dynamic light (flashlight/flare) always restores crisp chalk lines in a blackout!
-                float edgeVisibility = saturate(blackoutFactor + dynLuma * 1.45);
+                // LIGHT-DRIVEN CHALK VISIBILITY:
+                // - In normal night: dim moonlight whisper (0.14) in shadowed corners, full crisp chalk where lit.
+                // - In blackout: world surfaces drop to 0.0 unlit (pitch black!); ONLY flashlight, flare, NVG IR,
+                //   muzzle flash or red beacons snap the chalk lines back to razor-sharp life!
+                half lightReveal = saturate(lightLuma * 2.2h + dynPresence * 2.8h);
+                half nightWhisper = 0.14h;
+                half vmBlackoutWhisper = 0.16h * (1.0h - (half)_EdgeDimInBlackout);
+                half baseEdge = lerp(max(nightWhisper, lightReveal), saturate(vmBlackoutWhisper + dynPresence * 3.0h), blackout);
+                half edgeVisibility = saturate(baseEdge);
 
                 half edgeAmount = saturate(edgeMask * _EdgeStrength) * edgeVisibility;
                 litColor = lerp(litColor, _EdgeColor.rgb, edgeAmount);
-                litColor += _RimColor.rgb * rim * saturate(0.25h + lightLuma * 0.9h) * edgeVisibility;
+                litColor += _RimColor.rgb * rim * saturate(0.18h * (1.0h - worldDim) + lightLuma * 0.95h + dynPresence * 1.4h) * edgeVisibility;
 
-                // Emission + red-visor auto-glow (for the bone-white hooded rival's vermilion visor)
+                // Emission + red-visor / tritium sight dot auto-glow
                 half3 emissive = _EmissionColor.rgb;
                 if (_RedGlowBoost > 0.01)
                 {
-                    half redDom = saturate((texCol.r - max(texCol.g, texCol.b) * 1.18h) * 3.8h);
-                    emissive += half3(1.0h, 0.08h, 0.14h) * redDom * _RedGlowBoost;
+                    half redDom = saturate((texCol.r - max(texCol.g, texCol.b) * 1.25h) * 4.2h);
+                    // In blackout, keep emissive red accents eerie & subtle rather than blinding beacons
+                    half redDim = lerp(1.0h, 0.55h, worldDim);
+                    emissive += half3(1.0h, 0.08h, 0.14h) * redDom * _RedGlowBoost * redDim;
                 }
                 litColor += emissive;
 
@@ -268,7 +286,8 @@ Shader "TacticalArena/CarbonChalk"
             ENDHLSL
         }
 
-        // Inverted-hull silhouette outline pass (per-material chalk white or bold black ink)
+        // Light-reactive inverted-hull silhouette outline pass:
+        // vanishes into ink in blackout until a flashlight, flare, NVG IR or muzzle flash hits it!
         Pass
         {
             Name "Outline"
@@ -281,10 +300,17 @@ Shader "TacticalArena/CarbonChalk"
             HLSLPROGRAM
             #pragma vertex vertOutline
             #pragma fragment fragOutline
+            #pragma target 3.5
+
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
@@ -313,6 +339,7 @@ Shader "TacticalArena/CarbonChalk"
             CBUFFER_END
 
             float _CarbonChalkEdgeScale;
+            float _CarbonChalkBlackout;
 
             struct Attributes
             {
@@ -324,7 +351,9 @@ Shader "TacticalArena/CarbonChalk"
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
-                float  fogFactor  : TEXCOORD0;
+                float3 positionWS : TEXCOORD0;
+                float3 normalWS   : TEXCOORD1;
+                float  fogFactor  : TEXCOORD2;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -335,13 +364,14 @@ Shader "TacticalArena/CarbonChalk"
                 UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
 
                 float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
-                float3 nrmWS = TransformObjectToWorldNormal(IN.normalOS);
+                float3 nrmWS = normalize(TransformObjectToWorldNormal(IN.normalOS));
                 float dist = distance(_WorldSpaceCameraPos, posWS);
-                // Keep outlines crisp from close first-person weapons to mid-range arena cover
-                float scaledWidth = _OutlineWidth * clamp(dist * 0.14, 0.22, 2.2);
+                float scaledWidth = _OutlineWidth * clamp(dist * 0.13, 0.20, 2.0);
                 posWS += nrmWS * scaledWidth;
 
                 OUT.positionCS = TransformWorldToHClip(posWS);
+                OUT.positionWS = posWS;
+                OUT.normalWS = nrmWS;
                 OUT.fogFactor = ComputeFogFactor(OUT.positionCS.z);
                 return OUT;
             }
@@ -350,9 +380,41 @@ Shader "TacticalArena/CarbonChalk"
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
                 if (_OutlineWidth <= 0.0001) discard;
-                float globalEdge = (_CarbonChalkEdgeScale > 0.001) ? _CarbonChalkEdgeScale : 1.0;
-                float vis = lerp(1.0, globalEdge, _OutlineDimInBlackout);
-                half3 col = _OutlineColor.rgb * vis;
+
+                half blackout = saturate((half)_CarbonChalkBlackout);
+                half worldDim = blackout * (half)_OutlineDimInBlackout;
+                float3 N = normalize(IN.normalWS);
+
+                // Sample main + additional lights so silhouettes ONLY glow where real light hits them!
+                Light mainLight = GetMainLight();
+                half mainLum = dot(mainLight.color, half3(0.299h, 0.587h, 0.114h)) * mainLight.distanceAttenuation;
+                half3 amb = SampleSH(N) * _AmbientFloor * lerp(1.0h, 0.02h, worldDim);
+                half ambLum = dot(amb, half3(0.299h, 0.587h, 0.114h));
+
+                half dynLum = 0.0h;
+                #if defined(_ADDITIONAL_LIGHTS)
+                    InputData inputData = (InputData)0;
+                    inputData.positionWS = IN.positionWS;
+                    inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(IN.positionCS);
+                    uint pixelLightCount = GetAdditionalLightsCount();
+
+                    LIGHT_LOOP_BEGIN(pixelLightCount)
+                        Light light = GetAdditionalLight(lightIndex, IN.positionWS, half4(1, 1, 1, 1));
+                        half atten = light.distanceAttenuation * light.shadowAttenuation;
+                        half lLum = dot(light.color, half3(0.299h, 0.587h, 0.114h));
+                        // Silhouette rim catches grazing light from flashlights/flares/floodlights
+                        half facing = 0.35h + 0.65h * abs(dot(N, light.direction));
+                        dynLum += lLum * atten * facing;
+                    LIGHT_LOOP_END
+                #endif
+
+                half nightVis = saturate(max(0.14h, mainLum * 1.4h + ambLum * 2.2h + dynLum * 2.8h));
+                half vmBlackoutWhisper = 0.14h * (1.0h - (half)_OutlineDimInBlackout);
+                half blackoutVis = saturate(vmBlackoutWhisper + dynLum * 3.0h);
+                half vis = lerp(nightVis, blackoutVis, blackout);
+
+                // In unlit blackout, fade outline smoothly into obsidian void (#020204)
+                half3 col = lerp(half3(0.008h, 0.009h, 0.014h), _OutlineColor.rgb, vis);
                 col = MixFog(col, IN.fogFactor);
                 return half4(col, 1.0h);
             }

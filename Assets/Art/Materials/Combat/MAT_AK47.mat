@@ -88,12 +88,12 @@ Material:
     - _AddPrecomputedVelocity: 0
     - _AlphaClip: 0
     - _AlphaToMask: 0
-    - _AmbientFloor: 0.28
+    - _AmbientFloor: 0.52
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
-    - _BumpScale: 1.1
+    - _BumpScale: 1
     - _CelMid: 0.22
-    - _CelSteps: 0.1
+    - _CelSteps: 0.11
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
     - _Cull: 2
@@ -102,32 +102,32 @@ Material:
     - _DetailNormalMapScale: 1
     - _DstBlend: 0
     - _DstBlendAlpha: 0
-    - _EdgeDimInBlackout: 0.4
-    - _EdgeSharpness: 3
-    - _EdgeStrength: 0.95
-    - _EdgeThreshold: 0.2
+    - _EdgeDimInBlackout: 0.88
+    - _EdgeSharpness: 2.8
+    - _EdgeStrength: 0.9
+    - _EdgeThreshold: 0.28
     - _EnvironmentReflections: 1
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
-    - _HatchScale: 65
-    - _HatchStrength: 0.24
+    - _HatchScale: 58
+    - _HatchStrength: 0.2
     - _Metallic: 0
     - _OcclusionStrength: 1
-    - _OutlineDimInBlackout: 0.4
-    - _OutlineWidth: 0.0038
+    - _OutlineDimInBlackout: 0.88
+    - _OutlineWidth: 0.0034
     - _Parallax: 0.005
     - _QueueOffset: 0
     - _ReceiveFog: 1
     - _ReceiveShadows: 1
     - _RedGlowBoost: 0
-    - _RimPower: 2.6
-    - _RimStrength: 0.62
+    - _RimPower: 2.8
+    - _RimStrength: 0.48
     - _ScreenSpaceReflections: 1
     - _ScreenSpaceReflectionsContributeTransparent: 1
     - _Smoothness: 1
     - _SmoothnessTextureChannel: 0
-    - _SpecStrength: 0.65
+    - _SpecStrength: 0.72
     - _SpecularHighlights: 1
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
@@ -136,13 +136,13 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.45, g: 0.46, b: 0.5, a: 1}
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _EdgeColor: {r: 0.9490196, g: 0.9372549, b: 0.9137255, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _OutlineColor: {r: 0.9490196, g: 0.9372549, b: 0.9137255, a: 1}
     - _RimColor: {r: 0.9490196, g: 0.9372549, b: 0.9137255, a: 1}
-    - _ShadowColor: {r: 0.03, g: 0.032, b: 0.042, a: 1}
+    - _ShadowColor: {r: 0.08, g: 0.085, b: 0.105, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

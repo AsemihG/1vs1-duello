@@ -524,19 +524,20 @@ def unwrap(lows):
 
 
 def materials():
+    """CARBON CHALK first-person hands: obsidian gloves with chalk stitching + bone-white coat sleeves."""
     k = K.material
     return {
-        "glove": k("F_Glove", (0.030, 0.030, 0.032), 0.60, 0, (0.020, 0.020, 0.022), 70, bump=0.55, bump_scale=1500,
-                   wear=(0.075, 0.074, 0.073), wear_amount=0.45, wear_radius=0.0014),
-        "suede": k("F_Suede", (0.052, 0.051, 0.051), 0.90, 0, (0.036, 0.036, 0.037), 95, bump=0.45, bump_scale=2600),
-        "panel": k("F_GripPanel", (0.034, 0.033, 0.033), 0.80, 0, (0.046, 0.045, 0.045), 420, bump=0.9, bump_scale=950),
-        "armor": k("F_Armor", (0.016, 0.016, 0.017), 0.42, 0, (0.022, 0.022, 0.024), 200, bump=0.12, bump_scale=1800,
-                   wear=(0.11, 0.11, 0.11), wear_amount=0.6, wear_radius=0.0009, rounded=0.0009),
-        "strap": k("F_Strap", (0.022, 0.022, 0.024), 0.84, 0, (0.014, 0.014, 0.015), 900, bump=0.8, bump_scale=1100, grain=(1, 0.25, 1), rounded=0.0005),
-        "velcro": k("F_Velcro", (0.030, 0.030, 0.032), 0.95, 0, (0.012, 0.012, 0.013), 1300, bump=1.0, bump_scale=1500, rounded=0.0005),
-        "thread": k("F_Thread", (0.105, 0.105, 0.108), 0.75),
-        "cloth": k("F_Cloth", (0.029, 0.039, 0.058), 0.90, 0, (0.022, 0.030, 0.045), 34, bump=0.6, bump_scale=1250,
-                   wear=(0.075, 0.088, 0.108), wear_amount=0.35, wear_radius=0.0016),
+        "glove": k("F_Glove", (0.016, 0.017, 0.022), 0.62, 0, (0.010, 0.011, 0.015), 70, bump=0.55, bump_scale=1500,
+                   wear=(0.52, 0.51, 0.49), wear_amount=0.55, wear_radius=0.0015),
+        "suede": k("F_Suede", (0.026, 0.026, 0.030), 0.90, 0, (0.018, 0.018, 0.022), 95, bump=0.45, bump_scale=2600),
+        "panel": k("F_GripPanel", (0.020, 0.020, 0.024), 0.82, 0, (0.032, 0.032, 0.036), 420, bump=0.9, bump_scale=950),
+        "armor": k("F_Armor", (0.010, 0.011, 0.014), 0.42, 0, (0.016, 0.017, 0.020), 200, bump=0.12, bump_scale=1800,
+                   wear=(0.86, 0.84, 0.81), wear_amount=0.85, wear_radius=0.0011, rounded=0.0009),
+        "strap": k("F_Strap", (0.014, 0.015, 0.019), 0.84, 0, (0.009, 0.010, 0.013), 900, bump=0.8, bump_scale=1100, grain=(1, 0.25, 1), rounded=0.0005),
+        "velcro": k("F_Velcro", (0.020, 0.020, 0.024), 0.95, 0, (0.010, 0.010, 0.013), 1300, bump=1.0, bump_scale=1500, rounded=0.0005),
+        "thread": k("F_Thread", (0.90, 0.88, 0.84), 0.65),
+        "cloth": k("F_Cloth", (0.78, 0.76, 0.72), 0.92, 0, (0.42, 0.41, 0.39), 30, bump=0.6, bump_scale=1250,
+                   wear=(0.94, 0.92, 0.89), wear_amount=0.40, wear_radius=0.0018),
     }
 
 

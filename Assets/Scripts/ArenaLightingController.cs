@@ -66,16 +66,17 @@ namespace TacticalArena
         private static readonly Color StatusRed = new Color(1f, 0.1f, 0.06f);
         private Coroutine blackoutRoutine;
 
-        // Blackout darkness: 0 = normal night, 1 = power cut (moon behind clouds, near pitch black).
+        // Blackout darkness: 0 = normal night, 1 = power cut (pitch-black void; flashlight/NVG/flare required).
         private float darkness, darknessTarget;
-        private const float NightMoon = 0.44f, BlackoutMoon = 0.05f;
-        private const float NightSkyExposure = 0.09f, BlackoutSkyExposure = 0.025f;
-        private const float NightReflection = 0.14f, BlackoutReflection = 0.02f;
-        private const float BlackoutAmbient = 0.18f;
-        private static readonly Color NightAmbSky = new Color(0.14f, 0.16f, 0.21f);
-        private static readonly Color NightAmbEquator = new Color(0.095f, 0.105f, 0.135f);
-        private static readonly Color NightAmbGround = new Color(0.055f, 0.06f, 0.075f);
+        private const float NightMoon = 0.22f, BlackoutMoon = 0.004f;
+        private const float NightSkyExposure = 0.055f, BlackoutSkyExposure = 0.003f;
+        private const float NightReflection = 0.08f, BlackoutReflection = 0.0f;
+        private const float BlackoutAmbient = 0.012f;
+        private static readonly Color NightAmbSky = new Color(0.085f, 0.098f, 0.130f);
+        private static readonly Color NightAmbEquator = new Color(0.052f, 0.060f, 0.082f);
+        private static readonly Color NightAmbGround = new Color(0.025f, 0.028f, 0.038f);
         private static readonly int ChalkEdgeScaleId = Shader.PropertyToID("_CarbonChalkEdgeScale");
+        private static readonly int ChalkBlackoutId = Shader.PropertyToID("_CarbonChalkBlackout");
 
         private static Texture2D glowTex;
         private static List<Light> extraLights = new List<Light>();
@@ -113,6 +114,7 @@ namespace TacticalArena
             if (night)
             {
                 Shader.SetGlobalFloat(ChalkEdgeScaleId, 1f);
+                Shader.SetGlobalFloat(ChalkBlackoutId, 0f);
                 RenderSettings.ambientMode = AmbientMode.Trilight;
                 // Dark but never pitch black: silhouettes must stay readable against the sky.
                 RenderSettings.ambientSkyColor = NightAmbSky;
@@ -150,6 +152,7 @@ namespace TacticalArena
             else
             {
                 Shader.SetGlobalFloat(ChalkEdgeScaleId, 1f);
+                Shader.SetGlobalFloat(ChalkBlackoutId, 0f);
                 RenderSettings.ambientMode = day.AmbientMode;
                 RenderSettings.ambientSkyColor = day.AmbSky;
                 RenderSettings.ambientEquatorColor = day.AmbEquator;
@@ -562,12 +565,15 @@ namespace TacticalArena
         {
             darkness = k;
             if (!IsNight) return;
-            Shader.SetGlobalFloat(ChalkEdgeScaleId, Mathf.Lerp(1f, 0.14f, k));
+            Shader.SetGlobalFloat(ChalkEdgeScaleId, Mathf.Lerp(1f, 0f, k));
+            Shader.SetGlobalFloat(ChalkBlackoutId, k);
             float amb = Mathf.Lerp(1f, BlackoutAmbient, k);
             RenderSettings.ambientSkyColor = NightAmbSky * amb;
             RenderSettings.ambientEquatorColor = NightAmbEquator * amb;
             RenderSettings.ambientGroundColor = NightAmbGround * amb;
-            RenderSettings.fogColor = Color.Lerp(NightFog, NightFog * 0.2f, k);
+            RenderSettings.fogColor = Color.Lerp(NightFog, new Color(0.008f, 0.009f, 0.014f), k);
+            RenderSettings.fogStartDistance = Mathf.Lerp(7f, 4f, k);
+            RenderSettings.fogEndDistance = Mathf.Lerp(62f, 44f, k);
             RenderSettings.reflectionIntensity = Mathf.Lerp(NightReflection, BlackoutReflection, k);
             if (nightSky != null && nightSky.HasProperty("_Exposure"))
                 nightSky.SetFloat("_Exposure", Mathf.Lerp(NightSkyExposure, BlackoutSkyExposure, k));

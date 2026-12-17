@@ -19,6 +19,15 @@ Yol haritasının tamamı `SHADOW_DUEL_PLAN.md` §4'te; burada sadece **şu an �
 
 ## Devir Notları (en yeni üstte)
 
+### 2026-12-17 — Antigravity — CARBON CHALK Revizyonu: Silahlar, Tutuşlar ve Gerçek Kesinti Karanlığı
+- Yapılan:
+  - **Gerçek Kesinti Karanlığı & Işık-Tepkili Tebeşir Hatları (`CarbonChalk.shader`, `ArenaLightingController.cs`, `CarbonChalkBuilder.cs`):** ForwardLit ve `SRPDefaultUnlit` Outline geçişleri artık gerçek ışıkla (`_CarbonChalkBlackout` + `_CLUSTER_LIGHT_LOOP` dinamik ışık döngüsü) sürülüyor. Kesintide fener kapalıyken tüm dünya materyalleri, duvarlar, sandıklar ve rakip zifiri obsidyen karanlığa gömülüyor; yalnızca fener (`T`), işaret fişeği (`4`), gece görüşü IR (`N`) veya namlu alevi değen yüzeylerde tebeşir çizgileri ve kraft dokuları canlanıyor.
+  - **Carbon Chalk 2K Silahlar & 1. Şahıs Eller (`weapons_kit.py`, `fp_hands_kit.py`, `hands.py`, `WeaponSystem.cs`):** AK-47 (obsidyen çelik + sıcak kraft-turuncu lamine ahşap + tebeşir sürgü), Deagle (çift tonlu obsidyen gövde + kemik-tebeşir kızak/namlu), Karambit (obsidyen pençe + tebeşir ağız + koyu kızıl parmak halkası) ve 1. şahıs elleri (obsidyen eldiven + tebeşir dikiş + kemik-beyaz ceket kolu) Blender'da 2K yeniden fırınlandı; sol kol açısı (`AK_L`) ve 1. şahıs kadrajları (`AkHip`, `DeagleHip`, `KarambitHip`) revize edildi.
+  - **3. Şahıs Tutuşlar, Duruş & Maske (`HumanCharacter.cs`, `soldier_kit.py`):** Omuza oturan AK-47 tutuşu, göğüs/göz hizasında çift elli Deagle tutuşu, içe toplu doğal dirsekler, dengeli ayak açıklığı, namlu altına sabitlenmiş temiz fener noktası ve siyah gaz maskesine gömülü dar kızıl vizör yarıkları (`VisorGlowL/R`, kesintide mesafeye göre kısılır) eklendi.
+- Nasıl test edildi: Unity 6000.7.0f1 temiz batchmode derleme hatasız; Play Mode 1920×1080 çekimlerinde kesintide fener kapalı (zifiri karanlık) vs fener açık (yalnızca koni içi aydınlanma), AK-47/Deagle/Karambit 1. şahıs görünümleri ve rakibin 3. şahıs AK/Deagle tutuşları doğrulandı.
+- Bilinen sorunlar: Yok.
+- Sıradaki adım: İki bilgisayarlı LAN testi ve PR #11 / PR #12 birleştirmesi.
+
 ### 2026-12-17 — Antigravity — CARBON CHALK (Kit B) 3B Sanat Yönü ve Oynanış Hissi Dönüşümü
 - Yapılan:
   - **Özel URP Shader'lar (`Assets/Art/Shaders/CarbonChalk.shader`, `VolumetricBeam.shader`):** Unity 6.7 Forward+ (`_CLUSTER_LIGHT_LOOP`) uyumlu grafik-roman kademeli ışıklandırma, dünya kilitli çapraz kalem taraması, `fwidth(geoNormalWS)` 3B iç kenar tebeşir/mürekkep çizgileri, materyal bazlı `SRPDefaultUnlit` dış siluet çizgisi, kesintide (`_CarbonChalkEdgeScale`) kararan ama fener/fişek vurunca parlayan tebeşir hatları ve kızıl vizör emisyonu.

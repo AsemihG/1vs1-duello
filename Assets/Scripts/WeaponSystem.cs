@@ -70,13 +70,13 @@ namespace TacticalArena
             new Vector2(6.50f,  0.45f)
         };
 
-        // First-person rest positions & CS2-style angles of the weapons, relative to the camera.
-        private static readonly Vector3 AkHip = new Vector3(0.165f, -0.168f, 0.34f);
-        private static readonly Vector3 AkBaseRot = new Vector3(0.5f, -2.5f, 0f);
-        private static readonly Vector3 DeagleHip = new Vector3(0.140f, -0.130f, 0.41f);
-        private static readonly Vector3 DeagleBaseRot = new Vector3(1.5f, -5.0f, 0.5f);
-        private static readonly Vector3 KarambitHip = new Vector3(0.24f, -0.20f, 0.40f);
-        private static readonly Vector3 KarambitBaseRot = new Vector3(-4f, -10f, 4f);
+        // First-person rest positions & tactical angles of the weapons, relative to the camera.
+        private static readonly Vector3 AkHip = new Vector3(0.178f, -0.174f, 0.385f);
+        private static readonly Vector3 AkBaseRot = new Vector3(0.2f, -2.0f, -1.0f);
+        private static readonly Vector3 DeagleHip = new Vector3(0.148f, -0.114f, 0.405f);
+        private static readonly Vector3 DeagleBaseRot = new Vector3(0.5f, -3.5f, 0.4f);
+        private static readonly Vector3 KarambitHip = new Vector3(0.205f, -0.172f, 0.375f);
+        private static readonly Vector3 KarambitBaseRot = new Vector3(-3f, -9f, 3.5f);
         // Knife and right hand inside the rig: back of the hand to the camera, ring left, blade right and up
         private static readonly Vector3 KarambitGripPos = new Vector3(-0.065f, 0.065f, 0f);
         private static readonly Vector3 KarambitGripRot = new Vector3(-18.8f, 68f, -163.8f);
@@ -262,11 +262,11 @@ namespace TacticalArena
             beamGo.transform.localRotation = Quaternion.identity;
             flashlightBeam = beamGo.AddComponent<Light>();
             flashlightBeam.type = LightType.Spot;
-            flashlightBeam.color = new Color(1f, 0.97f, 0.9f);
-            flashlightBeam.range = FlashlightRange;
-            flashlightBeam.spotAngle = FlashlightAngle;
-            flashlightBeam.innerSpotAngle = 16f;
-            flashlightBeam.intensity = 60f;
+            flashlightBeam.color = new Color(1f, 0.97f, 0.92f);
+            flashlightBeam.range = FlashlightRange + 4f;
+            flashlightBeam.spotAngle = FlashlightAngle + 2f;
+            flashlightBeam.innerSpotAngle = 18f;
+            flashlightBeam.intensity = 78f;
             flashlightBeam.shadows = LightShadows.Soft;
             flashlightBeam.shadowStrength = 0.9f;
             // Don't light our own gun: the front sight would glow white right in front of the eye.

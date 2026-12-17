@@ -87,7 +87,7 @@ Material:
     - _AddPrecomputedVelocity: 0
     - _AlphaClip: 0
     - _AlphaToMask: 0
-    - _AmbientFloor: 0.34
+    - _AmbientFloor: 0.22
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
     - _BumpScale: 0.85
@@ -101,7 +101,7 @@ Material:
     - _DetailNormalMapScale: 1
     - _DstBlend: 0
     - _DstBlendAlpha: 0
-    - _EdgeDimInBlackout: 0.82
+    - _EdgeDimInBlackout: 1
     - _EdgeSharpness: 2.2
     - _EdgeStrength: 0.72
     - _EdgeThreshold: 0.44
@@ -113,7 +113,7 @@ Material:
     - _HatchStrength: 0.35
     - _Metallic: 0
     - _OcclusionStrength: 1
-    - _OutlineDimInBlackout: 0.82
+    - _OutlineDimInBlackout: 1
     - _OutlineWidth: 0.008
     - _Parallax: 0.005
     - _QueueOffset: 0

@@ -19,6 +19,7 @@ namespace TacticalArena
         public static readonly Color MoonColor = new Color32(0x7B, 0x9B, 0xC4, 255);
         public static readonly Color NightFog = new Color32(0x0C, 0x13, 0x1F, 255);
         private static readonly Color FloodColor = new Color(1f, 0.92f, 0.78f);
+        private static readonly Color WallLampColor = new Color(1f, 0.74f, 0.40f);
         private static readonly Color HeadlightColor = new Color(1f, 0.95f, 0.84f);
         private static readonly Color TaillightColor = new Color(1f, 0.12f, 0.08f);
 
@@ -58,6 +59,9 @@ namespace TacticalArena
         private readonly List<(BreakableLight lamp, Material dayMat, Material nightMat)> floodGlass = new List<(BreakableLight, Material, Material)>();
         // Generator status lamp: steady green at night, blinking red in a blackout.
         private readonly List<(Light light, Material mat)> statusLamps = new List<(Light, Material)>();
+        // Industrial red warning beacons (SM_WarningBeacon): slow pulse at night, brisk flash in a blackout.
+        private readonly List<(Light light, Material mat, GameObject glow, float phase)> warningBeacons =
+            new List<(Light, Material, GameObject, float)>();
         private static readonly Color StatusGreen = new Color(0.25f, 1f, 0.35f);
         private static readonly Color StatusRed = new Color(1f, 0.1f, 0.06f);
         private Coroutine blackoutRoutine;
@@ -181,6 +185,7 @@ namespace TacticalArena
             foreach (var s in statusLamps)
                 if (s.light != null) s.light.enabled = night;
             UpdateStatusLamps();
+            UpdateWarningBeacons();
             foreach (GameObject g in glows)
                 if (g != null) g.SetActive(night);
             DynamicGI.UpdateEnvironment();
@@ -262,12 +267,69 @@ namespace TacticalArena
                 statusLamps.Add((l, m));
             }
 
-            // Car lights: the existing Lamp_* parts get real lights at night.
+            // Red industrial warning beacons (SM_WarningBeacon -> WarningLamp).
+            int beaconIdx = 0;
+            foreach (Transform t in FindObjectsByType<Transform>())
+            {
+                if (!t.name.StartsWith("WarningLamp")) continue;
+                Renderer r = t.GetComponent<Renderer>();
+                if (r == null) continue;
+                Material m = new Material(r.sharedMaterial) { name = r.sharedMaterial.name + " (warning)" };
+                m.EnableKeyword("_EMISSION");
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                r.sharedMaterial = m;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                GameObject lg = new GameObject("WarningGlowLight");
+                lg.transform.SetParent(t, false);
+                lg.transform.localPosition = Vector3.zero;
+                Light l = lg.AddComponent<Light>();
+                l.type = LightType.Point;
+                l.color = StatusRed;
+                l.range = 5.2f;
+                l.intensity = 2.8f;
+                l.shadows = LightShadows.None;
+                l.enabled = false;
+                GameObject glow = CreateGlow(t.position, StatusRed, 0.55f, null);
+                glow.SetActive(false);
+                warningBeacons.Add((l, m, glow, beaconIdx++ * 0.65f));
+            }
+
+            // Car lights (Lamp_*) and perimeter wall sconces (WallLampGlass): get real lights at night.
             foreach (BreakableLight lamp in FindObjectsByType<BreakableLight>())
             {
                 if (lamp is BreakableFloodlight) continue;
                 Renderer r = lamp.GetComponent<Renderer>();
                 if (r == null || r.sharedMaterial == null) continue;
+
+                if (lamp.name.StartsWith("WallLampGlass"))
+                {
+                    Vector3 outwardWall = lamp.transform.parent != null ? lamp.transform.parent.forward : lamp.transform.forward;
+                    outwardWall.y = 0f;
+                    outwardWall = outwardWall.sqrMagnitude > 0.001f ? outwardWall.normalized : Vector3.forward;
+
+                    GameObject wlg = new GameObject("WallLampPoint");
+                    wlg.transform.SetParent(lamp.transform, true);
+                    wlg.transform.position = lamp.transform.position + outwardWall * 0.22f + Vector3.down * 0.14f;
+                    Light wl = wlg.AddComponent<Light>();
+                    wl.type = LightType.Point;
+                    wl.color = WallLampColor;
+                    wl.range = 9.5f;
+                    wl.intensity = 14f;
+                    wl.shadows = LightShadows.None;
+                    lamp.LinkLight(wl);
+                    gameplayLights.Add(wl);
+                    glows.Add(CreateGlow(lamp.transform.position + outwardWall * 0.08f, WallLampColor, 0.72f, lamp));
+
+                    Material dayW = r.sharedMaterial;
+                    Material nightW = new Material(dayW) { name = dayW.name + " (wall night)" };
+                    nightW.EnableKeyword("_EMISSION");
+                    nightW.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                    nightW.SetColor("_EmissionColor", WallLampColor * 3.0f);
+                    r.shadowCastingMode = ShadowCastingMode.Off;
+                    carLamps.Add((lamp, dayW, nightW));
+                    continue;
+                }
+
                 string matName = r.sharedMaterial.name;
                 bool head = matName.Contains("Headlight");
                 bool tail = matName.Contains("Taillight");
@@ -458,9 +520,35 @@ namespace TacticalArena
             }
         }
 
+        private void UpdateWarningBeacons()
+        {
+            if (warningBeacons.Count == 0) return;
+            bool on = IsNight;
+            for (int i = 0; i < warningBeacons.Count; i++)
+            {
+                var b = warningBeacons[i];
+                float k = 0f;
+                if (on)
+                {
+                    if (IsBlackout)
+                        k = Mathf.Repeat(Time.time + b.phase, 0.7f) < 0.30f ? 1.3f : 0.08f;
+                    else
+                        k = 0.22f + 0.78f * (0.5f + 0.5f * Mathf.Sin((Time.time + b.phase) * 2.6f));
+                }
+                if (b.light != null)
+                {
+                    b.light.enabled = on && k > 0.1f;
+                    b.light.intensity = 2.8f * k;
+                }
+                if (b.mat != null) b.mat.SetColor("_EmissionColor", StatusRed * (3.2f * k));
+                if (b.glow != null) b.glow.SetActive(on && k > 0.25f);
+            }
+        }
+
         private void Update()
         {
             UpdateStatusLamps();
+            UpdateWarningBeacons();
             if (Mathf.Approximately(darkness, darknessTarget)) return;
             // Falls fast with the lights, comes back a little slower.
             float speed = darknessTarget > darkness ? 3f : 1.6f;

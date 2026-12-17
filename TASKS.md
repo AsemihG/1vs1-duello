@@ -16,11 +16,17 @@ Yol haritasının tamamı `SHADOW_DUEL_PLAN.md` §4'te; burada sadece **şu an �
 
 ## Sıradaki (Sahipsiz)
 - [ ] LAN testi (iki bilgisayar): fener, kırılma, ekipman, süre bitişi, tekrar oyna paketleri.
-- [ ] Gece HUD'unun görsel kontrolü (sayaç, ekipman satırı, maç sonu ekranı, gece görüşü) — Antigravity'ye uygun.
-- [ ] İsteğe bağlı gece arena detayları (kırmızı uyarı lambaları, duvar lambaları, metal variller) — SHADOW_DUEL_PLAN.md Aşama 3 sanat.
-- [ ] Gerçek kayıtlı sesler: `flashlight_01`, `flare_01`, `flashbang_01` (şu an prosedürel; lisans notu `Art/Source/README.md`'ye).
 
 ## Devir Notları (en yeni üstte)
+
+### 2026-12-17 — Antigravity — Gece sesleri, arena detayları ve HUD/NVG görsel kontrolü
+- Yapılan:
+  1. **Kayıtlı gece sesleri:** ElevenLabs Sound Effects ile `flashlight_01.wav`, `flare_01.wav` (döngülü) ve `flashbang_01.wav` üretilip `process_audio.py` ile 44.1 kHz 16-bit mono WAV'a işlendi; `Art/Source/README.md` lisans/kaynak notu güncellendi.
+  2. **Gece arena detayları (Aşama 3 sanat):** `night_arena_kit.py` ile özgün `SM_MetalBarrel`, `SM_WallLamp` (vurulabilir `WallLampGlass` → `BreakableLight`, sıcak kehribar gece ışığı, kesintide söner) ve `SM_WarningBeacon` (`WarningLamp`, gece kırmızı nabız, kesintide hızlı kırmızı flaş) üretildi; `make_layout.py` ve `ArenaSceneBuilder.AddMissing` ile 20 yeni parça `Arena.unity`'ye eklendi (`ArenaAssetPostprocessor` v5, `ArenaLightingController`).
+  3. **Gece HUD ve Gece Görüşü görsel düzeltmeleri:** `NightVisionEffect.cs` içindeki URP `saturation = -100` (yeşil yerine griye çeviren) hatası `ChannelMixer` + `LiftGammaGain` + yerel `Spot` IR aydınlatıcı ile düzeltildi; `GameManager.cs` viewmodel overlay kamerasında tek geçişli post-processing açılarak silah ve ellerin de gece görüşüne girmesi sağlandı. `GameUIManager.Night.cs`'de maç sonu kartındaki buton taşması ve başlık şerit çakışması giderildi (üst koyu şerit + simetrik `Tekrar oyna` / `Ana menü` butonları), round sayacına koyu arka plan sekmesi, dinamik NVG pil barı hizalaması ve tükenen ekipmanların soluklaştırılması eklendi.
+- Nasıl test edildi: Unity 6000.7.0f1 batchmode derleme hatasız; Play Mode'da 1920x1080 bileşik ekran görüntüleriyle freeze HUD, sonar + banner + tükenen ekipman, normal gece & kesinti gece görüşü (NVG + fener kamaşması), yeni arena detayları (jeneratör, variller, duvar lambaları, kırmızı uyarı lambaları) ve maç sonu ekranı görsel olarak doğrulandı.
+- Bilinen sorunlar: Yok.
+- Sıradaki adım: İki bilgisayarlı LAN testi (fener, kırılma, ekipman, süre bitişi, tekrar oyna paketleri).
 
 ### 2026-12-17 — Claude — Gece modelleri
 - Yapılan: `props_kit.py` ile özgün `SM_RoadFlare`, `SM_Flashbang`, `SM_Decoy` (1K PBR, `MAT_*` Build Combat Materials ile); `night_arena_kit.py` ile `SM_FloodlightTower` (vurulabilir `LampGlass`) ve `SM_GeneratorBox` (`StatusLamp`). 4 kule köşelere, jeneratör batı duvarına (`make_layout.py`); yeni menü **TacticalArena → 3. Yeni Parçaları Sahneye Ekle** sahneyi baştan kurmadan ekledi (ışık haritaları korunuyor, yeni parçalar light probe ile aydınlanıyor). Kule camı gece parlıyor; jeneratör lambası gece yeşil, kesintide kırmızı yanıp sönüyor. Ekipman çarpışma kutuları modellere göre; Karambit geçici kaplaması kaldırıldı (artık `MAT_Karambit`).

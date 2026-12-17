@@ -289,7 +289,8 @@ namespace TacticalArena.EditorTools
         {
             return t.name.StartsWith("Wheel_") || t.name.StartsWith("Rim_") ||
                    t.name.StartsWith("Glass_") || t.name.StartsWith("Lamp_") ||
-                   t.name.StartsWith("LampGlass") || t.name.StartsWith("StatusLamp");
+                   t.name.StartsWith("LampGlass") || t.name.StartsWith("StatusLamp") ||
+                   t.name.StartsWith("WallLampGlass") || t.name.StartsWith("WarningLamp");
         }
 
         private static string GroupOf(string prefab)
@@ -298,8 +299,10 @@ namespace TacticalArena.EditorTools
             if (prefab.StartsWith("SM_Building")) return "Background";
             if (prefab.StartsWith("SM_Grass")) return "Grass";
             if (prefab.StartsWith("SM_DirtMound")) return "Details";
-            if (prefab.StartsWith("SM_Car") || prefab.StartsWith("SM_Tire") || prefab.StartsWith("SM_Generator")) return "Props";
-            if (prefab.StartsWith("SM_Floodlight")) return "Lights";
+            if (prefab.StartsWith("SM_Car") || prefab.StartsWith("SM_Tire") ||
+                prefab.StartsWith("SM_Generator") || prefab.StartsWith("SM_MetalBarrel")) return "Props";
+            if (prefab.StartsWith("SM_Floodlight") || prefab.StartsWith("SM_WallLamp") ||
+                prefab.StartsWith("SM_WarningBeacon")) return "Lights";
             return "Structure";
         }
 

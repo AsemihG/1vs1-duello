@@ -67,6 +67,31 @@ for i, (x, z) in enumerate([(-16.75, -12.75), (16.75, -12.75), (-16.75, 12.75), 
     put("SM_FloodlightTower", x, z, rot_y=round(math.degrees(math.atan2(-x, -z)), 2), name=f"FloodlightTower_{i}")
 put("SM_GeneratorBox", -17.35, -3.0, rot_y=90, name="Generator")
 
+# Night atmosphere details: shootable bulkhead wall lamps, pulsing red warning beacons, metal barrels.
+for i, (x, z, rot) in enumerate([
+    (-9.0, 14.0, 180), (9.0, 14.0, 180),
+    (-9.0, -14.0, 0), (9.0, -14.0, 0),
+    (-18.0, 4.0, 90), (18.0, -4.0, -90),
+]):
+    put("SM_WallLamp", x, z, y=3.25, rot_y=rot, name=f"WallLamp_{i}")
+
+for i, (x, z, y, rot) in enumerate([
+    (-18.0, -3.0, 3.6, 90),     # above the generator
+    (0.0, 13.25, 4.4, 180),     # north center pillar
+    (0.0, -13.25, 4.4, 0),      # south center pillar
+    (18.0, 3.0, 3.6, -90),      # east wall counterweight
+]):
+    put("SM_WarningBeacon", x, z, y=y, rot_y=rot, name=f"WarningBeacon_{i}")
+
+for i, (x, z) in enumerate([
+    (-17.3, -4.5), (-17.1, -5.2),      # beside the generator
+    (17.3, 4.4), (17.1, 5.1),          # east flank wall
+    (13.8, -13.3), (14.5, -13.2),      # SE wall corner
+    (-13.8, 13.3), (-14.5, 13.2),      # NW wall corner
+    (17.3, -10.5), (-17.3, 10.5),      # outer flank corners
+]):
+    put("SM_MetalBarrel", x, z, rot_y=(i * 53) % 360, name=f"MetalBarrel_{i}")
+
 for i, (x, z, n) in enumerate([(10.2, 2.4, 2), (11.1, 3.1, 1), (-9.5, 2.6, 2), (-10.3, -2.0, 3),
                                 (7.4, -8.4, 2), (-7.4, 8.4, 2), (14.5, 0.0, 2), (-14.5, 0.0, 2)]):
     put(f"SM_TireStack_{n}", x, z, rot_y=(i * 47) % 360, name=f"TireStack_{i}")

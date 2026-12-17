@@ -869,6 +869,286 @@
    ]
   },
   {
+   "name": "WallLamp_0",
+   "prefab": "SM_WallLamp",
+   "position": [
+    -9.0,
+    3.25,
+    14.0
+   ],
+   "rotation": [
+    0.0,
+    180,
+    0.0
+   ]
+  },
+  {
+   "name": "WallLamp_1",
+   "prefab": "SM_WallLamp",
+   "position": [
+    9.0,
+    3.25,
+    14.0
+   ],
+   "rotation": [
+    0.0,
+    180,
+    0.0
+   ]
+  },
+  {
+   "name": "WallLamp_2",
+   "prefab": "SM_WallLamp",
+   "position": [
+    -9.0,
+    3.25,
+    -14.0
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "WallLamp_3",
+   "prefab": "SM_WallLamp",
+   "position": [
+    9.0,
+    3.25,
+    -14.0
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "WallLamp_4",
+   "prefab": "SM_WallLamp",
+   "position": [
+    -18.0,
+    3.25,
+    4.0
+   ],
+   "rotation": [
+    0.0,
+    90,
+    0.0
+   ]
+  },
+  {
+   "name": "WallLamp_5",
+   "prefab": "SM_WallLamp",
+   "position": [
+    18.0,
+    3.25,
+    -4.0
+   ],
+   "rotation": [
+    0.0,
+    -90,
+    0.0
+   ]
+  },
+  {
+   "name": "WarningBeacon_0",
+   "prefab": "SM_WarningBeacon",
+   "position": [
+    -18.0,
+    3.6,
+    -3.0
+   ],
+   "rotation": [
+    0.0,
+    90,
+    0.0
+   ]
+  },
+  {
+   "name": "WarningBeacon_1",
+   "prefab": "SM_WarningBeacon",
+   "position": [
+    0.0,
+    4.4,
+    13.25
+   ],
+   "rotation": [
+    0.0,
+    180,
+    0.0
+   ]
+  },
+  {
+   "name": "WarningBeacon_2",
+   "prefab": "SM_WarningBeacon",
+   "position": [
+    0.0,
+    4.4,
+    -13.25
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "WarningBeacon_3",
+   "prefab": "SM_WarningBeacon",
+   "position": [
+    18.0,
+    3.6,
+    3.0
+   ],
+   "rotation": [
+    0.0,
+    -90,
+    0.0
+   ]
+  },
+  {
+   "name": "MetalBarrel_0",
+   "prefab": "SM_MetalBarrel",
+   "position": [
+    -17.3,
+    0.0,
+    -4.5
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "MetalBarrel_1",
+   "prefab": "SM_MetalBarrel",
+   "position": [
+    -17.1,
+    0.0,
+    -5.2
+   ],
+   "rotation": [
+    0.0,
+    53,
+    0.0
+   ]
+  },
+  {
+   "name": "MetalBarrel_2",
+   "prefab": "SM_MetalBarrel",
+   "position": [
+    17.3,
+    0.0,
+    4.4
+   ],
+   "rotation": [
+    0.0,
+    106,
+    0.0
+   ]
+  },
+  {
+   "name": "MetalBarrel_3",
+   "prefab": "SM_MetalBarrel",
+   "position": [
+    17.1,
+    0.0,
+    5.1
+   ],
+   "rotation": [
+    0.0,
+    159,
+    0.0
+   ]
+  },
+  {
+   "name": "MetalBarrel_4",
+   "prefab": "SM_MetalBarrel",
+   "position": [
+    13.8,
+    0.0,
+    -13.3
+   ],
+   "rotation": [
+    0.0,
+    212,
+    0.0
+   ]
+  },
+  {
+   "name": "MetalBarrel_5",
+   "prefab": "SM_MetalBarrel",
+   "position": [
+    14.5,
+    0.0,
+    -13.2
+   ],
+   "rotation": [
+    0.0,
+    265,
+    0.0
+   ]
+  },
+  {
+   "name": "MetalBarrel_6",
+   "prefab": "SM_MetalBarrel",
+   "position": [
+    -13.8,
+    0.0,
+    13.3
+   ],
+   "rotation": [
+    0.0,
+    318,
+    0.0
+   ]
+  },
+  {
+   "name": "MetalBarrel_7",
+   "prefab": "SM_MetalBarrel",
+   "position": [
+    -14.5,
+    0.0,
+    13.2
+   ],
+   "rotation": [
+    0.0,
+    11,
+    0.0
+   ]
+  },
+  {
+   "name": "MetalBarrel_8",
+   "prefab": "SM_MetalBarrel",
+   "position": [
+    17.3,
+    0.0,
+    -10.5
+   ],
+   "rotation": [
+    0.0,
+    64,
+    0.0
+   ]
+  },
+  {
+   "name": "MetalBarrel_9",
+   "prefab": "SM_MetalBarrel",
+   "position": [
+    -17.3,
+    0.0,
+    10.5
+   ],
+   "rotation": [
+    0.0,
+    117,
+    0.0
+   ]
+  },
+  {
    "name": "TireStack_0",
    "prefab": "SM_TireStack_2",
    "position": [

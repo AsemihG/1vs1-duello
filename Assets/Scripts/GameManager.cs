@@ -109,8 +109,13 @@ namespace TacticalArena
             vmCam.clearFlags = CameraClearFlags.Depth;
             UniversalAdditionalCameraData vmData = vmCam.GetUniversalAdditionalCameraData();
             vmData.renderType = CameraRenderType.Overlay;
+            vmData.renderPostProcessing = true;
+            vmData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             UniversalAdditionalCameraData baseData = cam.GetUniversalAdditionalCameraData();
             baseData.renderType = CameraRenderType.Base;
+            // Run post-processing once on the top overlay camera so ACES, Bloom and Night Vision
+            // grade world + viewmodel together without double tonemapping.
+            baseData.renderPostProcessing = false;
             if (!baseData.cameraStack.Contains(vmCam))
                 baseData.cameraStack.Add(vmCam);
 

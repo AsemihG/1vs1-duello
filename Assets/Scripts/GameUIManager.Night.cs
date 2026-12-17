@@ -20,11 +20,14 @@ namespace TacticalArena
     {
         public Action OnRematch;
 
+        private GameObject clockBox;
         private Text clockText, freezeText, bannerText;
-        private Image bannerBg;
+        private Image bannerBg, bannerAccent;
         private float bannerTimer;
-        private Text lightStatus, utilityStatus, nvgLabel;
-        private RectTransform nvgFill;
+        private Text lightStatus, nvgLabel;
+        private readonly Text[] utilityItems = new Text[3];
+        private RectTransform nvgBar, nvgFill;
+        private Image nvgFillImg;
         private GameObject nvgGroup;
         private RawImage blindOverlay;
         private Image nvgTint;
@@ -34,6 +37,7 @@ namespace TacticalArena
         private float sonarTimer;
 
         private GameObject matchEndPanel;
+        private Image matchEndAccent;
         private Text matchEndTitle, matchEndScore, matchEndName1, matchEndName2;
         private readonly Text[,] matchEndCells = new Text[5, 2];
 
@@ -43,28 +47,42 @@ namespace TacticalArena
             // Night vision tint and flashbang whiteout lie under every other HUD element.
             RectTransform tint = Fill(live, "NightVisionTint");
             tint.SetAsFirstSibling();
-            nvgTint = Paint(tint, new Color(0.1f, 0.55f, 0.2f, 0f));
+            nvgTint = Paint(tint, new Color(0.08f, 0.55f, 0.18f, 0f));
             RectTransform blind = Fill(live, "FlashbangWhiteout");
             blind.SetSiblingIndex(1);
             blindOverlay = Picture(blind, Texture2D.whiteTexture, new Color(1f, 1f, 1f, 0f));
 
-            clockText = OnScene(Heading(At(live, "RoundClock", TopCenter, 0, 80, 200, 48), "0:45", 36, TextAnchor.MiddleCenter));
+            // Round clock tab anchored cleanly under TopBar's center ink block.
+            RectTransform clockRt = At(live, "RoundClock", TopCenter, 0, 76, 128, 44);
+            Paint(clockRt, new Color(Ink.r, Ink.g, Ink.b, 0.88f));
+            clockBox = clockRt.gameObject;
+            clockText = Heading(Fill(clockRt, "Value"), "0:45", 34, TextAnchor.MiddleCenter);
             freezeText = OnScene(Heading(At(live, "FreezeCountdown", Center, 0, 150, 400, 200), "", 150, TextAnchor.MiddleCenter));
 
-            RectTransform banner = At(live, "Banner", TopCenter, 0, 136, 760, 50);
-            bannerBg = Paint(banner, new Color(Ink.r, Ink.g, Ink.b, 0.78f));
-            bannerText = Body(Fill(banner, "Label"), "", 25, TextAnchor.MiddleCenter);
+            RectTransform banner = At(live, "Banner", TopCenter, 0, 132, 680, 48);
+            bannerBg = Paint(banner, new Color(Ink.r, Ink.g, Ink.b, 0.84f));
+            bannerAccent = Paint(Stretch(banner, "Accent", BottomLeft, BottomRight, 0, 0, 0, -3), new Color(0.35f, 1f, 0.95f, 0.9f));
+            bannerText = Body(Fill(banner, "Label"), "", 24, TextAnchor.MiddleCenter);
             banner.gameObject.SetActive(false);
 
-            lightStatus = OnScene(Body(At(live, "LightStatus", BottomLeft, 56, 216, 480, 34), "", 22));
-            nvgGroup = At(live, "NightVision", BottomLeft, 56, 254, 480, 34).gameObject;
-            nvgLabel = OnScene(Body(At(nvgGroup.transform, "Label", new Vector2(0, 0.5f), 0, 0, 250, 34), "", 22));
-            RectTransform bar = At(nvgGroup.transform, "Bar", new Vector2(0, 0.5f), 252, 0, 160, 8);
-            Paint(bar, new Color(0, 0, 0, 0.55f));
-            nvgFill = Fill(bar, "Fill");
-            Paint(nvgFill, new Color(0.45f, 1f, 0.5f));
+            lightStatus = OnScene(Body(At(live, "LightStatus", BottomLeft, 56, 214, 480, 34), "", 22));
+            nvgGroup = At(live, "NightVision", BottomLeft, 56, 250, 520, 34).gameObject;
+            nvgLabel = OnScene(Body(At(nvgGroup.transform, "Label", new Vector2(0, 0.5f), 0, 0, 240, 34), "", 22));
+            nvgBar = At(nvgGroup.transform, "Bar", new Vector2(0, 0.5f), 192, 0, 148, 8);
+            Paint(nvgBar, new Color(0, 0, 0, 0.62f));
+            nvgFill = Fill(nvgBar, "Fill");
+            nvgFillImg = Paint(nvgFill, new Color(0.45f, 1f, 0.5f));
 
-            utilityStatus = OnScene(Body(At(live, "Utilities", BottomRight, 56, 392, 640, 36), "", 22, TextAnchor.MiddleRight));
+            RectTransform utilRow = At(live, "Utilities", BottomRight, 56, 392, 620, 36);
+            HorizontalLayoutGroup uh = utilRow.gameObject.AddComponent<HorizontalLayoutGroup>();
+            uh.childAlignment = TextAnchor.MiddleRight;
+            uh.spacing = 24;
+            uh.childControlWidth = true;
+            uh.childControlHeight = true;
+            uh.childForceExpandWidth = false;
+            uh.childForceExpandHeight = false;
+            for (int i = 0; i < 3; i++)
+                utilityItems[i] = OnScene(Body(NewRect(utilRow, "Utility" + i), "", 22, TextAnchor.MiddleRight));
 
             RectTransform radar = (RectTransform)radarEnemyDot.parent;
             radarSonarDot = At(radar, "Sonar", Center, 0, 0, 22, 22);
@@ -77,29 +95,34 @@ namespace TacticalArena
             RectTransform shade = Fill(hud, "MatchEnd");
             Paint(shade, new Color(0.03f, 0.05f, 0.08f, 0.88f), true);
             matchEndPanel = shade.gameObject;
-            RectTransform card = At(shade, "Card", Center, 0, 0, 1200, 760);
+            RectTransform card = At(shade, "Card", Center, 0, 0, 1200, 780);
             Paint(Stretch(card, "Left", Vector2.zero, new Vector2(0.5f, 1f)), Blue);
             Paint(Stretch(card, "Right", new Vector2(0.5f, 0f), Vector2.one), Red);
-            Paint(At(card, "Middle", BottomCenter, 0, 0, 360, 760), Ink);
+            Paint(At(card, "Middle", BottomCenter, 0, 0, 360, 780), Ink);
 
-            matchEndTitle = Heading(At(card, "Title", TopCenter, 0, 24, 1100, 110), "", 92, TextAnchor.MiddleCenter);
-            matchEndName1 = ShrinkToFit(Heading(At(card, "Name1", TopLeft, 60, 150, 360, 80), "", 52));
-            matchEndName2 = ShrinkToFit(Heading(At(card, "Name2", TopRight, 60, 150, 360, 80), "", 52, TextAnchor.MiddleRight));
-            matchEndScore = Heading(At(card, "Score", TopCenter, 0, 140, 340, 100), "", 84, TextAnchor.MiddleCenter);
+            // Full-width dark header band so the title never straddles the Blue / Ink / Red seams.
+            RectTransform header = Row(card, "Header", 0, 120);
+            Paint(header, Ink);
+            matchEndAccent = Paint(Stretch(header, "Accent", BottomLeft, BottomRight, 0, 0, 0, -4), Blue);
+            matchEndTitle = Heading(Fill(header, "Title"), "", 78, TextAnchor.MiddleCenter);
+
+            matchEndName1 = ShrinkToFit(Heading(At(card, "Name1", TopLeft, 48, 146, 324, 78), "", 48));
+            matchEndName2 = ShrinkToFit(Heading(At(card, "Name2", TopRight, 48, 146, 324, 78), "", 48, TextAnchor.MiddleRight));
+            matchEndScore = Heading(At(card, "Score", TopCenter, 0, 138, 340, 96), "", 82, TextAnchor.MiddleCenter);
 
             string[] labels = { "Öldürme", "Ölme", "Öldürme / ölme", "Kafadan öldürme", "Toplam hasar" };
             for (int i = 0; i < labels.Length; i++)
             {
-                RectTransform row = Row(card, "Row" + i, 262 + i * 74, 74);
+                RectTransform row = Row(card, "Row" + i, 254 + i * 74, 74);
                 Line(row);
                 Body(Fill(row, "Label"), labels[i], 23, TextAnchor.MiddleCenter);
-                matchEndCells[i, 0] = Heading(At(row, "P1", new Vector2(0, 0.5f), 70, 0, 280, 70), "0", 46, TextAnchor.MiddleRight);
-                matchEndCells[i, 1] = Heading(At(row, "P2", new Vector2(1, 0.5f), 70, 0, 280, 70), "0", 46);
+                matchEndCells[i, 0] = Heading(At(row, "P1", new Vector2(0, 0.5f), 48, 0, 324, 70), "0", 46, TextAnchor.MiddleRight);
+                matchEndCells[i, 1] = Heading(At(row, "P2", new Vector2(1, 0.5f), 48, 0, 324, 70), "0", 46);
             }
 
-            SolidButton(At(card, "Rematch", BottomLeft, 60, 40, 400, 92), "Tekrar oyna", 44, false, () => OnRematch?.Invoke());
-            RectTransform menu = At(card, "Menu", BottomRight, 60, 40, 400, 92);
-            TextButton(Heading(Fill(menu, "Label"), "Ana menü", 44, TextAnchor.MiddleCenter), () => { OnReturnToMainMenu?.Invoke(); ShowMenu(); });
+            // Symmetrical solid buttons bounded cleanly inside the 420 px Blue and Red side bands.
+            SolidButton(At(card, "Rematch", BottomLeft, 48, 36, 324, 86), "Tekrar oyna", 42, false, () => OnRematch?.Invoke());
+            SolidButton(At(card, "Menu", BottomRight, 48, 36, 324, 86), "Ana menü", 42, true, () => { OnReturnToMainMenu?.Invoke(); ShowMenu(); });
             matchEndPanel.SetActive(false);
         }
 
@@ -108,6 +131,7 @@ namespace TacticalArena
         public void SetRoundClock(float secondsLeft, bool visible)
         {
             if (clockText == null) return;
+            if (clockBox != null) clockBox.SetActive(visible);
             clockText.enabled = visible;
             if (!visible) return;
             int s = Mathf.Max(0, Mathf.CeilToInt(secondsLeft));
@@ -126,7 +150,9 @@ namespace TacticalArena
         {
             if (bannerText == null) return;
             bannerText.text = text;
-            bannerBg.color = alert ? new Color(Red.r, Red.g, Red.b, 0.86f) : new Color(Ink.r, Ink.g, Ink.b, 0.78f);
+            bannerBg.color = alert ? new Color(Red.r, Red.g, Red.b, 0.90f) : new Color(Ink.r, Ink.g, Ink.b, 0.84f);
+            if (bannerAccent != null)
+                bannerAccent.color = alert ? new Color(1f, 0.72f, 0.35f, 0.95f) : new Color(0.35f, 1f, 0.95f, 0.9f);
             bannerTimer = seconds;
             bannerBg.gameObject.SetActive(true);
         }
@@ -141,13 +167,31 @@ namespace TacticalArena
             lightStatus.color = weapons.FlashlightActive ? new Color(1f, 0.95f, 0.7f) : new Color(1f, 1f, 1f, 0.75f);
 
             nvgGroup.SetActive(night);
-            nvgLabel.text = $"[{KeyName(settings.NightVision)}] Gece görüşü{(player.NightVisionOn ? " açık" : "")}";
-            nvgFill.anchorMax = new Vector2(Mathf.Clamp01(player.NightVisionBattery), 1f);
+            bool nvgOn = player.NightVisionOn;
+            float bat = Mathf.Clamp01(player.NightVisionBattery);
+            nvgLabel.text = $"[{KeyName(settings.NightVision)}] Gece görüşü";
+            nvgLabel.color = nvgOn ? new Color(0.55f, 1f, 0.62f) : new Color(1f, 1f, 1f, 0.85f);
+            if (nvgBar != null)
+                nvgBar.anchoredPosition = new Vector2(Mathf.Ceil(nvgLabel.preferredWidth) + 16f, 0f);
+            nvgFill.anchorMax = new Vector2(bat, 1f);
+            if (nvgFillImg != null)
+                nvgFillImg.color = bat < 0.25f ? Danger : (nvgOn ? new Color(0.42f, 1f, 0.52f) : new Color(0.45f, 0.88f, 0.52f, 0.8f));
 
             int[] c = weapons.UtilityCount;
-            utilityStatus.text = $"[{KeyName(settings.Flare)}] Fişek {c[0]}    [{KeyName(settings.Flashbang)}] Flaş {c[1]}    [{KeyName(settings.Decoy)}] Sahte ses {c[2]}";
+            string[] labels =
+            {
+                $"[{KeyName(settings.Flare)}] Fişek {c[0]}",
+                $"[{KeyName(settings.Flashbang)}] Flaş {c[1]}",
+                $"[{KeyName(settings.Decoy)}] Sahte ses {c[2]}"
+            };
+            for (int i = 0; i < 3; i++)
+            {
+                if (utilityItems[i] == null) continue;
+                utilityItems[i].text = labels[i];
+                utilityItems[i].color = c[i] > 0 ? Color.white : new Color(1f, 1f, 1f, 0.36f);
+            }
 
-            float nvTarget = player.NightVisionOn ? 0.16f : 0f;
+            float nvTarget = nvgOn ? 0.02f : 0f;
             Color nc = nvgTint.color;
             nc.a = Mathf.MoveTowards(nc.a, nvTarget, Time.deltaTime * 1.5f);
             nvgTint.color = nc;
@@ -192,6 +236,7 @@ namespace TacticalArena
         public void ShowMatchEnd(bool won, string p1Name, string p2Name, int s1, int s2, MatchStats a, MatchStats b)
         {
             matchEndTitle.text = won ? "Maç senin" : "Maç rakibin";
+            if (matchEndAccent != null) matchEndAccent.color = won ? Blue : Red;
             matchEndName1.text = ShortName(p1Name);
             matchEndName2.text = ShortName(p2Name);
             matchEndScore.text = s1 + " : " + s2;

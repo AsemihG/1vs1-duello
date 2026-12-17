@@ -80,6 +80,8 @@ namespace TacticalArena
             for (int i = All.Count - 1; i >= 0; i--)
                 if (All[i] != null) Destroy(All[i].gameObject);
             All.Clear();
+            foreach (ThrowableUtility stray in FindObjectsByType<ThrowableUtility>(FindObjectsInactive.Include))
+                if (stray != null) Destroy(stray.gameObject);
         }
 
         /// <summary>A burning flare within <paramref name="radius"/> of this point.</summary>
@@ -179,7 +181,18 @@ namespace TacticalArena
         private void OnDestroy()
         {
             All.Remove(this);
-            if (flareLight != null) ArenaLightingController.UnregisterExtraLight(flareLight);
+            if (flareLight != null)
+            {
+                ArenaLightingController.UnregisterExtraLight(flareLight);
+                Destroy(flareLight.gameObject);
+                flareLight = null;
+            }
+            if (flareLoop != null)
+            {
+                flareLoop.Stop();
+                if (flareLoop.gameObject != gameObject) Destroy(flareLoop.gameObject);
+                flareLoop = null;
+            }
         }
 
         private void OnCollisionEnter(Collision col)
@@ -227,41 +240,41 @@ namespace TacticalArena
                 return;
             }
 
-            // Burning magnesium never holds still.
+            // Burning magnesium never holds still — rich DARKROOM 35mm safelight crimson bleed (#E01E28).
             float fade = Mathf.Clamp01(left / 1.2f);
-            float flick = 0.78f + 0.22f * Mathf.PerlinNoise(Time.time * 11f, 0.3f) + UnityEngine.Random.Range(-0.06f, 0.06f);
-            flareLight.intensity = 7f * flick * fade;
-            flareLight.transform.position = transform.position + Vector3.up * 0.12f;
+            float flick = 0.80f + 0.20f * Mathf.PerlinNoise(Time.time * 11f, 0.3f) + UnityEngine.Random.Range(-0.06f, 0.06f);
+            flareLight.intensity = 16.5f * flick * fade;
+            flareLight.transform.position = transform.position + Vector3.up * 0.14f;
             if (flareLoop != null) flareLoop.volume = 0.42f * fade;
 
             smokeTimer -= Time.deltaTime;
             if (smokeTimer <= 0f)
             {
-                smokeTimer = 0.16f;
-                SpawnSmoke(transform.position + Vector3.up * 0.06f, new Color(0.62f, 0.34f, 0.32f, 0.32f * fade));
+                smokeTimer = 0.11f;
+                SpawnSmoke(transform.position + Vector3.up * 0.06f, new Color(0.92f, 0.20f, 0.24f, 0.38f * fade), 0.10f, 0.85f, 2.1f);
             }
         }
 
         private void Ignite()
         {
             GameObject lg = new GameObject("FlareLight");
-            lg.transform.position = transform.position + Vector3.up * 0.12f;
+            lg.transform.position = transform.position + Vector3.up * 0.14f;
             flareLight = lg.AddComponent<Light>();
             flareLight.type = LightType.Point;
-            flareLight.color = new Color(1f, 0.16f, 0.1f);
-            flareLight.range = 10.5f;
-            flareLight.intensity = 7f;
+            flareLight.color = new Color(0.94f, 0.08f, 0.12f); // Safelight Crimson #E01E28
+            flareLight.range = 14.5f;
+            flareLight.intensity = 16.5f;
             flareLight.shadows = LightShadows.Soft;
-            flareLight.shadowStrength = 0.75f;
+            flareLight.shadowStrength = 0.82f;
             ArenaLightingController.RegisterExtraLight(flareLight);
 
             GameObject glow = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Destroy(glow.GetComponent<Collider>());
             glow.name = "FlareGlow";
             glow.transform.SetParent(lg.transform, false);
-            glow.GetComponent<Renderer>().sharedMaterial = ArenaLightingController.CreateGlowMaterial(new Color(1f, 0.25f, 0.15f, 0.9f));
+            glow.GetComponent<Renderer>().sharedMaterial = ArenaLightingController.CreateGlowMaterial(new Color(0.98f, 0.18f, 0.22f, 0.96f));
             glow.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            glow.AddComponent<FaceCamera>().Init(0.7f, null);
+            glow.AddComponent<FaceCamera>().Init(0.92f, null);
 
             ProceduralAudio.Instance?.PlayFlareIgniteAt(transform.position);
             if (ProceduralAudio.Instance != null) flareLoop = ProceduralAudio.Instance.StartFlareLoop(transform);

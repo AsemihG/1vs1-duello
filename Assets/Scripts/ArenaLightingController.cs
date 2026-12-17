@@ -15,17 +15,17 @@ namespace TacticalArena
     {
         public static ArenaLightingController Instance { get; private set; }
 
-        // Night palette from SHADOW_DUEL_PLAN.md: moonlight #7B9BC4, fog #0C131F.
-        public static readonly Color MoonColor = new Color32(0x7B, 0x9B, 0xC4, 255);
-        public static readonly Color NightFog = new Color32(0x0C, 0x13, 0x1F, 255);
-        private static readonly Color FloodColor = new Color(1f, 0.92f, 0.78f);
-        private static readonly Color WallLampColor = new Color(1f, 0.74f, 0.40f);
-        private static readonly Color HeadlightColor = new Color(1f, 0.95f, 0.84f);
-        private static readonly Color TaillightColor = new Color(1f, 0.12f, 0.08f);
+        // DARKROOM 35mm lighting palette: silver-gelatin neutral moon/flood, warm tungsten (#FFE4B5) & safelight crimson (#E01E28).
+        public static readonly Color MoonColor = new Color32(0xD6, 0xDA, 0xE2, 255);
+        public static readonly Color NightFog = new Color32(0x0B, 0x0B, 0x0D, 255);
+        private static readonly Color FloodColor = new Color(0.93f, 0.92f, 0.90f);
+        private static readonly Color WallLampColor = new Color(1.00f, 0.87f, 0.68f);
+        private static readonly Color HeadlightColor = new Color(1.00f, 0.89f, 0.71f);
+        private static readonly Color TaillightColor = new Color(0.88f, 0.12f, 0.16f);
 
-        public const float FloodRange = 38f;
-        public const float FloodIntensity = 150f;
-        public const float FloodAngle = 84f;
+        public const float FloodRange = 42f;
+        public const float FloodIntensity = 225f;
+        public const float FloodAngle = 88f;
 
         public bool IsNight { get; private set; }
         public bool IsBlackout { get; private set; }
@@ -62,19 +62,19 @@ namespace TacticalArena
         // Industrial red warning beacons (SM_WarningBeacon): slow pulse at night, brisk flash in a blackout.
         private readonly List<(Light light, Material mat, GameObject glow, float phase)> warningBeacons =
             new List<(Light, Material, GameObject, float)>();
-        private static readonly Color StatusGreen = new Color(0.25f, 1f, 0.35f);
-        private static readonly Color StatusRed = new Color(1f, 0.1f, 0.06f);
+        private static readonly Color StatusGreen = new Color(0.32f, 0.95f, 0.48f);
+        private static readonly Color StatusRed = new Color(0.88f, 0.12f, 0.16f);
         private Coroutine blackoutRoutine;
 
-        // Blackout darkness: 0 = normal night, 1 = power cut (moon behind clouds, near pitch black).
+        // Blackout darkness: 0 = velvety 35mm silver night, 1 = power cut (pitch-black void; flashlight/flare/NVG required).
         private float darkness, darknessTarget;
-        private const float NightMoon = 0.34f, BlackoutMoon = 0.06f;
-        private const float NightSkyExposure = 0.16f, BlackoutSkyExposure = 0.035f;
-        private const float NightReflection = 0.22f, BlackoutReflection = 0.03f;
-        private const float BlackoutAmbient = 0.22f;
-        private static readonly Color NightAmbSky = new Color(0.115f, 0.145f, 0.215f);
-        private static readonly Color NightAmbEquator = new Color(0.075f, 0.088f, 0.12f);
-        private static readonly Color NightAmbGround = new Color(0.04f, 0.042f, 0.05f);
+        private const float NightMoon = 0.56f, BlackoutMoon = 0.004f;
+        private const float NightSkyExposure = 0.11f, BlackoutSkyExposure = 0.003f;
+        private const float NightReflection = 0.14f, BlackoutReflection = 0.0f;
+        private const float BlackoutAmbient = 0.012f;
+        private static readonly Color NightAmbSky = new Color(0.155f, 0.160f, 0.172f);
+        private static readonly Color NightAmbEquator = new Color(0.105f, 0.108f, 0.116f);
+        private static readonly Color NightAmbGround = new Color(0.055f, 0.057f, 0.062f);
 
         private static Texture2D glowTex;
         private static List<Light> extraLights = new List<Light>();
@@ -129,9 +129,9 @@ namespace TacticalArena
                     {
                         nightSky = new Material(day.Skybox) { name = "SKY_Night (runtime)" };
                         if (nightSky.HasProperty("_Exposure")) nightSky.SetFloat("_Exposure", NightSkyExposure);
-                        if (nightSky.HasProperty("_SkyTint")) nightSky.SetColor("_SkyTint", new Color(0.22f, 0.3f, 0.52f));
+                        if (nightSky.HasProperty("_SkyTint")) nightSky.SetColor("_SkyTint", new Color(0.24f, 0.25f, 0.28f));
                         if (nightSky.HasProperty("_AtmosphereThickness")) nightSky.SetFloat("_AtmosphereThickness", 0.55f);
-                        if (nightSky.HasProperty("_GroundColor")) nightSky.SetColor("_GroundColor", new Color(0.04f, 0.045f, 0.06f));
+                        if (nightSky.HasProperty("_GroundColor")) nightSky.SetColor("_GroundColor", new Color(0.035f, 0.035f, 0.04f));
                         if (nightSky.HasProperty("_SunSize")) nightSky.SetFloat("_SunSize", 0.03f);
                     }
                     RenderSettings.skybox = nightSky;
@@ -563,7 +563,9 @@ namespace TacticalArena
             RenderSettings.ambientSkyColor = NightAmbSky * amb;
             RenderSettings.ambientEquatorColor = NightAmbEquator * amb;
             RenderSettings.ambientGroundColor = NightAmbGround * amb;
-            RenderSettings.fogColor = Color.Lerp(NightFog, NightFog * 0.2f, k);
+            RenderSettings.fogColor = Color.Lerp(NightFog, new Color(0.015f, 0.015f, 0.018f), k);
+            RenderSettings.fogStartDistance = Mathf.Lerp(7f, 4f, k);
+            RenderSettings.fogEndDistance = Mathf.Lerp(62f, 46f, k);
             RenderSettings.reflectionIntensity = Mathf.Lerp(NightReflection, BlackoutReflection, k);
             if (nightSky != null && nightSky.HasProperty("_Exposure"))
                 nightSky.SetFloat("_Exposure", Mathf.Lerp(NightSkyExposure, BlackoutSkyExposure, k));
@@ -632,9 +634,9 @@ namespace TacticalArena
             go.transform.position = pos;
             Light l = go.AddComponent<Light>();
             l.type = LightType.Point;
-            l.color = new Color(1f, 0.72f, 0.36f);
-            l.range = night ? 11f : 5f;
-            l.intensity = night ? 9f : 2.5f;
+            l.color = new Color(1f, 0.86f, 0.64f);
+            l.range = night ? 12.5f : 5f;
+            l.intensity = night ? 11f : 2.5f;
             l.shadows = LightShadows.None;
             Destroy(go, 0.055f);
         }

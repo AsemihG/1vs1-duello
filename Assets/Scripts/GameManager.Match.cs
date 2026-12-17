@@ -24,7 +24,10 @@ namespace TacticalArena
         private enum RoundPhase { Freeze, Live, Over }
 
         private ArenaLightingController lighting;
+        private DarkroomEffect darkroom;
         private NightVisionEffect nightVision;
+        private Texture2D negativeFlashTex;
+        private RenderTexture negativeFlashRT;
         private RoundPhase phase = RoundPhase.Over;
         private float phaseTimer;
         private float roundElapsed;
@@ -53,6 +56,8 @@ namespace TacticalArena
         {
             lighting = ArenaLightingController.Ensure(gameObject);
             lighting.ApplyMode(settings.NightMode);
+            darkroom = DarkroomEffect.Create(transform);
+            darkroom.SetNightMode(lighting.IsNight);
             nightVision = NightVisionEffect.Create(transform);
             bot.NightMode = lighting.IsNight;
             ThrowableUtility.OnFlashbangExploded = OnFlashbang;
@@ -99,6 +104,7 @@ namespace TacticalArena
             bool want = DesiredNight;
             if (lighting == null || lighting.IsNight == want) return;
             lighting.ApplyMode(want);
+            darkroom?.SetNightMode(want);
             bot.NightMode = want;
             if (currentMode == GameMode.Lan && net.IsHost && net.IsConnected)
                 net.Send(new NetPacket { type = "mode", night = want });
@@ -130,6 +136,7 @@ namespace TacticalArena
             clockSyncTimer = 0f;
             blindHold = blindFade = blindPeak = glare = 0f;
             ui.SetBlindness(0f);
+            ui.SetNegativeFlashBurn(0f);
             ui.ShowFreeze(0);
             if (enemyCharacter != null) enemyCharacter.SetFlashlight(false);
             if (roundNum == SideSwitchAfter + 1 && ClockRuns)
@@ -344,6 +351,8 @@ namespace TacticalArena
                 float e = ThrowableUtility.FlashExposure(cam.position, cam.forward, pos);
                 if (e > 0.02f)
                 {
+                    // DARKROOM 35mm: capture the live frame at flash detonation for the inverted 35mm negative burn!
+                    CaptureNegativeFlashFrame();
                     // Amplify only when the flash actually hits our field of view (looking away stays clear).
                     if (player.NightVisionOn) e = Mathf.Clamp01(e * 1.55f + 0.12f);
                     blindPeak = Mathf.Max(blindPeak * (blindHold > 0f ? 1f : 0f), e);
@@ -414,7 +423,41 @@ namespace TacticalArena
                 blindPeak = Mathf.MoveTowards(blindPeak, 0f, dt / Mathf.Max(0.1f, blindFade));
                 flash = blindPeak;
             }
-            ui.SetBlindness(Mathf.Max(flash, glare));
+            ui.SetNegativeFlashBurn(flash);
+            ui.SetBlindness(glare);
+        }
+
+        private void CaptureNegativeFlashFrame()
+        {
+            Camera main = Camera.main;
+            if (main == null || ui == null) return;
+            const int w = 640, h = 360;
+            if (negativeFlashRT == null)
+                negativeFlashRT = new RenderTexture(w, h, 16, RenderTextureFormat.ARGB32) { name = "DarkroomNegativeRT" };
+            if (negativeFlashTex == null)
+                negativeFlashTex = new Texture2D(w, h, TextureFormat.RGB24, false) { name = "DarkroomNegativeSnap" };
+
+            RenderTexture prevMain = main.targetTexture;
+            main.targetTexture = negativeFlashRT;
+            main.Render();
+            main.targetTexture = prevMain;
+
+            foreach (Camera c in FindObjectsByType<Camera>())
+            {
+                if (c.name != "ViewmodelCamera" || !c.enabled) continue;
+                RenderTexture prevVm = c.targetTexture;
+                c.targetTexture = negativeFlashRT;
+                c.Render();
+                c.targetTexture = prevVm;
+                break;
+            }
+
+            RenderTexture prevActive = RenderTexture.active;
+            RenderTexture.active = negativeFlashRT;
+            negativeFlashTex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            negativeFlashTex.Apply();
+            RenderTexture.active = prevActive;
+            ui.SetNegativeFlashTexture(negativeFlashTex);
         }
 
         // ------------------------------------------------------------------ LAN night packets

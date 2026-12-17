@@ -19,6 +19,17 @@ Yol haritasının tamamı `SHADOW_DUEL_PLAN.md` §4'te; burada sadece **şu an �
 
 ## Devir Notları (en yeni üstte)
 
+### 2026-12-18 — Antigravity — DARKROOM 35mm (Kit A) Sanat Yönü, Negatif Flaş, 35mm SLR HUD ve Revizyonlar
+- Yapılan:
+  - **Gümüş-Jelatin Monokrom PBR & Işık Renk Sızması (`Darkroom35mmBuilder.cs`, `Assets/Art/Textures/Arena/Darkroom/`, `DarkroomEffect.cs`):** Tüm 13 Arena materyali orijinal normal/metal/pürüzlülük haritaları korunarak Tri-X gümüş-jelatin monokrom PBR dokulara geçirildi; orijinal 2K PBR silahlar ve asker korundu. URP `DarkroomEffect` (priority 50, NVG 100'ün altında) 35mm film greni, filmik kontrast, optik vinyet ve halation bloom ekler; nötr ışıklar siyah-beyaz fotoğraf gibi görünürken yalnızca kırmızı işaret fişeği (`#E01E28`) ve sıcak tungsten fener (`#FFE4B5`) kimyasal renk sızdırır.
+  - **Film Negatifi Flaş Yanığı (`DarkroomNegativeBurn.shader`, `GameManager.Match.cs`, `GameUIManager.Night.cs`):** Flaşa bakıldığında patlama anındaki canlı kare yakalanıp yanık kenarlı ters çevrilmiş 35mm fotoğraf negatifi olarak ekrana kazınır ve yavaşça solar (yan/arka bakışta `dot <= 0.15` körlük yine 0).
+  - **Gerçek Kesinti Karanlığı & Kırpılan Fener (`ArenaLightingController.cs`, `WeaponSystem.cs`, `HumanCharacter.cs`, `FlashlightCone.cs`, `VolumetricBeam.shader`):** Elektrik kesintisinde arena zifiri karanlığa düşer (fener/NVG/fişek zorunlu); 1. şahısta yapay 3B koni yok (gerçek gölgeli sıcak tungsten `SpotLight`), 3. şahısta 24 ışınla kutu/duvar yüzeyinde kırpılan + derinlik yumuşatmalı sıcak tungsten sis ışını var.
+  - **Revize Tutuşlar & Fişek Temizliği (`HumanCharacter.cs`, `WeaponSystem.cs`, `ThrowableUtility.cs`):** Omuza oturan 3. şahıs AK-47 ve çift elli Deagle tutuşları, revize 1. şahıs kadraj + yalnızca silaha uygulanan ağırlık/sway ve tur başında `FlareLight` + `FlareGlow` + döngü sesinin eksiksiz temizlenmesi.
+  - **35mm SLR Kamera Vizörü HUD (`GameUIManager.{Kit,Hud,Night}.cs`):** Köşe odak çerçeveleri, üstte kadraj/enstantane kadranı tarzı yuvarlak `0:45` sayaç, sol kenarda NVG pilini gösteren analog pozometre ibresi ve minimalist karanlık oda can/mermi kutuları.
+- Nasıl test edildi: Unity 6000.7.0f1 Play Mode 1920×1080 bileşik ekran görüntüleriyle (monokrom arena + kırmızı fişek sızması + SLR HUD, 35mm negatif flaş yanığı, kesinti fener kapalı/açık, kimyasal yeşil NVG) doğrulandı; temiz batchmode derleme `EXIT=0`.
+- Bilinen sorunlar: Yok.
+- Sıradaki adım: İki bilgisayarlı LAN testi ve PR birleştirmesi.
+
 ### 2026-12-17 — Antigravity — Oynanış mantık hataları ve LAN senkron düzeltmeleri
 - Yapılan:
   - **Flashbang (`ThrowableUtility.cs`, `GameManager.Match.cs`):** Bakış açısı `dot <= 0.15` (yan/arka) iken körlük tamamen `0` yapıldı (NVG açıkken de beyazlama yok, yalnızca 4.5m içinde hafif kulak çınlaması); şeffaf araba camından (`BreakableGlass`) ışık geçer hale getirildi.

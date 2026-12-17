@@ -15,9 +15,21 @@ Yol haritasının tamamı `SHADOW_DUEL_PLAN.md` §4'te; burada sadece **şu an �
 -->
 
 ## Sıradaki (Sahipsiz)
-- [ ] LAN testi (iki bilgisayar): fener, kırılma, ekipman, süre bitişi, tekrar oyna paketleri.
+- [ ] LAN testi (iki bilgisayar): fener, kırılma, ekipman, süre bitişi, tekrar oyna, saat/kesinti/lastik/bıçak/silah atma paketleri.
 
 ## Devir Notları (en yeni üstte)
+
+### 2026-12-17 — Antigravity — Oynanış mantık hataları ve LAN senkron düzeltmeleri
+- Yapılan:
+  - **Flashbang (`ThrowableUtility.cs`, `GameManager.Match.cs`):** Bakış açısı `dot <= 0.15` (yan/arka) iken körlük tamamen `0` yapıldı (NVG açıkken de beyazlama yok, yalnızca 4.5m içinde hafif kulak çınlaması); şeffaf araba camından (`BreakableGlass`) ışık geçer hale getirildi.
+  - **NVG & Fişek Kamaşması (`PlayerController.cs`, `ThrowableUtility.cs`, `GameManager.Match.cs`):** Gündüz modunda `N` ile NVG açılması engellendi, düşük pilde boş tıklama sesi kaldırıldı, yanan Road Flare'e NVG ile bakınca kamaşma (`ComputeFlareGlare`) eklendi.
+  - **Freeze / Round Sonu / Ölüm / Radar (`PlayerController.cs`, `WeaponSystem.cs`, `GameManager.cs`, `ProceduralAudio.Night.cs`):** Freeze time'da mouse tekerleği kilidi, round bittikten sonraki 2.2 sn'de oyuncu/bot aksiyon kilidi, ölümde 1. şahıs silah gizleme + yere düşen kamera yüksekliği, round başında kulak çınlaması sıfırlama (`StopEarRing`), maç sonu öncesi pürüzsüz flaş sönmesi, bakış açısı + LOS + ışık tabanlı adil gece radarı (`CanPlayerSpotEnemy`, hem Bot hem LAN).
+  - **BotAI (`BotAI.cs`):** Duvar arkasındaki silah sesinin namlu alevi sanılması giderildi, kutu arkası wallbang kararı FPS bağımsız yapıldı, kesintide fener kullanma olasılığı artırıldı, kör iken zıplama/çömelme durduruldu, fener yön/mesafe dengesi ve lastik patlatma eklendi.
+  - **Ekipman & Cam Tuzağı (`WeaponSystem.cs`, `ThrowableUtility.cs`, `BreakableGlass.cs`):** Duvar içi spawn önleme + oyuncu momentumu ekleme, fırlatma/equip sırasında fener duraklatma, Decoy için yüzey tabanlı ayak sesi, kırılan cam tuzağı için round boyu yerde kalan görsel cam kırıkları (`GlassFloorShard`).
+  - **LAN Senkronu (`GameManager.Match.cs`, `WeaponSystem.cs`):** Host→Client `clock`, `blackout`, `sonar` senkronu; lastik patlatma (`break`), bıçak sallama/iz (`knife`) ve silah atma/alma (`drop` / `pickup`) paketleri eklendi.
+- Nasıl test edildi: Unity 6000.7.0f1 Play Mode otomatik doğrulama testinde 13/13 assertion geçti (ön/arka/yan flash, NVG+arka flash, gündüz NVG engeli, flare NVG kamaşması, kalıcı cam kırığı + reset, fırlatmada fener duraklama, ölümde viewmodel gizleme, arka radar engeli); ardından temiz batchmode derleme hatasız.
+- Test edilmedi: İki bilgisayarlı fiziksel LAN oturumu.
+- Sıradaki adım: İki bilgisayarlı LAN testi.
 
 ### 2026-12-17 — Antigravity — Gece sesleri, arena detayları ve HUD/NVG görsel kontrolü
 - Yapılan:

@@ -26,16 +26,19 @@ namespace TacticalArena
         public Action<Vector3, Vector3, bool, List<Vector3>, List<Vector3>> OnLocalShotFired;
         public Action<int> OnLocalWeaponSwitched;
         public Action<int> OnLocalReloadStarted;
-        /// <summary>The local player broke a lamp or a window here (sent to the other computer).</summary>
+        /// <summary>The local player broke a lamp, window or tire here (sent to the other computer).</summary>
         public Action<Vector3> OnLocalBreak;
         public Action<UtilityType, Vector3, Vector3> OnLocalUtilityThrown;
+        public Action<int, int, Vector3, Vector3> OnLocalWeaponDropped;
+        public Action<Vector3> OnLocalWeaponPickedUp;
+        public Action<bool, bool, Vector3, Vector3, SurfaceType> OnLocalKnifeSwing;
 
         // --- Night: flashlight and utilities ---
         public const float FlashlightRange = 24f;
         public const float FlashlightAngle = 46f;
-        /// <summary>Flashlight switch position; it only shines while a gun (not the knife) is out.</summary>
+        /// <summary>Flashlight switch position; it only shines while a gun is held ready (not knife/throwing).</summary>
         public bool FlashlightOn { get; private set; }
-        public bool FlashlightActive => FlashlightOn && ActiveWeapon != 2 && OwnerAlive;
+        public bool FlashlightActive => FlashlightOn && ActiveWeapon != 2 && OwnerAlive && !IsEquipping;
         public bool OwnerAlive { get; set; } = true;
         public readonly int[] UtilityCount = { 1, 1, 1 };
         private Light flashlightBeam;
@@ -275,15 +278,24 @@ namespace TacticalArena
         }
 
         /// <summary>Throws a flare, flashbang or decoy if one is left this round.</summary>
-        public bool ThrowUtility(UtilityType type)
+        public bool ThrowUtility(UtilityType type, Vector3 carrierVel = default)
         {
             int i = (int)type;
             if (PlayerCamera == null || UtilityCount[i] <= 0 || throwCooldown > 0f || IsReloading) return false;
             UtilityCount[i]--;
             throwCooldown = 0.7f;
             Transform cam = PlayerCamera.transform;
-            Vector3 pos = cam.position + cam.forward * 0.45f + cam.right * 0.08f - cam.up * 0.08f;
-            Vector3 vel = cam.forward * 14.5f + Vector3.up * 2.3f;
+            // Prevent spawning inside a wall or crate when pressed right up against cover.
+            float spawnDist = 0.45f;
+            if (Physics.Raycast(cam.position, cam.forward, out RaycastHit wallHit, 0.52f, ~0, QueryTriggerInteraction.Ignore) &&
+                !(wallHit.collider is CharacterController) &&
+                wallHit.collider.gameObject.layer != HumanCharacter.CorpseLayer &&
+                wallHit.collider.gameObject.layer != ViewmodelLayer)
+            {
+                spawnDist = Mathf.Clamp(wallHit.distance - 0.14f, 0.08f, 0.45f);
+            }
+            Vector3 pos = cam.position + cam.forward * spawnDist + cam.right * (spawnDist > 0.25f ? 0.08f : 0f) - cam.up * 0.08f;
+            Vector3 vel = cam.forward * 14.5f + Vector3.up * 2.3f + carrierVel * 0.45f;
             ThrowableUtility.Spawn(type, pos, vel, true);
             OnLocalUtilityThrown?.Invoke(type, pos, vel);
             // The gun dips out of the way and comes back up, like after a weapon switch.
@@ -374,8 +386,10 @@ namespace TacticalArena
             int droppedIdx = ActiveWeapon;
             int droppedAmmo = Ammo[droppedIdx];
             HasWeapon[droppedIdx] = false;
-            SpawnDroppedWeapon(droppedIdx, droppedAmmo, PlayerCamera.transform.position + PlayerCamera.transform.forward * 0.65f - Vector3.up * 0.12f,
-                PlayerCamera.transform.forward * 4.2f + Vector3.up * 1.4f);
+            Vector3 pos = PlayerCamera.transform.position + PlayerCamera.transform.forward * 0.65f - Vector3.up * 0.12f;
+            Vector3 vel = PlayerCamera.transform.forward * 4.2f + Vector3.up * 1.4f;
+            SpawnDroppedWeapon(droppedIdx, droppedAmmo, pos, vel);
+            OnLocalWeaponDropped?.Invoke(droppedIdx, droppedAmmo, pos, vel);
 
             int next = HasWeapon[0] ? 0 : (HasWeapon[1] ? 1 : 2);
             ForceSelectWeapon(next, true);
@@ -387,18 +401,48 @@ namespace TacticalArena
             DroppedWeaponPickup pick = NearbyPickup;
             int idx = pick.WeaponIdx;
             int ammo = pick.Ammo;
+            Vector3 pickPos = pick.transform.position;
 
             if (HasWeapon[idx])
             {
-                SpawnDroppedWeapon(idx, Ammo[idx], PlayerCamera.transform.position + PlayerCamera.transform.forward * 0.55f - Vector3.up * 0.15f,
-                    PlayerCamera.transform.forward * 3.0f + Vector3.up * 1.1f);
+                Vector3 dropPos = PlayerCamera.transform.position + PlayerCamera.transform.forward * 0.55f - Vector3.up * 0.15f;
+                Vector3 dropVel = PlayerCamera.transform.forward * 3.0f + Vector3.up * 1.1f;
+                SpawnDroppedWeapon(idx, Ammo[idx], dropPos, dropVel);
+                OnLocalWeaponDropped?.Invoke(idx, Ammo[idx], dropPos, dropVel);
             }
 
             HasWeapon[idx] = true;
             Ammo[idx] = Mathf.Clamp(ammo, 0, MagSizes[idx]);
             Destroy(pick.gameObject);
             NearbyPickup = null;
+            OnLocalWeaponPickedUp?.Invoke(pickPos);
             ForceSelectWeapon(idx, true);
+        }
+
+        /// <summary>Spawns a dropped weapon thrown by the remote LAN player.</summary>
+        public void SpawnRemoteDroppedWeapon(int weaponIdx, int ammo, Vector3 pos, Vector3 vel)
+        {
+            if (weaponIdx != 0 && weaponIdx != 1) return;
+            SpawnDroppedWeapon(weaponIdx, ammo, pos, vel);
+        }
+
+        /// <summary>Removes the dropped weapon picked up by the remote LAN player.</summary>
+        public void RemoveDroppedWeaponNear(Vector3 pos)
+        {
+            DroppedWeaponPickup best = null;
+            float bestDist = 2.0f;
+            for (int i = DroppedWeaponPickup.All.Count - 1; i >= 0; i--)
+            {
+                DroppedWeaponPickup p = DroppedWeaponPickup.All[i];
+                if (p == null) { DroppedWeaponPickup.All.RemoveAt(i); continue; }
+                float d = Vector3.Distance(p.transform.position, pos);
+                if (d < bestDist) { bestDist = d; best = p; }
+            }
+            if (best != null)
+            {
+                if (NearbyPickup == best) NearbyPickup = null;
+                Destroy(best.gameObject);
+            }
         }
 
         private void SpawnDroppedWeapon(int weaponIdx, int ammo, Vector3 pos, Vector3 vel)
@@ -484,6 +528,8 @@ namespace TacticalArena
             equipTimer = Mathf.Max(0f, equipTimer - dt);
             throwCooldown = Mathf.Max(0f, throwCooldown - dt);
             InspectTimer = Mathf.Max(0f, InspectTimer - dt);
+            if (viewmodelRoot != null && viewmodelRoot.gameObject.activeSelf != OwnerAlive)
+                viewmodelRoot.gameObject.SetActive(OwnerAlive);
             if (flashlightBeam != null && flashlightBeam.enabled != FlashlightActive) flashlightBeam.enabled = FlashlightActive;
             barrelHeat = Mathf.Max(0f, barrelHeat - dt * 0.28f);
             if (ActiveWeapon == 0 && !IsReloading && !IsEquipping && barrelHeat > 0.42f && fireCooldown <= 0f && akRig != null && viewmodelRoot != null)
@@ -680,6 +726,7 @@ namespace TacticalArena
                 if (tire != null && !tire.IsPopped)
                 {
                     tire.Pop(hit.point, hit.normal);
+                    OnLocalBreak?.Invoke(hit.point);
                     endPoint = hit.point;
                     break;
                 }
@@ -776,6 +823,7 @@ namespace TacticalArena
                 if (tire != null && !tire.IsPopped)
                 {
                     tire.Pop(hit.point, hit.normal);
+                    OnLocalBreak?.Invoke(hit.point);
                     return;
                 }
                 BreakableLight lamp = hit.collider.GetComponent<BreakableLight>();
@@ -790,7 +838,24 @@ namespace TacticalArena
                 SpawnKnifeSlash(hit.point, hit.normal, heavy);
                 SpawnSurfaceImpactFX(hit.point, hit.normal, surf);
                 ProceduralAudio.Instance?.PlaySurfaceHitAt(surf, hit.point);
+                OnLocalKnifeSwing?.Invoke(heavy, true, hit.point, hit.normal, surf);
                 return;
+            }
+            OnLocalKnifeSwing?.Invoke(heavy, false, origin, dir, SurfaceType.Stone);
+        }
+
+        /// <summary>Replays a remote LAN player's knife swing / wall slash.</summary>
+        public void ReplayRemoteKnifeSlash(bool heavy, bool hitSurface, Vector3 pos, Vector3 normal, SurfaceType surf)
+        {
+            if (hitSurface)
+            {
+                SpawnKnifeSlash(pos, normal, heavy);
+                SpawnSurfaceImpactFX(pos, normal, surf);
+                ProceduralAudio.Instance?.PlaySurfaceHitAt(surf, pos, 0.7f);
+            }
+            else
+            {
+                ProceduralAudio.Instance?.PlayWeaponShotAt(2, pos);
             }
         }
 

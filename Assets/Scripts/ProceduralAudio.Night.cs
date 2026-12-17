@@ -109,6 +109,13 @@ namespace TacticalArena
             earRingLevel = Mathf.Max(earRingLevel, Mathf.Clamp01(strength));
         }
 
+        /// <summary>Clears any flashbang ear ringing immediately (round reset or leaving match).</summary>
+        public void StopEarRing()
+        {
+            earRingLevel = 0f;
+            if (earRingVoice != null && earRingVoice.isPlaying) earRingVoice.Stop();
+        }
+
         public void PlayDecoyTickAt(Vector3 pos) => Play3DAt(Recorded("decoy_tick", decoyTickClip), pos, 0.7f * envVol, 2f, 26f, 0.9f, 1.1f);
         public void PlaySonarPing() => Play("sonar", sonarClip, 0.5f * envVol, 1f, 1f);
         public void PlayCountdown(bool go) => Play(go ? "beep_go" : "beep", go ? beepGoClip : beepClip, 0.45f * envVol, 1f, 1f);

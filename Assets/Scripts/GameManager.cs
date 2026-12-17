@@ -542,10 +542,17 @@ namespace TacticalArena
 
             if (matchOver)
             {
-                // Match end screen: the world keeps running but nobody plays.
-                ui.SetBlindness(0f);
-                nightVision?.SetActive(false);
-                player.Tick(Time.deltaTime, false);
+                // Keep flash fade smooth until the match end card actually opens.
+                if (ui.MatchEndVisible)
+                {
+                    ui.SetBlindness(0f);
+                    nightVision?.SetActive(false);
+                }
+                else
+                {
+                    TickEyes(Time.deltaTime);
+                }
+                player.Tick(Time.deltaTime, false, false);
                 return;
             }
 
@@ -576,16 +583,16 @@ namespace TacticalArena
             float dt = Time.deltaTime;
             bool canControl = !paused && Cursor.lockState == CursorLockMode.Locked;
             TickMatch(dt);
-            player.Tick(dt, canControl, !Frozen);
+            player.Tick(dt, canControl, !Frozen && !roundOver);
             ui.UpdatePlayerHud(player, weapons);
             ui.UpdateNightHud(player, weapons, lighting != null && lighting.IsNight);
             TickEyes(dt);
 
             if (currentMode == GameMode.Bot)
             {
+                bot.RoundOver = roundOver;
                 if (!paused) bot.Tick(dt, player);
-                // At night the radar only shows what you could really see.
-                bool inSight = lighting != null && lighting.IsNight ? bot.HasLineOfSight && (bot.FlashlightOn || Vector3.Distance(player.transform.position, bot.transform.position) < 10f) : bot.HasLineOfSight;
+                bool inSight = CanPlayerSpotEnemy(bot.IsAlive, bot.FlashlightOn);
                 ui.UpdateRadar(player.transform.position, player.Yaw, enemyCharacter.transform.position, bot.IsAlive, inSight, Time.time - lastEnemyShotTime);
             }
             else if (currentMode == GameMode.Lan && net.IsConnected)
@@ -612,7 +619,8 @@ namespace TacticalArena
                     enemyCharacter.UpdatePose(lanCrouch, lanWalkPhase, moving ? 1f : 0f, lanWeapon, lanPitch, lanInspect);
                     TickLanNight(dt, lanFlashlight, moving);
                 }
-                ui.UpdateRadar(player.transform.position, player.Yaw, enemyCharacter.transform.position, lanPeerAlive, false, Time.time - lastEnemyShotTime);
+                bool inSight = CanPlayerSpotEnemy(lanPeerAlive, lanFlashlight);
+                ui.UpdateRadar(player.transform.position, player.Yaw, enemyCharacter.transform.position, lanPeerAlive, inSight, Time.time - lastEnemyShotTime);
 
                 if (Time.time - lastLanSend > 0.033f)
                 {
@@ -641,6 +649,7 @@ namespace TacticalArena
             ThrowableUtility.DestroyAll();
             lighting?.StopBlackout(true);
             nightVision?.SetActive(false);
+            audioSys?.StopEarRing();
             ui.SetBlindness(0f);
             ui.SetRoundClock(0f, false);
             ui.ShowFreeze(0);

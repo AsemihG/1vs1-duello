@@ -91,6 +91,45 @@ namespace TacticalArena
             return false;
         }
 
+        /// <summary>How strongly a burning flare dazzles someone looking toward it (used for NVG glare, 0..0.45).</summary>
+        public static float ComputeFlareGlare(Vector3 eye, Vector3 forward)
+        {
+            float maxGlare = 0f;
+            Vector3 fwd = forward.normalized;
+            for (int i = 0; i < All.Count; i++)
+            {
+                ThrowableUtility u = All[i];
+                if (u == null || u.Type != UtilityType.Flare || u.flareLight == null || !u.flareLight.enabled) continue;
+                Vector3 target = u.transform.position + Vector3.up * 0.14f;
+                Vector3 to = target - eye;
+                float dist = to.magnitude;
+                if (dist > 18f || dist < 0.15f) continue;
+                Vector3 dir = to / dist;
+                float dot = Vector3.Dot(fwd, dir);
+                if (dot < 0.45f) continue;
+                if (HasOpaqueBlocker(eye, dir, dist - 0.2f)) continue;
+                float k = Mathf.InverseLerp(18f, 2.5f, dist) * Mathf.InverseLerp(0.45f, 0.96f, dot);
+                maxGlare = Mathf.Max(maxGlare, k * 0.45f);
+            }
+            return maxGlare;
+        }
+
+        private static bool HasOpaqueBlocker(Vector3 origin, Vector3 dir, float distance)
+        {
+            if (distance <= 0.05f) return false;
+            RaycastHit[] hits = Physics.RaycastAll(origin, dir, distance, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider c = hits[i].collider;
+                if (c is CharacterController || c.gameObject.layer == HumanCharacter.CorpseLayer ||
+                    c.gameObject.layer == WeaponSystem.ViewmodelLayer) continue;
+                // Light passes through transparent car windows.
+                if (c.GetComponent<BreakableGlass>() != null) continue;
+                return true;
+            }
+            return false;
+        }
+
         private static GameObject BuildBody(UtilityType type)
         {
             string model = type == UtilityType.Flare ? "SM_RoadFlare" : (type == UtilityType.Flashbang ? "SM_Flashbang" : "SM_Decoy");
@@ -254,27 +293,32 @@ namespace TacticalArena
 
         /// <summary>
         /// How hard a flashbang at <paramref name="bang"/> hits someone looking along <paramref name="forward"/>
-        /// from <paramref name="eye"/>: 0 = not at all, 1 = full whiteout. Walls block it completely.
+        /// from <paramref name="eye"/>: 0 = not at all (turned away or blocked by wall), 1 = full whiteout.
         /// </summary>
         public static float FlashExposure(Vector3 eye, Vector3 forward, Vector3 bang)
         {
             Vector3 to = bang - eye;
             float dist = to.magnitude;
             if (dist > 26f) return 0f;
-            if (dist > 0.4f)
-            {
-                RaycastHit[] hits = Physics.RaycastAll(eye, to / dist, dist - 0.25f, ~0, QueryTriggerInteraction.Ignore);
-                foreach (RaycastHit h in hits)
-                {
-                    Collider c = h.collider;
-                    if (c is CharacterController || c.gameObject.layer == HumanCharacter.CorpseLayer || c.gameObject.layer == WeaponSystem.ViewmodelLayer) continue;
-                    return 0f;
-                }
-            }
+            Vector3 dir = dist > 0.01f ? to / dist : forward.normalized;
+            if (dist > 0.35f && HasOpaqueBlocker(eye, dir, dist - 0.25f)) return 0f;
+
+            // Turning away (> ~81 deg off-axis or behind you) avoids blinding whiteout completely.
+            float dot = dist > 0.01f ? Vector3.Dot(forward.normalized, dir) : 1f;
+            if (dot <= 0.15f) return 0f;
+
             float distK = dist < 6f ? 1f : Mathf.InverseLerp(26f, 6f, dist);
-            float dot = dist > 0.01f ? Vector3.Dot(forward.normalized, to / dist) : 1f;
-            float angleK = dot > 0.5f ? 1f : (dot > -0.2f ? Mathf.Lerp(0.35f, 1f, (dot + 0.2f) / 0.7f) : 0.22f);
+            float angleK = dot >= 0.65f ? 1f : Mathf.Lerp(0.18f, 1f, (dot - 0.15f) / 0.50f);
             return Mathf.Clamp01(distK * angleK);
+        }
+
+        /// <summary>True when a flashbang has unblocked line of sight from <paramref name="eye"/> within <paramref name="maxDist"/>.</summary>
+        public static bool HasClearLineOfSight(Vector3 eye, Vector3 target, float maxDist)
+        {
+            Vector3 to = target - eye;
+            float dist = to.magnitude;
+            if (dist > maxDist) return false;
+            return dist <= 0.35f || !HasOpaqueBlocker(eye, to / dist, dist - 0.25f);
         }
 
         // ------------------------------------------------------------------ decoy
@@ -307,10 +351,20 @@ namespace TacticalArena
             else
             {
                 Vector3 step = p + new Vector3(Mathf.Sin(decoyStep * 1.3f), 0f, Mathf.Cos(decoyStep * 1.3f)) * 0.35f;
-                ProceduralAudio.Instance?.PlayFootstepAt(step, SurfaceType.Dirt);
+                ProceduralAudio.Instance?.PlayFootstepAt(step, DetectGroundSurface(p));
                 NoiseBus.Emit(step, 17f, NoiseKind.Decoy, false);
                 decoyTimer = UnityEngine.Random.Range(0.33f, 0.41f);
             }
+        }
+
+        private static SurfaceType DetectGroundSurface(Vector3 pos)
+        {
+            if (Physics.Raycast(pos + Vector3.up * 0.25f, Vector3.down, out RaycastHit hit, 0.85f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                SurfaceMaterial sm = hit.collider.GetComponent<SurfaceMaterial>() ?? hit.collider.GetComponentInParent<SurfaceMaterial>();
+                if (sm != null) return sm.Surface;
+            }
+            return SurfaceType.Dirt;
         }
 
         // ------------------------------------------------------------------ smoke

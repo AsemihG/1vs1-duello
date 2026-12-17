@@ -17,9 +17,16 @@ Yol haritasının tamamı `SHADOW_DUEL_PLAN.md` §4'te; burada sadece **şu an �
 ## Sıradaki (Sahipsiz)
 - [ ] LAN testi (iki bilgisayar): fener, kırılma, ekipman, süre bitişi, tekrar oyna paketleri.
 - [ ] Gece HUD'unun görsel kontrolü (sayaç, ekipman satırı, maç sonu ekranı, gece görüşü) — Antigravity'ye uygun.
-- [ ] 3D modeller: `SM_FloodlightTower`, `SM_RoadFlare`, `SM_Flashbang`, `SM_Decoy`, `SM_Karambit`, `SM_GeneratorBox` (kod şu an geçici şekiller kullanıyor).
+- [ ] İsteğe bağlı gece arena detayları (kırmızı uyarı lambaları, duvar lambaları, metal variller) — SHADOW_DUEL_PLAN.md Aşama 3 sanat.
+- [ ] Gerçek kayıtlı sesler: `flashlight_01`, `flare_01`, `flashbang_01` (şu an prosedürel; lisans notu `Art/Source/README.md`'ye).
 
 ## Devir Notları (en yeni üstte)
+
+### 2026-12-17 — Claude — Gece modelleri
+- Yapılan: `props_kit.py` ile özgün `SM_RoadFlare`, `SM_Flashbang`, `SM_Decoy` (1K PBR, `MAT_*` Build Combat Materials ile); `night_arena_kit.py` ile `SM_FloodlightTower` (vurulabilir `LampGlass`) ve `SM_GeneratorBox` (`StatusLamp`). 4 kule köşelere, jeneratör batı duvarına (`make_layout.py`); yeni menü **TacticalArena → 3. Yeni Parçaları Sahneye Ekle** sahneyi baştan kurmadan ekledi (ışık haritaları korunuyor, yeni parçalar light probe ile aydınlanıyor). Kule camı gece parlıyor; jeneratör lambası gece yeşil, kesintide kırmızı yanıp sönüyor. Ekipman çarpışma kutuları modellere göre; Karambit geçici kaplaması kaldırıldı (artık `MAT_Karambit`).
+- Nasıl test edildi: batch derleme hatasız; Play Mode'da 4 projektör bulundu ve yanıyor, lambalar ortaya bakıyor; kule, jeneratör (normal + kesinti), fişek/flaş/sahte ses ve karambit ekran görüntüleriyle kontrol edildi, hata yok.
+- Bilinen sorunlar: birinci şahıs karambit görüntüsü ayrıca fotoğraflanmadı (aynı FBX materyali, dünyada doğru görünüyor).
+- Sıradaki adım: yukarıdaki "Sıradaki" listesi.
 
 ### 2026-12-17 — Claude — Gölge Düellosu Aşama 1–3 kodu
 - Yapılan: SHADOW_DUEL_PLAN.md Aşama 1–3'ün tüm kod görevleri. Gece/gündüz modu (`ArenaLightingController`), fener (T), vurulabilir projektörler, gece namlu ışığı, fişek/flaş/sahte ses (4/5/6, `ThrowableUtility`), cam kırığı çıtırtısı, 3 sn freeze + 45 sn round + ilk 7'ye + 7. rounddan taraf değişimi + maç sonu ekranı (`GameManager.Match.cs`, `GameUIManager.Night.cs`), son 15 sn sonar, sesleri ve feneri algılayan gece botu, gece görüşü (N, `NightVisionEffect`). Elektrik kesintisi kullanıcı isteğiyle her 10 sn'de bir, 5 sn, neredeyse zifiri karanlık.

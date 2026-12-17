@@ -101,11 +101,21 @@ namespace TacticalArena
                 go = new GameObject(model);
                 GameObject vis = Instantiate(prefab, go.transform, false);
                 foreach (Collider c in vis.GetComponentsInChildren<Collider>()) Destroy(c);
-                CapsuleCollider cap = go.AddComponent<CapsuleCollider>();
-                cap.direction = 2;
-                cap.radius = type == UtilityType.Decoy ? 0.045f : 0.035f;
-                cap.height = type == UtilityType.Flare ? 0.26f : 0.13f;
-                cap.center = new Vector3(0f, 0f, cap.height * 0.4f);
+                // Sizes of the props_kit.py models: origin at the bottom, long axis +Z.
+                if (type == UtilityType.Decoy)
+                {
+                    BoxCollider box = go.AddComponent<BoxCollider>();
+                    box.size = new Vector3(0.08f, 0.08f, 0.072f);
+                    box.center = new Vector3(0f, 0f, 0.036f);
+                }
+                else
+                {
+                    CapsuleCollider cap = go.AddComponent<CapsuleCollider>();
+                    cap.direction = 2;
+                    cap.radius = type == UtilityType.Flare ? 0.015f : 0.028f;
+                    cap.height = type == UtilityType.Flare ? 0.23f : 0.122f;
+                    cap.center = new Vector3(0f, 0f, cap.height * 0.5f);
+                }
             }
             else
             {

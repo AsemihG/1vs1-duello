@@ -21,7 +21,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: MAT_Wood_Planks
-  m_Shader: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
+  m_Shader: {fileID: 4800000, guid: 3d605d13a07b16a429384af938e2fe55, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
@@ -32,8 +32,7 @@ Material:
   m_EnableInstancingVariants: 1
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: -1
-  stringTagMap:
-    RenderType: Opaque
+  stringTagMap: {}
   disabledShaderPasses:
   - MOTIONVECTORS
   m_LockedProperties: 
@@ -41,7 +40,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: dc6de4a5ff9985b4195ba5bb612d7198, type: 3}
+        m_Texture: {fileID: 2800000, guid: 629b2ebbf447c5d41a8c7b4cec54b288, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
@@ -101,9 +100,12 @@ Material:
     - _AddPrecomputedVelocity: 0
     - _AlphaClip: 0
     - _AlphaToMask: 0
+    - _AmbientFloor: 0.62
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
-    - _BumpScale: 1
+    - _BumpScale: 0.7
+    - _CelMid: 0.24
+    - _CelSteps: 0.14
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
     - _Cull: 2
@@ -112,20 +114,32 @@ Material:
     - _DetailNormalMapScale: 1
     - _DstBlend: 0
     - _DstBlendAlpha: 0
+    - _EdgeDimInBlackout: 0
+    - _EdgeSharpness: 2.6
+    - _EdgeStrength: 0.88
+    - _EdgeThreshold: 0.36
     - _EnvironmentReflections: 1
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
+    - _HatchScale: 22
+    - _HatchStrength: 0.34
     - _Metallic: 0
     - _OcclusionStrength: 1
+    - _OutlineDimInBlackout: 0
+    - _OutlineWidth: 0.012
     - _Parallax: 0.005
     - _QueueOffset: 0
     - _ReceiveFog: 1
     - _ReceiveShadows: 1
+    - _RedGlowBoost: 0
+    - _RimPower: 4
+    - _RimStrength: 0.12
     - _ScreenSpaceReflections: 1
     - _ScreenSpaceReflectionsContributeTransparent: 1
     - _Smoothness: 1
     - _SmoothnessTextureChannel: 0
+    - _SpecStrength: 0.08
     - _SpecularHighlights: 1
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
@@ -136,7 +150,11 @@ Material:
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _EdgeColor: {r: 0.050980393, g: 0.05490196, b: 0.07058824, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _OutlineColor: {r: 0.050980393, g: 0.05490196, b: 0.07058824, a: 1}
+    - _RimColor: {r: 0.9098039, g: 0.5803922, b: 0.21176471, a: 1}
+    - _ShadowColor: {r: 0.28, g: 0.14, b: 0.04, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

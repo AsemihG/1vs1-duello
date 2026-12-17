@@ -37,6 +37,8 @@ namespace TacticalArena
         private bool landed;
         private float landedAt = -1f;
         private Light flareLight;
+        private GameObject flareInkSplash;
+        private Material flareInkMat;
         private AudioSource flareLoop;
         private float smokeTimer;
         private float decoyTimer;
@@ -47,6 +49,7 @@ namespace TacticalArena
 
         private static PhysicsMaterial bounceMat;
         private static Texture2D smokeTex;
+        private static Texture2D inkSplashTex;
 
         public static ThrowableUtility Spawn(UtilityType type, Vector3 pos, Vector3 velocity, bool thrownByLocal)
         {
@@ -180,6 +183,8 @@ namespace TacticalArena
         {
             All.Remove(this);
             if (flareLight != null) ArenaLightingController.UnregisterExtraLight(flareLight);
+            if (flareInkSplash != null) Destroy(flareInkSplash);
+            if (flareInkMat != null) Destroy(flareInkMat);
         }
 
         private void OnCollisionEnter(Collision col)
@@ -189,6 +194,8 @@ namespace TacticalArena
             {
                 lastBounce = Time.time;
                 ProceduralAudio.Instance?.PlayUtilityBounceAt(transform.position, speed / 6f);
+                AcousticRipple.Spawn(transform.position, Mathf.Clamp(speed * 0.25f, 0.9f, 2.2f),
+                    new Color(AcousticRipple.SonarCyan.r, AcousticRipple.SonarCyan.g, AcousticRipple.SonarCyan.b, 0.55f), 0.7f);
             }
             if (!landed && col.contactCount > 0 && col.GetContact(0).normal.y > 0.55f)
             {
@@ -222,6 +229,7 @@ namespace TacticalArena
                 done = true;
                 ArenaLightingController.UnregisterExtraLight(flareLight);
                 Destroy(flareLight.gameObject);
+                if (flareInkSplash != null) Destroy(flareInkSplash);
                 if (flareLoop != null) flareLoop.Stop();
                 Destroy(gameObject, 6f);
                 return;
@@ -230,41 +238,121 @@ namespace TacticalArena
             // Burning magnesium never holds still.
             float fade = Mathf.Clamp01(left / 1.2f);
             float flick = 0.78f + 0.22f * Mathf.PerlinNoise(Time.time * 11f, 0.3f) + UnityEngine.Random.Range(-0.06f, 0.06f);
-            flareLight.intensity = 7f * flick * fade;
-            flareLight.transform.position = transform.position + Vector3.up * 0.12f;
+            flareLight.intensity = 10f * flick * fade;
+            flareLight.transform.position = transform.position + Vector3.up * 0.14f;
+            if (flareInkSplash != null && flareInkMat != null)
+            {
+                flareInkSplash.transform.position = new Vector3(transform.position.x, 0.022f, transform.position.z);
+                float spScale = (2.7f + 0.22f * flick) * (0.6f + 0.4f * fade);
+                flareInkSplash.transform.localScale = Vector3.one * spScale;
+                Color ic = new Color(1f, 0.14f, 0.22f, 0.82f * flick * fade);
+                flareInkMat.color = ic;
+                if (flareInkMat.HasProperty("_BaseColor")) flareInkMat.SetColor("_BaseColor", ic);
+            }
             if (flareLoop != null) flareLoop.volume = 0.42f * fade;
 
             smokeTimer -= Time.deltaTime;
             if (smokeTimer <= 0f)
             {
-                smokeTimer = 0.16f;
-                SpawnSmoke(transform.position + Vector3.up * 0.06f, new Color(0.62f, 0.34f, 0.32f, 0.32f * fade));
+                smokeTimer = 0.14f;
+                SpawnSmoke(transform.position + Vector3.up * 0.06f, new Color(1f, 0.18f, 0.26f, 0.42f * fade));
             }
         }
 
         private void Ignite()
         {
             GameObject lg = new GameObject("FlareLight");
-            lg.transform.position = transform.position + Vector3.up * 0.12f;
+            lg.transform.position = transform.position + Vector3.up * 0.14f;
             flareLight = lg.AddComponent<Light>();
             flareLight.type = LightType.Point;
-            flareLight.color = new Color(1f, 0.16f, 0.1f);
-            flareLight.range = 10.5f;
-            flareLight.intensity = 7f;
+            flareLight.color = new Color(1f, 0.14f, 0.22f);   // Vermilion Ink #FF2438
+            flareLight.range = 12.5f;
+            flareLight.intensity = 10f;
             flareLight.shadows = LightShadows.Soft;
-            flareLight.shadowStrength = 0.75f;
+            flareLight.shadowStrength = 0.8f;
             ArenaLightingController.RegisterExtraLight(flareLight);
+
+            // CARBON CHALK: vermilion graphic ink-splatter glow painted on the charcoal floor under the flare.
+            flareInkSplash = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Destroy(flareInkSplash.GetComponent<Collider>());
+            flareInkSplash.name = "FlareInkSplash";
+            flareInkSplash.transform.position = new Vector3(transform.position.x, 0.022f, transform.position.z);
+            flareInkSplash.transform.rotation = Quaternion.Euler(90f, UnityEngine.Random.Range(0f, 360f), 0f);
+            flareInkSplash.transform.localScale = Vector3.one * 2.8f;
+            flareInkMat = CreateInkSplashMaterial(new Color(1f, 0.14f, 0.22f, 0.82f));
+            Renderer sr = flareInkSplash.GetComponent<Renderer>();
+            sr.sharedMaterial = flareInkMat;
+            sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            sr.receiveShadows = false;
 
             GameObject glow = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Destroy(glow.GetComponent<Collider>());
             glow.name = "FlareGlow";
             glow.transform.SetParent(lg.transform, false);
-            glow.GetComponent<Renderer>().sharedMaterial = ArenaLightingController.CreateGlowMaterial(new Color(1f, 0.25f, 0.15f, 0.9f));
+            glow.GetComponent<Renderer>().sharedMaterial = ArenaLightingController.CreateGlowMaterial(new Color(1f, 0.20f, 0.28f, 0.95f));
             glow.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            glow.AddComponent<FaceCamera>().Init(0.7f, null);
+            glow.AddComponent<FaceCamera>().Init(0.85f, null);
 
             ProceduralAudio.Instance?.PlayFlareIgniteAt(transform.position);
             if (ProceduralAudio.Instance != null) flareLoop = ProceduralAudio.Instance.StartFlareLoop(transform);
+        }
+
+        private static Texture2D GetInkSplashTexture()
+        {
+            if (inkSplashTex != null) return inkSplashTex;
+            const int s = 256;
+            inkSplashTex = new Texture2D(s, s, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "VermilionInkSplash" };
+            float c = (s - 1) * 0.5f;
+            // Fixed deterministic ink splatter droplets around the core
+            Vector3[] drops =
+            {
+                new Vector3(0.62f, 0.18f, 0.07f), new Vector3(-0.58f, 0.28f, 0.06f), new Vector3(0.24f, -0.64f, 0.08f),
+                new Vector3(-0.42f, -0.52f, 0.065f), new Vector3(0.48f, -0.42f, 0.055f), new Vector3(-0.68f, -0.15f, 0.05f),
+                new Vector3(0.12f, 0.68f, 0.06f), new Vector3(-0.22f, 0.62f, 0.05f), new Vector3(0.76f, -0.08f, 0.04f),
+                new Vector3(-0.15f, -0.76f, 0.045f), new Vector3(0.55f, 0.48f, 0.045f), new Vector3(-0.55f, 0.56f, 0.04f)
+            };
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float dx = (x - c) / c, dy = (y - c) / c;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float ang = Mathf.Atan2(dy, dx);
+                    float lobe = 0.44f + 0.11f * Mathf.Sin(ang * 4f + 0.4f) + 0.07f * Mathf.Cos(ang * 7f - 1.1f)
+                               + 0.05f * Mathf.Sin(ang * 13f + 2.0f) + 0.03f * Mathf.Cos(ang * 21f);
+                    float body = Mathf.Clamp01((lobe - r) * 14f);
+                    for (int k = 0; k < drops.Length; k++)
+                    {
+                        float dd = Mathf.Sqrt((dx - drops[k].x) * (dx - drops[k].x) + (dy - drops[k].y) * (dy - drops[k].y));
+                        body = Mathf.Max(body, Mathf.Clamp01((drops[k].z - dd) * 32f));
+                    }
+                    float glow = Mathf.Exp(-r * r * 5.0f) * 0.72f;
+                    inkSplashTex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(Mathf.Max(body * 0.88f, glow))));
+                }
+            }
+            inkSplashTex.Apply();
+            return inkSplashTex;
+        }
+
+        private static Material CreateInkSplashMaterial(Color color)
+        {
+            Material m = new Material(ProceduralTextures.GetSafeUnlitShader());
+            Texture2D tex = GetInkSplashTexture();
+            m.mainTexture = tex;
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+            m.color = color;
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
+            if (m.shader.name.Contains("Universal Render Pipeline/Unlit"))
+            {
+                m.SetFloat("_Surface", 1f);
+                m.SetFloat("_Blend", 2f);   // additive graphic vermilion wash
+                m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+                m.SetFloat("_ZWrite", 0f);
+                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            }
+            m.renderQueue = 3040;
+            return m;
         }
 
         // ------------------------------------------------------------------ flashbang
@@ -346,6 +434,7 @@ namespace TacticalArena
             {
                 ProceduralAudio.Instance?.PlayDecoyTickAt(p);
                 NoiseBus.Emit(p, 22f, NoiseKind.Decoy, false);
+                AcousticRipple.Spawn(p, 3.0f, new Color(AcousticRipple.SonarCyan.r, AcousticRipple.SonarCyan.g, AcousticRipple.SonarCyan.b, 0.85f), 1.0f);
                 decoyTimer = 0.32f;
             }
             else
@@ -353,6 +442,7 @@ namespace TacticalArena
                 Vector3 step = p + new Vector3(Mathf.Sin(decoyStep * 1.3f), 0f, Mathf.Cos(decoyStep * 1.3f)) * 0.35f;
                 ProceduralAudio.Instance?.PlayFootstepAt(step, DetectGroundSurface(p));
                 NoiseBus.Emit(step, 17f, NoiseKind.Decoy, false);
+                AcousticRipple.Spawn(step, 2.2f, new Color(AcousticRipple.SonarCyan.r, AcousticRipple.SonarCyan.g, AcousticRipple.SonarCyan.b, 0.70f), 0.95f);
                 decoyTimer = UnityEngine.Random.Range(0.33f, 0.41f);
             }
         }

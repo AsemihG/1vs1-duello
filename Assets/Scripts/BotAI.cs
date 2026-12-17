@@ -385,6 +385,7 @@ namespace TacticalArena
                     {
                         stepTimer = 0.40f;
                         ProceduralAudio.Instance?.PlayFootstepAt(transform.position, DetectGroundSurface());
+                        if (NightMode) AcousticRipple.Spawn(transform.position, 1.85f, new Color(AcousticRipple.SonarCyan.r, AcousticRipple.SonarCyan.g, AcousticRipple.SonarCyan.b, 0.48f), 0.85f);
                     }
                 }
                 if (cc.isGrounded && BreakableGlass.IsDebrisAt(transform.position))
@@ -394,6 +395,7 @@ namespace TacticalArena
                     {
                         glassStepTimer = 0.4f;
                         ProceduralAudio.Instance?.PlayGlassCrunchAt(transform.position);
+                        AcousticRipple.Spawn(transform.position, 3.0f, new Color(AcousticRipple.SonarCyan.r, AcousticRipple.SonarCyan.g, AcousticRipple.SonarCyan.b, 0.85f), 1.05f);
                     }
                 }
             }
@@ -483,6 +485,8 @@ namespace TacticalArena
         {
             ProceduralAudio.Instance?.PlayWeaponShotAt(weaponIdx, origin);
             ArenaLightingController.SpawnMuzzleLight(Character.GetMuzzlePosition());
+            Character?.TriggerShotKick();
+            if (NightMode) AcousticRipple.Spawn(transform.position, 3.4f, new Color(AcousticRipple.AlertCrimson.r, AcousticRipple.AlertCrimson.g, AcousticRipple.AlertCrimson.b, 0.72f), 0.75f);
             WeaponFX?.SpawnWorldShellCasing(origin + transform.right * 0.22f + transform.forward * 0.35f - Vector3.up * 0.18f, transform.right, Vector3.up, weaponIdx == 1);
             OnBotFired?.Invoke(transform.position);
 

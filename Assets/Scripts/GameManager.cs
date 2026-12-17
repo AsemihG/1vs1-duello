@@ -433,7 +433,13 @@ namespace TacticalArena
                 Vector3 shotPos = new Vector3(pkt.sx, pkt.sy, pkt.sz);
                 Vector3 endPos = new Vector3(pkt.ex, pkt.ey, pkt.ez);
                 audioSys.PlayWeaponShotAt(pkt.weapon, shotPos);
-                if (pkt.weapon != 2 && enemyCharacter != null) ArenaLightingController.SpawnMuzzleLight(enemyCharacter.GetMuzzlePosition());
+                if (pkt.weapon != 2 && enemyCharacter != null)
+                {
+                    ArenaLightingController.SpawnMuzzleLight(enemyCharacter.GetMuzzlePosition());
+                    enemyCharacter.TriggerShotKick();
+                    if (lighting != null && lighting.IsNight)
+                        AcousticRipple.Spawn(enemyCharacter.transform.position, 3.4f, new Color(AcousticRipple.AlertCrimson.r, AcousticRipple.AlertCrimson.g, AcousticRipple.AlertCrimson.b, 0.72f), 0.75f);
+                }
                 if (pkt.weapon != 2) NoiseBus.Emit(shotPos, 60f, NoiseKind.Gunshot, false);
                 if (pkt.weapon != 2 && enemyCharacter != null)
                     weapons.SpawnWorldShellCasing(shotPos, enemyCharacter.transform.right, Vector3.up, pkt.weapon == 1);
@@ -613,6 +619,8 @@ namespace TacticalArena
                             {
                                 lanStepTimer = 0.40f;
                                 audioSys.PlayFootstepAt(enemyCharacter.transform.position, SurfaceType.Dirt);
+                                if (lighting != null && lighting.IsNight)
+                                    AcousticRipple.Spawn(enemyCharacter.transform.position, 1.85f, new Color(AcousticRipple.SonarCyan.r, AcousticRipple.SonarCyan.g, AcousticRipple.SonarCyan.b, 0.48f), 0.85f);
                             }
                         }
                     }

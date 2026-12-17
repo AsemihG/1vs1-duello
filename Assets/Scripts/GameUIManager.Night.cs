@@ -52,24 +52,26 @@ namespace TacticalArena
             blind.SetSiblingIndex(1);
             blindOverlay = Picture(blind, Texture2D.whiteTexture, new Color(1f, 1f, 1f, 0f));
 
-            // Round clock tab anchored cleanly under TopBar's center ink block.
-            RectTransform clockRt = At(live, "RoundClock", TopCenter, 0, 76, 128, 44);
-            Paint(clockRt, new Color(Ink.r, Ink.g, Ink.b, 0.88f));
+            // Round clock tab anchored cleanly under TopBar's center ink block with crisp chalk border.
+            RectTransform clockRt = At(live, "RoundClock", TopCenter, 0, 84, 128, 44);
+            Paint(clockRt, new Color(Ink.r, Ink.g, Ink.b, 0.92f));
+            Frame(clockRt, new Color(Chalk.r, Chalk.g, Chalk.b, 0.78f), 2f);
             clockBox = clockRt.gameObject;
             clockText = Heading(Fill(clockRt, "Value"), "0:45", 34, TextAnchor.MiddleCenter);
             freezeText = OnScene(Heading(At(live, "FreezeCountdown", Center, 0, 150, 400, 200), "", 150, TextAnchor.MiddleCenter));
 
-            RectTransform banner = At(live, "Banner", TopCenter, 0, 132, 680, 48);
-            bannerBg = Paint(banner, new Color(Ink.r, Ink.g, Ink.b, 0.84f));
-            bannerAccent = Paint(Stretch(banner, "Accent", BottomLeft, BottomRight, 0, 0, 0, -3), new Color(0.35f, 1f, 0.95f, 0.9f));
+            RectTransform banner = At(live, "Banner", TopCenter, 0, 140, 680, 48);
+            bannerBg = Paint(banner, new Color(Ink.r, Ink.g, Ink.b, 0.90f));
+            Frame(banner, new Color(Chalk.r, Chalk.g, Chalk.b, 0.45f), 1.5f);
+            bannerAccent = Paint(Stretch(banner, "Accent", BottomLeft, BottomRight, 0, 0, 0, -3), SonarCyan);
             bannerText = Body(Fill(banner, "Label"), "", 24, TextAnchor.MiddleCenter);
             banner.gameObject.SetActive(false);
 
-            lightStatus = OnScene(Body(At(live, "LightStatus", BottomLeft, 56, 214, 480, 34), "", 22));
-            nvgGroup = At(live, "NightVision", BottomLeft, 56, 250, 520, 34).gameObject;
-            nvgLabel = OnScene(Body(At(nvgGroup.transform, "Label", new Vector2(0, 0.5f), 0, 0, 240, 34), "", 22));
+            lightStatus = OnScene(Body(At(live, "LightStatus", BottomLeft, 56, 174, 480, 32), "", 21));
+            nvgGroup = At(live, "NightVision", BottomLeft, 56, 208, 520, 32).gameObject;
+            nvgLabel = OnScene(Body(At(nvgGroup.transform, "Label", new Vector2(0, 0.5f), 0, 0, 240, 32), "", 21));
             nvgBar = At(nvgGroup.transform, "Bar", new Vector2(0, 0.5f), 192, 0, 148, 8);
-            Paint(nvgBar, new Color(0, 0, 0, 0.62f));
+            Paint(nvgBar, new Color(0, 0, 0, 0.72f));
             nvgFill = Fill(nvgBar, "Fill");
             nvgFillImg = Paint(nvgFill, new Color(0.45f, 1f, 0.5f));
 
@@ -99,6 +101,7 @@ namespace TacticalArena
             Paint(Stretch(card, "Left", Vector2.zero, new Vector2(0.5f, 1f)), Blue);
             Paint(Stretch(card, "Right", new Vector2(0.5f, 0f), Vector2.one), Red);
             Paint(At(card, "Middle", BottomCenter, 0, 0, 360, 780), Ink);
+            Frame(card, Chalk, 2.5f);
 
             // Full-width dark header band so the title never straddles the Blue / Ink / Red seams.
             RectTransform header = Row(card, "Header", 0, 120);

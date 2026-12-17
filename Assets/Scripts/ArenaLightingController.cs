@@ -15,13 +15,13 @@ namespace TacticalArena
     {
         public static ArenaLightingController Instance { get; private set; }
 
-        // Night palette from SHADOW_DUEL_PLAN.md: moonlight #7B9BC4, fog #0C131F.
-        public static readonly Color MoonColor = new Color32(0x7B, 0x9B, 0xC4, 255);
-        public static readonly Color NightFog = new Color32(0x0C, 0x13, 0x1F, 255);
-        private static readonly Color FloodColor = new Color(1f, 0.92f, 0.78f);
-        private static readonly Color WallLampColor = new Color(1f, 0.74f, 0.40f);
-        private static readonly Color HeadlightColor = new Color(1f, 0.95f, 0.84f);
-        private static readonly Color TaillightColor = new Color(1f, 0.12f, 0.08f);
+        // CARBON CHALK night palette: deep obsidian void, crisp chalk moonlight & vermilion alerts.
+        public static readonly Color MoonColor = new Color32(0xD8, 0xE2, 0xF0, 255);
+        public static readonly Color NightFog = new Color32(0x09, 0x0A, 0x0E, 255);
+        private static readonly Color FloodColor = new Color(0.96f, 0.95f, 0.91f);
+        private static readonly Color WallLampColor = new Color(0.95f, 0.62f, 0.24f);
+        private static readonly Color HeadlightColor = new Color(0.96f, 0.95f, 0.91f);
+        private static readonly Color TaillightColor = new Color(1f, 0.14f, 0.22f);
 
         public const float FloodRange = 38f;
         public const float FloodIntensity = 150f;
@@ -68,13 +68,14 @@ namespace TacticalArena
 
         // Blackout darkness: 0 = normal night, 1 = power cut (moon behind clouds, near pitch black).
         private float darkness, darknessTarget;
-        private const float NightMoon = 0.34f, BlackoutMoon = 0.06f;
-        private const float NightSkyExposure = 0.16f, BlackoutSkyExposure = 0.035f;
-        private const float NightReflection = 0.22f, BlackoutReflection = 0.03f;
-        private const float BlackoutAmbient = 0.22f;
-        private static readonly Color NightAmbSky = new Color(0.115f, 0.145f, 0.215f);
-        private static readonly Color NightAmbEquator = new Color(0.075f, 0.088f, 0.12f);
-        private static readonly Color NightAmbGround = new Color(0.04f, 0.042f, 0.05f);
+        private const float NightMoon = 0.44f, BlackoutMoon = 0.05f;
+        private const float NightSkyExposure = 0.09f, BlackoutSkyExposure = 0.025f;
+        private const float NightReflection = 0.14f, BlackoutReflection = 0.02f;
+        private const float BlackoutAmbient = 0.18f;
+        private static readonly Color NightAmbSky = new Color(0.14f, 0.16f, 0.21f);
+        private static readonly Color NightAmbEquator = new Color(0.095f, 0.105f, 0.135f);
+        private static readonly Color NightAmbGround = new Color(0.055f, 0.06f, 0.075f);
+        private static readonly int ChalkEdgeScaleId = Shader.PropertyToID("_CarbonChalkEdgeScale");
 
         private static Texture2D glowTex;
         private static List<Light> extraLights = new List<Light>();
@@ -111,6 +112,7 @@ namespace TacticalArena
 
             if (night)
             {
+                Shader.SetGlobalFloat(ChalkEdgeScaleId, 1f);
                 RenderSettings.ambientMode = AmbientMode.Trilight;
                 // Dark but never pitch black: silhouettes must stay readable against the sky.
                 RenderSettings.ambientSkyColor = NightAmbSky;
@@ -147,6 +149,7 @@ namespace TacticalArena
             }
             else
             {
+                Shader.SetGlobalFloat(ChalkEdgeScaleId, 1f);
                 RenderSettings.ambientMode = day.AmbientMode;
                 RenderSettings.ambientSkyColor = day.AmbSky;
                 RenderSettings.ambientEquatorColor = day.AmbEquator;
@@ -559,6 +562,7 @@ namespace TacticalArena
         {
             darkness = k;
             if (!IsNight) return;
+            Shader.SetGlobalFloat(ChalkEdgeScaleId, Mathf.Lerp(1f, 0.14f, k));
             float amb = Mathf.Lerp(1f, BlackoutAmbient, k);
             RenderSettings.ambientSkyColor = NightAmbSky * amb;
             RenderSettings.ambientEquatorColor = NightAmbEquator * amb;

@@ -42,7 +42,11 @@ namespace TacticalArena
         public bool OwnerAlive { get; set; } = true;
         public readonly int[] UtilityCount = { 1, 1, 1 };
         private Light flashlightBeam;
+        private GameObject flashlightCone;
         private float throwCooldown;
+        private float swayX, swayY, strafeTilt, landingDip;
+        private bool wasOwnerGrounded = true;
+        private float lastCamYaw, lastCamPitch;
 
         // Deterministic learnable AK-47 spray pattern: (pitchUpDeg, yawSideDeg)
         private static readonly Vector2[] AkPattern =
@@ -268,6 +272,11 @@ namespace TacticalArena
             // Don't light our own gun: the front sight would glow white right in front of the eye.
             flashlightBeam.cullingMask = ~(1 << ViewmodelLayer);
             flashlightBeam.enabled = false;
+
+            // CARBON CHALK: sleek narrow chalk-white beam cone starting cleanly past the barrel.
+            flashlightCone = FlashlightCone.Create(beamGo.transform, new Vector3(0.03f, -0.02f, 0.35f), 6.2f, 0.024f, 0.72f,
+                new Color(0.95f, 0.94f, 0.91f, 0.042f), 0);
+            flashlightCone.SetActive(false);
         }
 
         public void ToggleFlashlight()
@@ -530,7 +539,25 @@ namespace TacticalArena
             InspectTimer = Mathf.Max(0f, InspectTimer - dt);
             if (viewmodelRoot != null && viewmodelRoot.gameObject.activeSelf != OwnerAlive)
                 viewmodelRoot.gameObject.SetActive(OwnerAlive);
-            if (flashlightBeam != null && flashlightBeam.enabled != FlashlightActive) flashlightBeam.enabled = FlashlightActive;
+            if (flashlightBeam != null && flashlightBeam.enabled != FlashlightActive)
+            {
+                flashlightBeam.enabled = FlashlightActive;
+                if (flashlightCone != null) flashlightCone.SetActive(FlashlightActive);
+            }
+            // Weapon-only tactile weight & mouse sway (camera stays 100% rock-steady per AGENTS.md!).
+            if (PlayerCamera != null)
+            {
+                float dYaw = Mathf.DeltaAngle(lastCamYaw, player.Yaw);
+                float dPitch = player.Pitch - lastCamPitch;
+                lastCamYaw = player.Yaw;
+                lastCamPitch = player.Pitch;
+                swayX = Mathf.Lerp(swayX, Mathf.Clamp(-dYaw * 0.0042f, -0.022f, 0.022f), dt * 11f);
+                swayY = Mathf.Lerp(swayY, Mathf.Clamp(dPitch * 0.0034f, -0.018f, 0.018f), dt * 11f);
+            }
+            strafeTilt = Mathf.Lerp(strafeTilt, -player.MoveRightInput * 2.4f, dt * 10f);
+            if (!wasOwnerGrounded && player.IsGrounded) landingDip = -0.032f;
+            wasOwnerGrounded = player.IsGrounded;
+            landingDip = Mathf.Lerp(landingDip, 0f, dt * 11f);
             barrelHeat = Mathf.Max(0f, barrelHeat - dt * 0.28f);
             if (ActiveWeapon == 0 && !IsReloading && !IsEquipping && barrelHeat > 0.42f && fireCooldown <= 0f && akRig != null && viewmodelRoot != null)
             {
@@ -899,8 +926,8 @@ namespace TacticalArena
             flashTimer = Mathf.Max(0f, flashTimer - dt);
             if (flashGroup != null) flashGroup.SetActive(flashTimer > 0f && ActiveWeapon != 2);
 
-            float bobX = Mathf.Cos(time * 8f) * 0.010f * speedRatio;
-            float bobY = Mathf.Abs(Mathf.Sin(time * 8f)) * 0.012f * speedRatio;
+            float bobX = Mathf.Cos(time * 8f) * 0.010f * speedRatio + swayX;
+            float bobY = Mathf.Abs(Mathf.Sin(time * 8f)) * 0.012f * speedRatio - swayY - landingDip + Mathf.Sin(time * 1.9f) * 0.0022f;
             float rp = IsReloading ? 1f - (reloadTimer / reloadDuration) : 0f;
             float ep = IsEquipping ? 1f - (equipTimer / Mathf.Max(0.01f, equipDuration)) : 1f;
 
@@ -946,7 +973,7 @@ namespace TacticalArena
                         if (akMag != null) akMag.localPosition = Vector3.zero;
                         if (akLeftHand != null) akLeftHand.localPosition = Vector3.zero;
                         akRig.transform.localPosition = AkHip + new Vector3(bobX, -bobY + recoilPos * 0.015f, -recoilPos * 0.075f);
-                        akRig.transform.localRotation = Quaternion.Euler(AkBaseRot + new Vector3(-recoilPos * 7.2f, 0f, recoilRoll * 0.70f));
+                        akRig.transform.localRotation = Quaternion.Euler(AkBaseRot + new Vector3(-recoilPos * 7.2f, 0f, recoilRoll * 0.70f + strafeTilt));
                     }
                 }
             }
@@ -982,7 +1009,7 @@ namespace TacticalArena
                         if (deagleMag != null) deagleMag.localPosition = Vector3.zero;
                         if (deagleLeftHand != null) deagleLeftHand.localPosition = Vector3.zero;
                         deagleRig.transform.localPosition = DeagleHip + new Vector3(bobX, -bobY + recoilPos * 0.035f, -recoilPos * 0.12f);
-                        deagleRig.transform.localRotation = Quaternion.Euler(DeagleBaseRot + new Vector3(-recoilPos * 25f, 0f, recoilRoll * 1.3f));
+                        deagleRig.transform.localRotation = Quaternion.Euler(DeagleBaseRot + new Vector3(-recoilPos * 25f, 0f, recoilRoll * 1.3f + strafeTilt));
                     }
                 }
             }

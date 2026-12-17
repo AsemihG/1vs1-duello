@@ -231,7 +231,11 @@ namespace TacticalArena
             }
             audioSys.PlaySonarPing();
             bool enemyAlive = currentMode == GameMode.Bot ? bot.IsAlive : lanPeerAlive;
-            if (enemyAlive && enemyCharacter != null) ui.ShowSonar(enemyCharacter.transform.position);
+            if (enemyAlive && enemyCharacter != null)
+            {
+                ui.ShowSonar(enemyCharacter.transform.position);
+                AcousticRipple.Spawn(enemyCharacter.transform.position, 5.2f, new Color(AcousticRipple.SonarCyan.r, AcousticRipple.SonarCyan.g, AcousticRipple.SonarCyan.b, 0.92f), 1.45f);
+            }
             if (currentMode == GameMode.Bot && player.IsAlive) bot.HearSonar(player.transform.position);
         }
 
@@ -529,6 +533,7 @@ namespace TacticalArena
                 {
                     lanGlassTimer = 0.4f;
                     audioSys.PlayGlassCrunchAt(enemyCharacter.transform.position);
+                    AcousticRipple.Spawn(enemyCharacter.transform.position, 3.0f, new Color(AcousticRipple.SonarCyan.r, AcousticRipple.SonarCyan.g, AcousticRipple.SonarCyan.b, 0.85f), 1.05f);
                 }
             }
         }

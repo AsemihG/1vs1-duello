@@ -91,9 +91,10 @@ Recorded sounds go to `Assets/Resources/Audio/`; the file names are listed in
 `ProceduralAudio.Recorded.cs`. Missing sounds fall back to the generated ones.
 Note the source and license of every recorded sound here.
 
-All current files were generated with ElevenLabs Sound Effects (text to sound, 12 December 2026) and cut with
-`process_audio.py`. **Before release:** make sure the ElevenLabs account was on a paid plan; free-plan
-output needs attribution to elevenlabs.io.
+All current files were generated with ElevenLabs Sound Effects (text to sound, 12 December 2026; night mode
+clips `flashlight_01`, `flare_01`, `flashbang_01` added 17 December 2026) and cut with `process_audio.py`.
+**Before release:** make sure the ElevenLabs account was on a paid plan; free-plan output needs attribution
+to elevenlabs.io.
 
 ## Interface
 

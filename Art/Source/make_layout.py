@@ -6,6 +6,7 @@ ArenaMapBuilder.cs so gameplay lines and cover stay identical.
 Run: python Art/Source/make_layout.py
 """
 import json
+import math
 import os
 import random
 
@@ -59,6 +60,12 @@ for prefab, name, x, z in cover:
     put(prefab, x, z, name=name)
 
 put("SM_CarWreck", 9.0, -0.3, rot_y=-15, tilt_z=-3.5, name="DamagedCar")
+
+# Gölge Düellosu: floodlight towers in the corners, lamps facing the middle; the site generator
+# against the west wall (its status lamp blinks red in a blackout).
+for i, (x, z) in enumerate([(-16.75, -12.75), (16.75, -12.75), (-16.75, 12.75), (16.75, 12.75)]):
+    put("SM_FloodlightTower", x, z, rot_y=round(math.degrees(math.atan2(-x, -z)), 2), name=f"FloodlightTower_{i}")
+put("SM_GeneratorBox", -17.35, -3.0, rot_y=90, name="Generator")
 
 for i, (x, z, n) in enumerate([(10.2, 2.4, 2), (11.1, 3.1, 1), (-9.5, 2.6, 2), (-10.3, -2.0, 3),
                                 (7.4, -8.4, 2), (-7.4, 8.4, 2), (14.5, 0.0, 2), (-14.5, 0.0, 2)]):

@@ -61,8 +61,8 @@ Unity C# mekanikleri, ışıklandırma kontrolü, ağ senkronizasyonu (LAN), bot
 - [x] **Geceye Uyarlanmış Namlu Işığı:** Gece modunda ateş anındaki `Point Light` menzili ve sıcak turuncu parlaklığı güçlendirilir (hem oyuncuda hem rakip ateşinde 3D namlu parlaması!).
 
 **3D Sanat / Blender Görevleri (Aşama 1):**
-- [ ] **Eksik Kalan Silah:** `Assets/Resources/Weapons/SM_Karambit.fbx` — Black Laminate yüksek detaylı (~6k–12k üçgen, 2K PBR `MAT_Karambit`). *(Tamamlanınca `WeaponSystem.cs`'teki geçici prosedürel kaplama kaldırılacak.)*
-- [ ] **Arena Projektör Direği (Opsiyonel/Önerilen):** `Assets/Art/Models/Arena/SM_FloodlightTower.fbx` — metal direk + üstte ayrı vurulabilir `LampGlass` alt mesh'i (`BreakableLight` / `BreakableFloodlight` bağlanabilsin diye). *(Model gelene kadar kod tarafı geçici temiz direk/projektör oluşturur.)*
+- [x] **Eksik Kalan Silah:** `Assets/Resources/Weapons/SM_Karambit.fbx` — Black Laminate yüksek detaylı (~6k–12k üçgen, 2K PBR `MAT_Karambit`). *(Tamamlanınca `WeaponSystem.cs`'teki geçici prosedürel kaplama kaldırılacak.)*
+- [x] **Arena Projektör Direği (Opsiyonel/Önerilen):** `Assets/Art/Models/Arena/SM_FloodlightTower.fbx` — metal direk + üstte ayrı vurulabilir `LampGlass` alt mesh'i (`BreakableLight` / `BreakableFloodlight` bağlanabilsin diye). *(Model gelene kadar kod tarafı geçici temiz direk/projektör oluşturur.)*
 
 ---
 
@@ -78,9 +78,9 @@ Unity C# mekanikleri, ışıklandırma kontrolü, ağ senkronizasyonu (LAN), bot
 - [x] **Kırık Cam Tuzağı:** Kırılan araba camının düştüğü zeminde yürüyen oyuncu ekstra yüksek cam çıtırtısı çıkarır.
 
 **3D Sanat / Blender Görevleri (Aşama 2):**
-- [ ] `Assets/Resources/Weapons/SM_RoadFlare.fbx` — Silindirik kırmızı taktik işaret fişeği (~1k–2k üçgen, 1K PBR).
-- [ ] `Assets/Resources/Weapons/SM_Flashbang.fbx` — M84 tarzı taktik flashbang (~2k–3k üçgen, 1K PBR).
-- [ ] `Assets/Resources/Weapons/SM_Decoy.fbx` — Küçük metalik ses bombası / decoy (~1k–2k üçgen, 1K PBR).
+- [x] `Assets/Resources/Weapons/SM_RoadFlare.fbx` — Silindirik kırmızı taktik işaret fişeği (~1k–2k üçgen, 1K PBR).
+- [x] `Assets/Resources/Weapons/SM_Flashbang.fbx` — Özgün tasarım taktik flashbang (gerçek bir modelin kopyası değil) (~2k–3k üçgen, 1K PBR).
+- [x] `Assets/Resources/Weapons/SM_Decoy.fbx` — Küçük metalik ses bombası / decoy (~1k–2k üçgen, 1K PBR).
 
 ---
 
@@ -101,7 +101,7 @@ Unity C# mekanikleri, ışıklandırma kontrolü, ağ senkronizasyonu (LAN), bot
   - 4 sn pil ömrü + yavaş şarj; yeşil NVG filtresi; açıkken rakip fener/flare/flash tutarsa şiddetli beyaz kamaşma!
 
 **3D Sanat / Blender Görevleri (Aşama 3):**
-- [ ] `Assets/Art/Models/Arena/SM_GeneratorBox.fbx` — Arenanın kenarında duran endüstriyel elektrik jeneratörü / trafo kutusu (Blackout görsel atmosferi için).
+- [x] `Assets/Art/Models/Arena/SM_GeneratorBox.fbx` — Arenanın kenarında duran endüstriyel elektrik jeneratörü / trafo kutusu (Blackout görsel atmosferi için).
 - [ ] Gece atmosferi için isteğe bağlı arena detayları (kırmızı uyarı lambaları, duvar lambaları, metal variller).
 
 ---

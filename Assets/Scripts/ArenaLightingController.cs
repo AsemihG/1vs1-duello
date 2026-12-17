@@ -54,6 +54,12 @@ namespace TacticalArena
         private readonly List<Light> gameplayLights = new List<Light>();
         private readonly List<(BreakableLight lamp, Material dayMat, Material nightMat)> carLamps = new List<(BreakableLight, Material, Material)>();
         private readonly List<GameObject> glows = new List<GameObject>();
+        // Authored floodlight glass (SM_FloodlightTower): glows at night, plain by day.
+        private readonly List<(BreakableLight lamp, Material dayMat, Material nightMat)> floodGlass = new List<(BreakableLight, Material, Material)>();
+        // Generator status lamp: steady green at night, blinking red in a blackout.
+        private readonly List<(Light light, Material mat)> statusLamps = new List<(Light, Material)>();
+        private static readonly Color StatusGreen = new Color(0.25f, 1f, 0.35f);
+        private static readonly Color StatusRed = new Color(1f, 0.1f, 0.06f);
         private Coroutine blackoutRoutine;
 
         // Blackout darkness: 0 = normal night, 1 = power cut (moon behind clouds, near pitch black).
@@ -170,6 +176,11 @@ namespace TacticalArena
                 c.lamp.SetIntactMaterial(night ? c.nightMat : c.dayMat);
                 c.lamp.SetLightsEnabled(night);
             }
+            foreach (var c in floodGlass)
+                c.lamp.SetIntactMaterial(night ? c.nightMat : c.dayMat);
+            foreach (var s in statusLamps)
+                if (s.light != null) s.light.enabled = night;
+            UpdateStatusLamps();
             foreach (GameObject g in glows)
                 if (g != null) g.SetActive(night);
             DynamicGI.UpdateEnvironment();
@@ -228,6 +239,27 @@ namespace TacticalArena
             foreach (BreakableFloodlight f in FindObjectsByType<BreakableFloodlight>())
             {
                 if (f.LinkedLights.Count == 0) AddFloodLight(f);
+            }
+
+            foreach (Transform t in FindObjectsByType<Transform>())
+            {
+                if (!t.name.StartsWith("StatusLamp")) continue;
+                Renderer r = t.GetComponent<Renderer>();
+                if (r == null) continue;
+                Material m = new Material(r.sharedMaterial) { name = r.sharedMaterial.name + " (status)" };
+                m.EnableKeyword("_EMISSION");
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                r.sharedMaterial = m;
+                GameObject lg = new GameObject("StatusGlow");
+                lg.transform.SetParent(t, false);
+                lg.transform.localPosition = Vector3.zero;
+                Light l = lg.AddComponent<Light>();
+                l.type = LightType.Point;
+                l.range = 2.4f;
+                l.intensity = 1.2f;
+                l.shadows = LightShadows.None;
+                l.enabled = false;
+                statusLamps.Add((l, m));
             }
 
             // Car lights: the existing Lamp_* parts get real lights at night.
@@ -363,6 +395,18 @@ namespace TacticalArena
             f.LinkLight(l);
             gameplayLights.Add(l);
             glows.Add(CreateGlow(f.transform.position + dir * 0.2f, FloodColor, 2.4f, f));
+
+            Renderer r = f.GetComponent<Renderer>();
+            if (r != null && r.sharedMaterial != null && !r.sharedMaterial.IsKeywordEnabled("_EMISSION"))
+            {
+                Material dayMat = r.sharedMaterial;
+                Material nightMat = new Material(dayMat) { name = dayMat.name + " (flood night)" };
+                nightMat.EnableKeyword("_EMISSION");
+                nightMat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                nightMat.SetColor("_EmissionColor", FloodColor * 4f);
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                floodGlass.Add((f, dayMat, nightMat));
+            }
         }
 
         // ------------------------------------------------------------------ blackout
@@ -396,8 +440,27 @@ namespace TacticalArena
                 if (c.lamp != null) c.lamp.SetPowered(on);
         }
 
+        private void UpdateStatusLamps()
+        {
+            if (statusLamps.Count == 0) return;
+            bool on = IsNight;
+            Color c = IsBlackout ? StatusRed : StatusGreen;
+            float k = !on ? 0f : IsBlackout ? (Mathf.Repeat(Time.time, 0.8f) < 0.4f ? 1f : 0.05f) : 0.3f;
+            foreach (var s in statusLamps)
+            {
+                if (s.light != null)
+                {
+                    s.light.enabled = on && k > 0.1f;
+                    s.light.color = c;
+                    s.light.intensity = 1.6f * k;
+                }
+                if (s.mat != null) s.mat.SetColor("_EmissionColor", c * (2.5f * k));
+            }
+        }
+
         private void Update()
         {
+            UpdateStatusLamps();
             if (Mathf.Approximately(darkness, darknessTarget)) return;
             // Falls fast with the lights, comes back a little slower.
             float speed = darknessTarget > darkness ? 3f : 1.6f;

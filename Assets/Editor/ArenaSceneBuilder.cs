@@ -52,6 +52,56 @@ namespace TacticalArena.EditorTools
             Build();
         }
 
+        [MenuItem("TacticalArena/3. Yeni Parçaları Sahneye Ekle (layout'ta olup sahnede olmayanlar)")]
+        public static void AddMissingFromMenu()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            AddMissing();
+        }
+
+        /// <summary>
+        /// Places layout items that the saved scene does not have yet (new kit pieces such as the night
+        /// floodlight towers) without rebuilding the scene, so manual edits and baked lighting stay.
+        /// The new pieces are not lightmapped; they get light probes instead.
+        /// Batch mode: -executeMethod TacticalArena.EditorTools.ArenaSceneBuilder.AddMissing
+        /// </summary>
+        public static void AddMissing()
+        {
+            Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            GameObject rootGo = scene.GetRootGameObjects().FirstOrDefault(g => g.name == "ArenaRoot");
+            if (rootGo == null) throw new InvalidOperationException("ArenaRoot yok; önce sahneyi kur.");
+            Transform root = rootGo.transform;
+            var present = new HashSet<string>(root.GetComponentsInChildren<Transform>(true).Select(t => t.name));
+
+            Layout layout = JsonUtility.FromJson<Layout>(AssetDatabase.LoadAssetAtPath<TextAsset>(LayoutPath).text);
+            var todo = layout.items.Where(it => !present.Contains(it.name)).ToList();
+            foreach (string prefab in todo.Select(it => it.prefab).Distinct())
+            {
+                var mi = AssetImporter.GetAtPath(ArenaAssetPostprocessor.ModelDir + prefab + ".fbx") as ModelImporter;
+                if (mi == null) continue;
+                mi.SearchAndRemapMaterials(ModelImporterMaterialName.BasedOnMaterialName, ModelImporterMaterialSearch.Everywhere);
+                mi.SaveAndReimport();
+            }
+
+            Transform Group(string n)
+            {
+                Transform g = root.Find(n);
+                if (g == null)
+                {
+                    g = new GameObject(n).transform;
+                    g.SetParent(root, false);
+                }
+                return g;
+            }
+            int added = 0;
+            foreach (LayoutItem it in todo)
+                if (PlaceItem(it, Group, StaticEditorFlags.BatchingStatic)) added++;
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log($"[TacticalArena] Sahneye {added} yeni parça eklendi.");
+        }
+
         /// <summary>Entry point for batch mode: -executeMethod TacticalArena.EditorTools.ArenaSceneBuilder.Build</summary>
         public static void Build()
         {
@@ -201,39 +251,45 @@ namespace TacticalArena.EditorTools
                 return g;
             }
 
-            var missing = new HashSet<string>();
             foreach (LayoutItem it in layout.items)
-            {
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ArenaAssetPostprocessor.ModelDir + it.prefab + ".fbx");
-                if (prefab == null) { missing.Add(it.prefab); continue; }
-
-                var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-                go.name = it.name;
-                string group = GroupOf(it.prefab);
-                go.transform.SetParent(Group(group), false);
-                go.transform.localPosition = new Vector3(it.position[0], it.position[1], it.position[2]);
-                go.transform.localRotation = Quaternion.Euler(it.rotation[0], it.rotation[1], it.rotation[2]);
-
-                StaticEditorFlags flags = group == "Grass" ? 0
-                    : group == "Details" ? StaticEditorFlags.BatchingStatic
-                    : StaticEditorFlags.BatchingStatic | StaticEditorFlags.ContributeGI |
-                      StaticEditorFlags.ReflectionProbeStatic;
-                foreach (Transform t in go.GetComponentsInChildren<Transform>(true))
-                    GameObjectUtility.SetStaticEditorFlags(t.gameObject, MovesAtRuntime(t) ? 0 : flags);
-            }
+                PlaceItem(it, Group, null);
 
             if (groups.TryGetValue("Grass", out Transform grass))
                 grass.gameObject.AddComponent<GrassWindSway>();
+        }
 
-            foreach (string m in missing)
-                Debug.LogWarning("[TacticalArena] Model bulunamadı: " + ArenaAssetPostprocessor.ModelDir + m + ".fbx");
+        /// <param name="forceFlags">Static flags for every piece instead of the per-group ones.</param>
+        private static bool PlaceItem(LayoutItem it, Func<string, Transform> group, StaticEditorFlags? forceFlags)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ArenaAssetPostprocessor.ModelDir + it.prefab + ".fbx");
+            if (prefab == null)
+            {
+                Debug.LogWarning("[TacticalArena] Model bulunamadı: " + ArenaAssetPostprocessor.ModelDir + it.prefab + ".fbx");
+                return false;
+            }
+
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            go.name = it.name;
+            string groupName = GroupOf(it.prefab);
+            go.transform.SetParent(group(groupName), false);
+            go.transform.localPosition = new Vector3(it.position[0], it.position[1], it.position[2]);
+            go.transform.localRotation = Quaternion.Euler(it.rotation[0], it.rotation[1], it.rotation[2]);
+
+            StaticEditorFlags flags = forceFlags ?? (groupName == "Grass" ? 0
+                : groupName == "Details" ? StaticEditorFlags.BatchingStatic
+                : StaticEditorFlags.BatchingStatic | StaticEditorFlags.ContributeGI |
+                  StaticEditorFlags.ReflectionProbeStatic);
+            foreach (Transform t in go.GetComponentsInChildren<Transform>(true))
+                GameObjectUtility.SetStaticEditorFlags(t.gameObject, MovesAtRuntime(t) ? 0 : flags);
+            return true;
         }
 
         /// <summary>Tires go flat and glass or lights change when shot; static batching would freeze them.</summary>
         private static bool MovesAtRuntime(Transform t)
         {
             return t.name.StartsWith("Wheel_") || t.name.StartsWith("Rim_") ||
-                   t.name.StartsWith("Glass_") || t.name.StartsWith("Lamp_");
+                   t.name.StartsWith("Glass_") || t.name.StartsWith("Lamp_") ||
+                   t.name.StartsWith("LampGlass") || t.name.StartsWith("StatusLamp");
         }
 
         private static string GroupOf(string prefab)
@@ -242,7 +298,8 @@ namespace TacticalArena.EditorTools
             if (prefab.StartsWith("SM_Building")) return "Background";
             if (prefab.StartsWith("SM_Grass")) return "Grass";
             if (prefab.StartsWith("SM_DirtMound")) return "Details";
-            if (prefab.StartsWith("SM_Car") || prefab.StartsWith("SM_Tire")) return "Props";
+            if (prefab.StartsWith("SM_Car") || prefab.StartsWith("SM_Tire") || prefab.StartsWith("SM_Generator")) return "Props";
+            if (prefab.StartsWith("SM_Floodlight")) return "Lights";
             return "Structure";
         }
 

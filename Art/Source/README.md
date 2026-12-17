@@ -59,6 +59,28 @@ All original models, built by script. No third-party meshes or textures, no bran
 The order matters: the arms read the weapons from `Weapons.blend`. Then in Unity:
 **TacticalArena > Build Combat Materials**.
 
+## Night props (Gölge Düellosu)
+
+| File | Purpose |
+|---|---|
+| `props_kit.py` | Road flare, flashbang, decoy -> `Props.blend`, `Assets/Resources/Weapons/SM_RoadFlare|SM_Flashbang|SM_Decoy.fbx` (own 1K texture sets) |
+| `night_arena_kit.py` | Floodlight tower and generator box, added to `Arena.blend`, exported to `Assets/Art/Models/Arena/` (arena tiling materials, no new textures) |
+
+```
+%B% -b --python Art/Source/props_kit.py
+%B% -b Art/Source/Arena.blend --python Art/Source/night_arena_kit.py
+python Art/Source/make_layout.py
+```
+
+Then in Unity: **TacticalArena > Build Combat Materials** and
+**TacticalArena > 3. Yeni Parçaları Sahneye Ekle** (places layout items the scene does not have yet,
+keeps manual edits and baked lighting).
+
+- Utilities: origin at the bottom, long axis +Z; `ThrowableUtility.cs` sizes their colliders to match.
+- `SM_FloodlightTower` child `LampGlass` becomes a `BreakableFloodlight`; the lamp faces Unity +Z.
+- `SM_GeneratorBox` child `StatusLamp` is driven by `ArenaLightingController.cs` (green, red blinking in a blackout).
+- Original designs, no brand marks or text.
+
 - The game moves `MagGroup`, `BoltGroup`, `SlideGroup` and `Hammer` by name; their pivots must not change.
 - `HumanCharacter.cs` finds the soldier's bones by name; the hitboxes are children of those bones.
 - `T_*_MS` = metallic R, ambient occlusion G, smoothness A.

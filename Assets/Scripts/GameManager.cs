@@ -546,6 +546,7 @@ namespace TacticalArena
                 if (ui.MatchEndVisible)
                 {
                     ui.SetBlindness(0f);
+                    ui.SetNegativeFlashBurn(0f);
                     nightVision?.SetActive(false);
                 }
                 else
@@ -651,6 +652,7 @@ namespace TacticalArena
             nightVision?.SetActive(false);
             audioSys?.StopEarRing();
             ui.SetBlindness(0f);
+            ui.SetNegativeFlashBurn(0f);
             ui.SetRoundClock(0f, false);
             ui.ShowFreeze(0);
             matchOver = false;

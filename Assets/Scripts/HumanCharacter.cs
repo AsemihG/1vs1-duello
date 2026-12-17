@@ -44,12 +44,13 @@ namespace TacticalArena
 
         private bool built;
         private bool snapPose = true;
-        private float hitFlinch, headFlinch, flinchSide;
+        private float hitFlinch, headFlinch, flinchSide, shotKick;
         private float crouchAmt, strideAmt;
+        private GameObject flashlightCone;
         private Vector3 lastPos;
         private Vector3 strideDir = Vector3.forward;
 
-        // Wrist frames on the weapons, same numbers as GRIPS in Art/Source/hands.py
+        // Wrist frames on the weapons, refined for natural shoulder-welded 3rd-person tactical grips
         // (wrist position, finger direction F, thumb direction T; weapon space).
         private struct Grip
         {
@@ -57,12 +58,11 @@ namespace TacticalArena
             public Grip(Vector3 w, Vector3 f, Vector3 t) { Wrist = w; F = f; T = t; }
         }
 
-        private static readonly Grip AkRight = new Grip(new Vector3(0.0503f, -0.0646f, -0.1447f), new Vector3(-0.30f, -0.30f, 0.91f), new Vector3(0f, 0.95f, 0.31f));
-        // 4 cm further back than in first person, so the arm keeps a natural bend.
-        private static readonly Grip AkLeft = new Grip(new Vector3(-0.0607f, -0.0433f, 0.1464f), new Vector3(0.80f, 0.05f, 0.60f), new Vector3(-0.60f, 0f, 0.80f));
-        private static readonly Grip DeagleRight = new Grip(new Vector3(0.0493f, -0.0745f, -0.1268f), new Vector3(-0.28f, -0.23f, 0.93f), new Vector3(0f, 0.97f, 0.24f));
-        private static readonly Grip DeagleLeft = new Grip(new Vector3(-0.0674f, -0.0838f, -0.0933f), new Vector3(0.36f, -0.28f, 0.89f), new Vector3(0f, 0.95f, 0.30f));
-        private static readonly Grip KnifeRight = new Grip(new Vector3(0.0695f, 0.0257f, 0.0162f), new Vector3(-0.72f, -0.38f, 0.58f), new Vector3(0.36f, 0.12f, 0.93f));
+        private static readonly Grip AkRight = new Grip(new Vector3(0.036f, -0.078f, -0.132f), new Vector3(-0.24f, -0.26f, 0.93f), new Vector3(0.06f, 0.96f, 0.27f));
+        private static readonly Grip AkLeft = new Grip(new Vector3(-0.044f, -0.044f, 0.158f), new Vector3(0.64f, 0.14f, 0.75f), new Vector3(-0.56f, 0.52f, 0.64f));
+        private static readonly Grip DeagleRight = new Grip(new Vector3(0.038f, -0.076f, -0.122f), new Vector3(-0.24f, -0.20f, 0.95f), new Vector3(0.04f, 0.97f, 0.22f));
+        private static readonly Grip DeagleLeft = new Grip(new Vector3(-0.048f, -0.084f, -0.096f), new Vector3(0.32f, -0.22f, 0.92f), new Vector3(-0.04f, 0.96f, 0.28f));
+        private static readonly Grip KnifeRight = new Grip(new Vector3(0.058f, 0.022f, 0.014f), new Vector3(-0.68f, -0.34f, 0.65f), new Vector3(0.32f, 0.16f, 0.93f));
 
         private const float AkScale = 0.92f, DeagleScale = 0.95f, KnifeScale = 0.95f;
 
@@ -99,11 +99,12 @@ namespace TacticalArena
             fl.transform.SetParent(weaponHolder, false);
             flashlight = fl.AddComponent<Light>();
             flashlight.type = LightType.Spot;
-            flashlight.color = new Color(1f, 0.97f, 0.9f);
-            flashlight.range = WeaponSystem.FlashlightRange;
-            flashlight.spotAngle = WeaponSystem.FlashlightAngle;
-            flashlight.innerSpotAngle = 16f;
-            flashlight.intensity = 60f;
+            // DARKROOM 35mm warm tungsten (#FFE4B5) torch beam slicing the monochrome fog.
+            flashlight.color = new Color(1.00f, 0.89f, 0.71f);
+            flashlight.range = WeaponSystem.FlashlightRange + 4f;
+            flashlight.spotAngle = WeaponSystem.FlashlightAngle + 4f;
+            flashlight.innerSpotAngle = 18f;
+            flashlight.intensity = 155f;
             flashlight.shadows = LightShadows.Soft;
             flashlight.enabled = false;
             GameObject glow = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -112,11 +113,16 @@ namespace TacticalArena
             glow.transform.SetParent(fl.transform, false);
             glow.transform.localPosition = new Vector3(0f, 0f, 0.02f);
             lensRenderer = glow.GetComponent<Renderer>();
-            lensRenderer.sharedMaterial = ArenaLightingController.CreateGlowMaterial(new Color(1f, 0.98f, 0.92f, 0.95f));
+            lensRenderer.sharedMaterial = ArenaLightingController.CreateGlowMaterial(new Color(1.0f, 0.91f, 0.76f, 0.95f));
             lensRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             lensGlow = glow.AddComponent<FaceCamera>();
-            lensGlow.Init(0.2f, null);
+            lensGlow.Init(0.08f, null);
             glow.SetActive(false);
+
+            // Occlusion-clipped warm tungsten atmospheric haze (24-ray crate/wall clipped).
+            flashlightCone = FlashlightCone.Create(fl.transform, new Vector3(0f, 0f, 0.05f), 9.5f, 0.030f, 1.75f,
+                new Color(1.00f, 0.89f, 0.71f, 0.16f), 0);
+            flashlightCone.SetActive(false);
 
             lastPos = transform.position;
             UpdatePose(false, 0f, 0f, 0, 0f, 0f);
@@ -136,6 +142,7 @@ namespace TacticalArena
             bool shine = FlashlightOn && heldWeapon != 2;
             flashlight.enabled = shine;
             lensGlow.gameObject.SetActive(shine);
+            if (flashlightCone != null) flashlightCone.SetActive(shine);
         }
 
         /// <summary>World position of the muzzle of the weapon in hand.</summary>
@@ -228,6 +235,12 @@ namespace TacticalArena
             flinchSide = UnityEngine.Random.Range(-1f, 1f);
         }
 
+        /// <summary>Visible 3rd-person weapon recoil kick when the opponent fires.</summary>
+        public void TriggerShotKick()
+        {
+            shotKick = Mathf.Min(1f, shotKick + 0.85f);
+        }
+
         // --- POSE ---
 
         public void UpdatePose(bool crouch, float walkPhase, float moveAmt, int weaponIdx, float pitchDeg, float inspectT)
@@ -239,6 +252,7 @@ namespace TacticalArena
 
             hitFlinch = Mathf.Lerp(hitFlinch, 0f, dt * 12f);
             headFlinch = Mathf.Lerp(headFlinch, 0f, dt * 14f);
+            shotKick = Mathf.Lerp(shotKick, 0f, dt * 16f);
             crouchAmt = Mathf.Lerp(crouchAmt, crouch ? 1f : 0f, blend);
             strideAmt = Mathf.Lerp(strideAmt, moveAmt, blend);
 
@@ -253,12 +267,12 @@ namespace TacticalArena
             float stand = 1f - crouchAmt;
             float pitch = Mathf.Clamp(pitchDeg, -70f, 70f);
 
-            // Hips and spine. The rifle stance is bladed: left shoulder forward.
-            float bladeYaw = rifle ? 30f : (knife ? 18f : 6f);
-            float bounce = Mathf.Abs(Mathf.Sin(walkPhase)) * 0.028f * strideAmt * (1f - 0.5f * crouchAmt);
-            Vector3 hipShift = new Vector3(Mathf.Cos(walkPhase) * 0.014f * strideAmt,
-                -0.045f * stand - 0.420f * crouchAmt - 0.02f * strideAmt * stand + bounce, -0.02f * crouchAmt);
-            float lean = 5f * stand + 11f * crouchAmt + 3f * strideAmt - hitFlinch * 12f;
+            // Hips and spine. Balanced tactical stance: subtle rifle blade, natural forward poise.
+            float bladeYaw = rifle ? 22f : (knife ? 16f : 4f);
+            float bounce = Mathf.Abs(Mathf.Sin(walkPhase)) * 0.024f * strideAmt * (1f - 0.5f * crouchAmt);
+            Vector3 hipShift = new Vector3(Mathf.Cos(walkPhase) * 0.012f * strideAmt,
+                -0.035f * stand - 0.420f * crouchAmt - 0.018f * strideAmt * stand + bounce, -0.02f * crouchAmt);
+            float lean = 7f * stand + 12f * crouchAmt + 3.5f * strideAmt - hitFlinch * 12f;
             float twist = flinchSide * hitFlinch * 10f;
 
             Bone hips = bones["Hips"];
@@ -266,12 +280,12 @@ namespace TacticalArena
             Turn("Hips", Quaternion.Euler(lean * 0.3f, bladeYaw * 0.35f + Mathf.Sin(walkPhase) * 4f * strideAmt, 0f));
             Turn("Spine", Quaternion.Euler(lean * 0.7f + pitch * 0.12f, bladeYaw * 0.7f + twist * 0.5f, 0f));
             Turn("Chest", Quaternion.Euler(lean + pitch * 0.25f, bladeYaw + twist, flinchSide * hitFlinch * 5f));
-            Turn("Neck", Quaternion.Euler(lean * 0.6f + pitch * 0.5f, bladeYaw * 0.4f, 0f));
-            Turn("Head", Quaternion.Euler(pitch * 0.85f + 3f - headFlinch * 24f, flinchSide * headFlinch * 15f, rifle ? -9f : 0f));
-            Turn("ClavicleR", Quaternion.Euler(lean + pitch * 0.25f, bladeYaw - 4f, 0f));
-            Turn("ClavicleL", Quaternion.Euler(lean + pitch * 0.25f, bladeYaw + (rifle ? 14f : 4f), 0f));
+            Turn("Neck", Quaternion.Euler(lean * 0.55f + pitch * 0.45f, bladeYaw * 0.35f, 0f));
+            Turn("Head", Quaternion.Euler(pitch * 0.85f + 2f - headFlinch * 24f, flinchSide * headFlinch * 15f, rifle ? -5f : 0f));
+            Turn("ClavicleR", Quaternion.Euler(lean + pitch * 0.25f, bladeYaw - 6f, 0f));
+            Turn("ClavicleL", Quaternion.Euler(lean + pitch * 0.25f, bladeYaw + (rifle ? 12f : 4f), 0f));
 
-            // Weapon: follows the aim around the base of the neck.
+            // Weapon: shoulder-welded AK, clean chest/eye-line Deagle, tight CQC Karambit.
             akMesh.SetActive(rifle);
             deagleMesh.SetActive(weaponIdx == 1);
             karambitMesh.SetActive(knife);
@@ -282,9 +296,12 @@ namespace TacticalArena
             }
             Quaternion aim = Quaternion.Euler(pitch, 0f, 0f);
             Vector3 neck = Local(bones["Neck"].T.position);
-            Vector3 hold = rifle ? new Vector3(0.095f, -0.020f, 0.375f) : (knife ? new Vector3(0.17f, -0.20f, 0.36f) : new Vector3(0.015f, 0.035f, 0.475f));
-            Vector3 gunPos = neck + aim * hold + new Vector3(0f, Mathf.Sin(walkPhase * 2f) * 0.008f * strideAmt, 0f);
-            Quaternion gunRot = aim * Quaternion.Euler(-hitFlinch * 6f, knife ? -20f : 0f, 0f);
+            Vector3 hold = rifle
+                ? new Vector3(0.115f, -0.095f, 0.300f)
+                : (knife ? new Vector3(0.185f, -0.175f, 0.340f) : new Vector3(0.032f, -0.055f, 0.455f));
+            Vector3 gunPos = neck + aim * (hold + new Vector3(0f, shotKick * 0.014f, -shotKick * 0.048f))
+                + new Vector3(0f, Mathf.Sin(walkPhase * 2f) * 0.007f * strideAmt, 0f);
+            Quaternion gunRot = aim * Quaternion.Euler(-hitFlinch * 6f - shotKick * 8f, knife ? -24f : (rifle ? -2f : 0f), knife ? 12f : 0f);
             weaponHolder.localPosition = gunPos;
             weaponHolder.localRotation = gunRot;
             UpdateFlashlightPose();
@@ -295,7 +312,8 @@ namespace TacticalArena
             karambitMesh.transform.localRotation = spin;
             karambitMesh.transform.localPosition = fingerRing - spin * fingerRing;
 
-            Vector3 elbowR = new Vector3(0.75f, -0.75f, -0.15f), elbowL = new Vector3(-0.45f, -0.90f, 0f);
+            Vector3 elbowR = rifle ? new Vector3(0.48f, -0.92f, -0.28f) : new Vector3(0.42f, -0.92f, -0.22f);
+            Vector3 elbowL = rifle ? new Vector3(-0.32f, -0.95f, -0.08f) : new Vector3(-0.42f, -0.92f, -0.22f);
             if (rifle)
             {
                 Hold("R", AkRight, AkScale, gunPos, gunRot, elbowR);
@@ -304,9 +322,9 @@ namespace TacticalArena
             else if (knife)
             {
                 Hold("R", KnifeRight, KnifeScale, gunPos, gunRot, elbowR);
-                // The free hand guards in front of the chest.
-                Grip guard = new Grip(Vector3.zero, new Vector3(0.55f, 0.70f, 0.45f), new Vector3(-0.25f, 0.55f, -0.80f));
-                Hold("L", guard, 1f, neck + new Vector3(-0.13f, -0.17f, 0.31f), Quaternion.identity, elbowL);
+                // The free hand guards naturally in front of the chest.
+                Grip guard = new Grip(Vector3.zero, new Vector3(0.55f, 0.65f, 0.50f), new Vector3(-0.25f, 0.55f, -0.80f));
+                Hold("L", guard, 1f, neck + new Vector3(-0.145f, -0.145f, 0.295f), Quaternion.identity, elbowL);
             }
             else
             {
@@ -321,18 +339,20 @@ namespace TacticalArena
         private void UpdateFlashlightPose()
         {
             if (flashlight == null) return;
-            flashlight.transform.localPosition = MuzzleOffset(heldWeapon) + new Vector3(0f, -0.035f, 0f);
+            Vector3 mount = heldWeapon == 0
+                ? new Vector3(0.015f, -0.022f, 0.44f * AkScale)
+                : new Vector3(0f, -0.022f, 0.17f * DeagleScale);
+            flashlight.transform.localPosition = mount;
             flashlight.transform.localRotation = Quaternion.identity;
             if (!flashlight.enabled || lensGlow == null) return;
 
-            // The lens is a pinpoint from the side and a blinding disc when it points at you.
             Camera cam = Camera.main;
             if (cam == null) return;
             Vector3 toCam = cam.transform.position - flashlight.transform.position;
             float facing = Mathf.Max(0f, Vector3.Dot(flashlight.transform.forward, toCam.normalized));
-            float k = Mathf.Pow(facing, 5f);
-            lensGlow.Size = Mathf.Lerp(0.12f, 1.35f, k);
-            Color c = new Color(1f, 0.98f, 0.92f, Mathf.Lerp(0.55f, 1f, k));
+            float k = Mathf.Pow(facing, 7f);
+            lensGlow.Size = Mathf.Lerp(0.055f, 0.88f, k);
+            Color c = new Color(1.0f, 0.91f, 0.76f, Mathf.Lerp(0.45f, 0.96f, k));
             lensRenderer.sharedMaterial.color = c;
             if (lensRenderer.sharedMaterial.HasProperty("_BaseColor")) lensRenderer.sharedMaterial.SetColor("_BaseColor", c);
         }
@@ -359,10 +379,10 @@ namespace TacticalArena
             Vector3 rest = bones["Foot" + side].RestPos;
             float stand = 1f - crouchAmt, still = 1f - strideAmt;
 
-            // Standing: left foot forward. Crouched: left foot flat in front, right knee down.
+            // Grounded athletic stance: tighter base, slight lead foot forward.
             Vector3 foot = rest;
-            foot.x += s * (0.025f * stand + 0.015f * crouchAmt);
-            foot.z += -s * (0.11f * stand * still + (s < 0f ? 0.19f : 0.23f) * crouchAmt * (0.35f + 0.65f * still));
+            foot.x += s * (0.008f * stand + 0.012f * crouchAmt);
+            foot.z += -s * (0.095f * stand * still + (s < 0f ? 0.19f : 0.23f) * crouchAmt * (0.35f + 0.65f * still));
             float heel = s > 0f ? 48f * crouchAmt * still : 0f;
 
             float reach = Mathf.Lerp(0.30f, 0.17f, crouchAmt) * strideAmt;

@@ -1,0 +1,245 @@
+using System;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace TacticalArena
+{
+    /// <summary>Per-player numbers shown on the match end screen.</summary>
+    public struct MatchStats
+    {
+        public int Kills, Deaths, HeadshotKills;
+        public float Damage;
+    }
+
+    /// <summary>
+    /// Gölge Düellosu additions to the HUD: round clock, freeze countdown, banners, flashlight /
+    /// utility / night vision status, flashbang whiteout, sonar on the radar and the match end screen.
+    /// </summary>
+    public partial class GameUIManager
+    {
+        public Action OnRematch;
+
+        private Text clockText, freezeText, bannerText;
+        private Image bannerBg;
+        private float bannerTimer;
+        private Text lightStatus, utilityStatus, nvgLabel;
+        private RectTransform nvgFill;
+        private GameObject nvgGroup;
+        private RawImage blindOverlay;
+        private Image nvgTint;
+        private RectTransform radarSonarDot;
+        private Image radarSonarImg;
+        private Vector3 sonarWorldPos;
+        private float sonarTimer;
+
+        private GameObject matchEndPanel;
+        private Text matchEndTitle, matchEndScore, matchEndName1, matchEndName2;
+        private readonly Text[,] matchEndCells = new Text[5, 2];
+
+        /// <summary>Built inside the live HUD, so it hides with it under the pause menu and scoreboard.</summary>
+        private void BuildNightHud(RectTransform live)
+        {
+            // Night vision tint and flashbang whiteout lie under every other HUD element.
+            RectTransform tint = Fill(live, "NightVisionTint");
+            tint.SetAsFirstSibling();
+            nvgTint = Paint(tint, new Color(0.1f, 0.55f, 0.2f, 0f));
+            RectTransform blind = Fill(live, "FlashbangWhiteout");
+            blind.SetSiblingIndex(1);
+            blindOverlay = Picture(blind, Texture2D.whiteTexture, new Color(1f, 1f, 1f, 0f));
+
+            clockText = OnScene(Heading(At(live, "RoundClock", TopCenter, 0, 80, 200, 48), "0:45", 36, TextAnchor.MiddleCenter));
+            freezeText = OnScene(Heading(At(live, "FreezeCountdown", Center, 0, 150, 400, 200), "", 150, TextAnchor.MiddleCenter));
+
+            RectTransform banner = At(live, "Banner", TopCenter, 0, 136, 760, 50);
+            bannerBg = Paint(banner, new Color(Ink.r, Ink.g, Ink.b, 0.78f));
+            bannerText = Body(Fill(banner, "Label"), "", 25, TextAnchor.MiddleCenter);
+            banner.gameObject.SetActive(false);
+
+            lightStatus = OnScene(Body(At(live, "LightStatus", BottomLeft, 56, 216, 480, 34), "", 22));
+            nvgGroup = At(live, "NightVision", BottomLeft, 56, 254, 480, 34).gameObject;
+            nvgLabel = OnScene(Body(At(nvgGroup.transform, "Label", new Vector2(0, 0.5f), 0, 0, 250, 34), "", 22));
+            RectTransform bar = At(nvgGroup.transform, "Bar", new Vector2(0, 0.5f), 252, 0, 160, 8);
+            Paint(bar, new Color(0, 0, 0, 0.55f));
+            nvgFill = Fill(bar, "Fill");
+            Paint(nvgFill, new Color(0.45f, 1f, 0.5f));
+
+            utilityStatus = OnScene(Body(At(live, "Utilities", BottomRight, 56, 392, 640, 36), "", 22, TextAnchor.MiddleRight));
+
+            RectTransform radar = (RectTransform)radarEnemyDot.parent;
+            radarSonarDot = At(radar, "Sonar", Center, 0, 0, 22, 22);
+            radarSonarImg = Paint(radarSonarDot, new Color(0.35f, 1f, 0.95f, 0f));
+            radarSonarImg.sprite = ringSprite;
+        }
+
+        private void BuildMatchEnd(RectTransform hud)
+        {
+            RectTransform shade = Fill(hud, "MatchEnd");
+            Paint(shade, new Color(0.03f, 0.05f, 0.08f, 0.88f), true);
+            matchEndPanel = shade.gameObject;
+            RectTransform card = At(shade, "Card", Center, 0, 0, 1200, 760);
+            Paint(Stretch(card, "Left", Vector2.zero, new Vector2(0.5f, 1f)), Blue);
+            Paint(Stretch(card, "Right", new Vector2(0.5f, 0f), Vector2.one), Red);
+            Paint(At(card, "Middle", BottomCenter, 0, 0, 360, 760), Ink);
+
+            matchEndTitle = Heading(At(card, "Title", TopCenter, 0, 24, 1100, 110), "", 92, TextAnchor.MiddleCenter);
+            matchEndName1 = ShrinkToFit(Heading(At(card, "Name1", TopLeft, 60, 150, 360, 80), "", 52));
+            matchEndName2 = ShrinkToFit(Heading(At(card, "Name2", TopRight, 60, 150, 360, 80), "", 52, TextAnchor.MiddleRight));
+            matchEndScore = Heading(At(card, "Score", TopCenter, 0, 140, 340, 100), "", 84, TextAnchor.MiddleCenter);
+
+            string[] labels = { "Öldürme", "Ölme", "Öldürme / ölme", "Kafadan öldürme", "Toplam hasar" };
+            for (int i = 0; i < labels.Length; i++)
+            {
+                RectTransform row = Row(card, "Row" + i, 262 + i * 74, 74);
+                Line(row);
+                Body(Fill(row, "Label"), labels[i], 23, TextAnchor.MiddleCenter);
+                matchEndCells[i, 0] = Heading(At(row, "P1", new Vector2(0, 0.5f), 70, 0, 280, 70), "0", 46, TextAnchor.MiddleRight);
+                matchEndCells[i, 1] = Heading(At(row, "P2", new Vector2(1, 0.5f), 70, 0, 280, 70), "0", 46);
+            }
+
+            SolidButton(At(card, "Rematch", BottomLeft, 60, 40, 400, 92), "Tekrar oyna", 44, false, () => OnRematch?.Invoke());
+            RectTransform menu = At(card, "Menu", BottomRight, 60, 40, 400, 92);
+            TextButton(Heading(Fill(menu, "Label"), "Ana menü", 44, TextAnchor.MiddleCenter), () => { OnReturnToMainMenu?.Invoke(); ShowMenu(); });
+            matchEndPanel.SetActive(false);
+        }
+
+        // --- Called by GameManager --------------------------------------------------------------
+
+        public void SetRoundClock(float secondsLeft, bool visible)
+        {
+            if (clockText == null) return;
+            clockText.enabled = visible;
+            if (!visible) return;
+            int s = Mathf.Max(0, Mathf.CeilToInt(secondsLeft));
+            clockText.text = $"{s / 60}:{s % 60:00}";
+            clockText.color = s <= 15 ? Danger : Color.white;
+        }
+
+        /// <summary>Freeze time number in the middle of the screen; 0 or less hides it.</summary>
+        public void ShowFreeze(int n)
+        {
+            if (freezeText == null) return;
+            freezeText.text = n > 0 ? n.ToString() : "";
+        }
+
+        public void ShowBanner(string text, float seconds, bool alert = false)
+        {
+            if (bannerText == null) return;
+            bannerText.text = text;
+            bannerBg.color = alert ? new Color(Red.r, Red.g, Red.b, 0.86f) : new Color(Ink.r, Ink.g, Ink.b, 0.78f);
+            bannerTimer = seconds;
+            bannerBg.gameObject.SetActive(true);
+        }
+
+        public void UpdateNightHud(PlayerController player, WeaponSystem weapons, bool night)
+        {
+            if (lightStatus == null || settings == null) return;
+            string lightKey = KeyName(settings.Flashlight);
+            lightStatus.text = weapons.FlashlightOn
+                ? (weapons.ActiveWeapon == 2 ? $"[{lightKey}] Fener açık (bıçakta söner)" : $"[{lightKey}] Fener açık")
+                : $"[{lightKey}] Fener kapalı";
+            lightStatus.color = weapons.FlashlightActive ? new Color(1f, 0.95f, 0.7f) : new Color(1f, 1f, 1f, 0.75f);
+
+            nvgGroup.SetActive(night);
+            nvgLabel.text = $"[{KeyName(settings.NightVision)}] Gece görüşü{(player.NightVisionOn ? " açık" : "")}";
+            nvgFill.anchorMax = new Vector2(Mathf.Clamp01(player.NightVisionBattery), 1f);
+
+            int[] c = weapons.UtilityCount;
+            utilityStatus.text = $"[{KeyName(settings.Flare)}] Fişek {c[0]}    [{KeyName(settings.Flashbang)}] Flaş {c[1]}    [{KeyName(settings.Decoy)}] Sahte ses {c[2]}";
+
+            float nvTarget = player.NightVisionOn ? 0.16f : 0f;
+            Color nc = nvgTint.color;
+            nc.a = Mathf.MoveTowards(nc.a, nvTarget, Time.deltaTime * 1.5f);
+            nvgTint.color = nc;
+        }
+
+        /// <summary>0 = clear view, 1 = completely white (flashbang, flashlight glare).</summary>
+        public void SetBlindness(float white)
+        {
+            if (blindOverlay == null) return;
+            float a = Mathf.Clamp01(white);
+            if (!Mathf.Approximately(blindOverlay.color.a, a)) blindOverlay.color = new Color(1f, 1f, 1f, a);
+        }
+
+        /// <summary>Sonar sweep: the opponent's position shows on the radar for 1.5 s.</summary>
+        public void ShowSonar(Vector3 enemyWorldPos)
+        {
+            sonarWorldPos = enemyWorldPos;
+            sonarTimer = 1.5f;
+        }
+
+        private void UpdateSonarDot(Vector3 playerPos, float playerYaw)
+        {
+            if (radarSonarImg == null) return;
+            sonarTimer = Mathf.Max(0f, sonarTimer - Time.deltaTime);
+            float a = sonarTimer > 0f ? Mathf.Clamp01(sonarTimer / 0.5f) : 0f;
+            radarSonarImg.color = new Color(0.35f, 1f, 0.95f, a);
+            if (a <= 0f) return;
+            radarSonarDot.anchoredPosition = RadarPoint(sonarWorldPos - playerPos, playerYaw);
+            float pulse = 1f + (1.5f - sonarTimer) * 0.6f;
+            radarSonarDot.localScale = Vector3.one * pulse;
+        }
+
+        private static Vector2 RadarPoint(Vector3 delta, float playerYaw)
+        {
+            float rad = -playerYaw * Mathf.Deg2Rad;
+            float cos = Mathf.Cos(rad), sin = Mathf.Sin(rad);
+            Vector2 pos = new Vector2(delta.x * cos - delta.z * sin, delta.x * sin + delta.z * cos) * 3.1f;
+            if (pos.magnitude > 72f) pos = pos.normalized * 72f;
+            return pos;
+        }
+
+        public void ShowMatchEnd(bool won, string p1Name, string p2Name, int s1, int s2, MatchStats a, MatchStats b)
+        {
+            matchEndTitle.text = won ? "Maç senin" : "Maç rakibin";
+            matchEndName1.text = ShortName(p1Name);
+            matchEndName2.text = ShortName(p2Name);
+            matchEndScore.text = s1 + " : " + s2;
+            void Column(int c, MatchStats m)
+            {
+                matchEndCells[0, c].text = m.Kills.ToString();
+                matchEndCells[1, c].text = m.Deaths.ToString();
+                matchEndCells[2, c].text = ((float)m.Kills / Mathf.Max(1, m.Deaths)).ToString("0.00", Turkish);
+                matchEndCells[3, c].text = m.Kills > 0 ? "%" + Mathf.RoundToInt(100f * m.HeadshotKills / m.Kills) : "%0";
+                matchEndCells[4, c].text = Mathf.RoundToInt(m.Damage).ToString();
+            }
+            Column(0, a);
+            Column(1, b);
+            resultObj.SetActive(false);
+            scoreboardPanel.SetActive(false);
+            pausePanel.SetActive(false);
+            hudLive.SetActive(false);
+            matchEndPanel.SetActive(true);
+        }
+
+        /// <summary>Round result when the clock ran out. outcome: 1 won, -1 lost, 0 draw.</summary>
+        public void ShowRoundTimeout(int outcome, string damageReport)
+        {
+            resultBand.color = outcome > 0 ? Blue : (outcome < 0 ? Red : Ink);
+            resultTitle.text = outcome > 0 ? "Raunt senin" : (outcome < 0 ? "Raunt rakibin" : "Berabere");
+            resultNote.text = outcome > 0 ? "Süre doldu, canın daha fazlaydı."
+                            : outcome < 0 ? "Süre doldu, rakibin canı daha fazlaydı."
+                            : "Süre doldu, canlar eşit. Puan yok.";
+            if (resultDamage != null) resultDamage.text = damageReport ?? "";
+            resultOpen = 0f;
+            resultObj.transform.localScale = new Vector3(1, 0, 1);
+            resultObj.SetActive(true);
+        }
+
+        public void HideMatchEnd()
+        {
+            if (matchEndPanel != null) matchEndPanel.SetActive(false);
+        }
+
+        public bool MatchEndVisible => matchEndPanel != null && matchEndPanel.activeSelf;
+
+        private void UpdateNightHudEffects()
+        {
+            if (bannerTimer > 0f)
+            {
+                bannerTimer -= Time.deltaTime;
+                if (bannerTimer <= 0f && bannerBg != null) bannerBg.gameObject.SetActive(false);
+            }
+        }
+    }
+}

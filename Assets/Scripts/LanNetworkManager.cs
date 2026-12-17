@@ -23,6 +23,10 @@ namespace TacticalArena
         public float sx, sy, sz, ex, ey, ez;
         public float[] hPts;
         public float[] hNorms;
+        // Gölge Düellosu
+        public bool flashlight;     // "state": the sender's weapon light is on
+        public bool night;          // "mode": the host's arena is in night mode
+        public float vx, vy, vz;    // "utility": throw velocity
     }
 
     public class LanNetworkManager : MonoBehaviour

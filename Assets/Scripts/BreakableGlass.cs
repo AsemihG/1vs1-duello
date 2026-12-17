@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TacticalArena
@@ -6,9 +7,15 @@ namespace TacticalArena
     /// Car window pane: shatters on the first hit and lets the bullet through.
     /// Added on import to Glass_* parts by ArenaAssetPostprocessor.
     /// </summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public class BreakableGlass : MonoBehaviour
     {
+        /// <summary>Broken panes: their shards lie on the ground and crunch underfoot (glass trap).</summary>
+        private static readonly List<BreakableGlass> broken = new List<BreakableGlass>();
+
         public bool IsBroken { get; private set; }
+        private Vector3 debrisCenter;
+        private float debrisRadius;
         private Renderer cachedRenderer;
         private Collider cachedCollider;
 
@@ -22,6 +29,7 @@ namespace TacticalArena
         {
             if (IsBroken) return;
             IsBroken = true;
+            RegisterDebris();
             if (cachedRenderer != null) cachedRenderer.enabled = false;
             if (cachedCollider != null) cachedCollider.enabled = false;
 
@@ -49,9 +57,34 @@ namespace TacticalArena
             }
         }
 
+        private void RegisterDebris()
+        {
+            Bounds b = cachedRenderer != null ? cachedRenderer.bounds : new Bounds(transform.position, Vector3.one * 0.5f);
+            // The shards end up on the arena floor around the car, not on the seats.
+            debrisCenter = new Vector3(b.center.x, 0f, b.center.z);
+            debrisRadius = Mathf.Max(b.extents.x, b.extents.z) + 0.75f;
+            if (!broken.Contains(this)) broken.Add(this);
+        }
+
+        /// <summary>True when feet at this point stand on the shards of a broken pane.</summary>
+        public static bool IsDebrisAt(Vector3 feet)
+        {
+            for (int i = broken.Count - 1; i >= 0; i--)
+            {
+                BreakableGlass g = broken[i];
+                if (g == null || !g.IsBroken) { broken.RemoveAt(i); continue; }
+                Vector3 d = feet - g.debrisCenter;
+                if (Mathf.Abs(d.y) > 0.6f) continue;
+                d.y = 0f;
+                if (d.sqrMagnitude < g.debrisRadius * g.debrisRadius) return true;
+            }
+            return false;
+        }
+
         public void ResetGlass()
         {
             IsBroken = false;
+            broken.Remove(this);
             if (cachedRenderer != null) cachedRenderer.enabled = true;
             if (cachedCollider != null) cachedCollider.enabled = true;
         }

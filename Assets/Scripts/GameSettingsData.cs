@@ -28,6 +28,8 @@ namespace TacticalArena
         public bool BloodEffects = true;
         public bool HitmarkerEnabled = true;
         public bool HitTextEnabled = true;
+        /// <summary>Gölge Düellosu: night arena. Off = the old daylight arena.</summary>
+        public bool NightMode = true;
 
         public Key Forward = Key.W;
         public Key Backward = Key.S;
@@ -41,6 +43,11 @@ namespace TacticalArena
         public Key Weapon1 = Key.Digit1;
         public Key Weapon2 = Key.Digit2;
         public Key Weapon3 = Key.Digit3;
+        public Key Flashlight = Key.T;
+        public Key Flare = Key.Digit4;
+        public Key Flashbang = Key.Digit5;
+        public Key Decoy = Key.Digit6;
+        public Key NightVision = Key.N;
 
         public CrosshairShape CrosshairShape = CrosshairShape.Plus;
         public string CrosshairColorHex = "#34D399";

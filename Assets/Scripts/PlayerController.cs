@@ -26,6 +26,14 @@ namespace TacticalArena
         public Action<float, HitZoneType, bool> OnPlayerDamaged;
         public Action<SurfaceType> OnPlayerLanded;
 
+        // Short-battery night vision (N): 4 s of use, slow recharge.
+        public const float NightVisionSeconds = 4f;
+        public const float NightVisionRechargeSeconds = 12f;
+        public bool NightVisionOn { get; private set; }
+        public float NightVisionBattery { get; private set; } = 1f;
+        public Vector3 Velocity => planarVel + Vector3.up * verticalVel;
+        private float glassStepTimer;
+
         private CharacterController cc;
         private Vector3 planarVel;
         private float verticalVel;
@@ -104,6 +112,9 @@ namespace TacticalArena
             Health = 100f;
             IsAlive = true;
             IsCrouching = false;
+            NightVisionOn = false;
+            NightVisionBattery = 1f;
+            glassStepTimer = 0f;
             crouchToggled = false;
             eyeHeight = 1.62f;
             if (Weapons != null) Weapons.ResetRound();
@@ -123,7 +134,8 @@ namespace TacticalArena
             aimPunchYaw = Mathf.Clamp(aimPunchYaw + UnityEngine.Random.Range(-strength * 0.55f, strength * 0.55f), -4f, 4f);
         }
 
-        public void Tick(float dt, bool canControl)
+        /// <param name="canMove">False during the freeze time: the player may look around but not move or shoot.</param>
+        public void Tick(float dt, bool canControl, bool canMove = true)
         {
             if (Settings == null || PlayerCamera == null) return;
             Keyboard kb = Keyboard.current;
@@ -178,7 +190,8 @@ namespace TacticalArena
             // Movement
             MoveFwdInput = 0f;
             MoveRightInput = 0f;
-            if (canControl && IsAlive)
+            bool canAct = canControl && canMove && IsAlive;
+            if (canAct)
             {
                 if (IsKeyHeld(Settings.Forward)) MoveFwdInput += 1f;
                 if (IsKeyHeld(Settings.Backward)) MoveFwdInput -= 1f;
@@ -197,7 +210,31 @@ namespace TacticalArena
                     if (IsKeyPressed(Settings.Inspect)) Weapons.TriggerInspect();
                     if (kb != null && kb.gKey.wasPressedThisFrame) Weapons.DropActiveWeapon();
                     if (kb != null && kb.eKey.wasPressedThisFrame) Weapons.TryPickupWeapon();
+                    if (IsKeyPressed(Settings.Flare)) Weapons.ThrowUtility(UtilityType.Flare);
+                    if (IsKeyPressed(Settings.Flashbang)) Weapons.ThrowUtility(UtilityType.Flashbang);
+                    if (IsKeyPressed(Settings.Decoy)) Weapons.ThrowUtility(UtilityType.Decoy);
                 }
+            }
+
+            // Flashlight and night vision also work in the freeze time.
+            if (canControl && IsAlive)
+            {
+                if (Weapons != null && IsKeyPressed(Settings.Flashlight)) Weapons.ToggleFlashlight();
+                if (IsKeyPressed(Settings.NightVision))
+                {
+                    if (NightVisionOn) NightVisionOn = false;
+                    else if (NightVisionBattery > 0.12f) NightVisionOn = true;
+                    ProceduralAudio.Instance?.PlayFlashlightToggle();
+                }
+            }
+            if (NightVisionOn)
+            {
+                NightVisionBattery = Mathf.Max(0f, NightVisionBattery - dt / NightVisionSeconds);
+                if (NightVisionBattery <= 0f || !IsAlive) NightVisionOn = false;
+            }
+            else
+            {
+                NightVisionBattery = Mathf.Min(1f, NightVisionBattery + dt / NightVisionRechargeSeconds);
             }
 
             Vector3 fwd = Quaternion.Euler(0f, Yaw, 0f) * Vector3.forward;
@@ -254,6 +291,7 @@ namespace TacticalArena
             {
                 SurfaceType landSurf = DetectGroundSurface();
                 ProceduralAudio.Instance?.PlayFootstep(landSurf, true);
+                NoiseBus.Emit(transform.position, 15f, NoiseKind.Footstep);
                 Weapons?.SpawnLandingDust(transform.position, landSurf);
                 OnPlayerLanded?.Invoke(landSurf);
             }
@@ -273,12 +311,26 @@ namespace TacticalArena
                 {
                     stepTimer = 0.38f;
                     ProceduralAudio.Instance?.PlayFootstep(DetectGroundSurface(), false);
+                    NoiseBus.Emit(transform.position, 17f, NoiseKind.Footstep);
                 }
             }
             else
             {
                 stepTimer = Mathf.Min(stepTimer, 0.12f);
             }
+
+            // Glass trap: shards of a broken window crunch loudly, even when walking slowly or crouched.
+            if (cc.isGrounded && CurrentMoveSpeed > 0.3f && BreakableGlass.IsDebrisAt(transform.position))
+            {
+                glassStepTimer -= dt;
+                if (glassStepTimer <= 0f)
+                {
+                    glassStepTimer = IsSlowWalking || IsCrouching ? 0.55f : 0.36f;
+                    ProceduralAudio.Instance?.PlayGlassCrunch();
+                    NoiseBus.Emit(transform.position, 20f, NoiseKind.Glass);
+                }
+            }
+            else glassStepTimer = 0f;
 
             // Camera rotation includes deterministic visual recoil & brief hit aim-punch (zero walking bob!)
             aimPunchPitch = Mathf.Lerp(aimPunchPitch, 0f, dt * 13f);
@@ -289,7 +341,10 @@ namespace TacticalArena
             PlayerCamera.transform.rotation = Quaternion.Euler(Mathf.Clamp(Pitch - recP, -85f, 85f), Yaw + recY, 0f);
 
             if (Weapons != null)
-                Weapons.Tick(dt, this, canControl && IsAlive);
+            {
+                Weapons.OwnerAlive = IsAlive;
+                Weapons.Tick(dt, this, canAct);
+            }
         }
 
         private SurfaceType DetectGroundSurface()

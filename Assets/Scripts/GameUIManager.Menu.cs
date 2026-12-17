@@ -54,7 +54,7 @@ namespace TacticalArena
             RectTransform fadeTop = Stretch(you, "FadeTop", TopLeft, TopRight, 0, -170, 0, 0);
             Picture(fadeTop, fadeTexture, Blue).uvRect = new Rect(0, 1, 1, -1);
 
-            Heading(At(you, "Title", TopLeft, 70, 40, 230, 60), "Tactical Arena", 36);
+            ShrinkToFit(Heading(At(you, "Title", TopLeft, 70, 40, 236, 60), "Gölge Düellosu", 36));
             RectTransform nav = At(you, "NavSettings", TopLeft, 320, 40, 110, 60);
             TextButton(Body(Fill(nav, "Label"), "Ayarlar", 24, TextAnchor.MiddleCenter), () => OpenSettings(false));
             RectTransform quit = At(you, "NavQuit", TopLeft, 440, 40, 90, 60);
@@ -314,6 +314,7 @@ namespace TacticalArena
             SwitchRow(p, "Vuruş işareti", ref y, () => settings.HitmarkerEnabled, v => settings.HitmarkerEnabled = v, "İsabet edince nişangâhta çarpı görünür");
             SwitchRow(p, "Hasar yazısı", ref y, () => settings.HitTextEnabled, v => settings.HitTextEnabled = v, "Vurduğun bölge ve hasar");
             SwitchRow(p, "Kan efekti", ref y, () => settings.BloodEffects, v => settings.BloodEffects = v);
+            SwitchRow(p, "Gece (Gölge Düellosu)", ref y, () => settings.NightMode, v => settings.NightMode = v, "Kapalıysa arena gündüz. LAN'da odayı kuranın seçimi geçerli");
 
             RectTransform row = SettingRow(p, "Eğilme tuşu", ref y);
             for (int i = 0; i < 2; i++)
@@ -346,13 +347,15 @@ namespace TacticalArena
             {
                 ("Forward", "İleri"), ("Backward", "Geri"), ("Left", "Sola"), ("Right", "Sağa"),
                 ("SlowWalk", "Yavaş yürü"), ("Crouch", "Eğil"), ("Jump", "Zıpla"), ("Reload", "Şarjör değiştir"),
-                ("Inspect", "Bıçağı çevir"), ("Weapon1", "AK-47"), ("Weapon2", "Desert Eagle"), ("Weapon3", "Karambit")
+                ("Inspect", "Bıçağı çevir"), ("Weapon1", "AK-47"), ("Weapon2", "Desert Eagle"), ("Weapon3", "Karambit"),
+                ("Flashlight", "Fener"), ("Flare", "İşaret fişeği"), ("Flashbang", "Flaş bombası"), ("Decoy", "Sahte ses"),
+                ("NightVision", "Gece görüşü")
             };
             float y = 0;
             foreach ((string id, string label) in actions)
             {
-                RectTransform row = SettingRow(p, label, ref y, 56);
-                RectTransform b = At(row, "Key" + id, new Vector2(1, 0.5f), 0, 0, 160, 44);
+                RectTransform row = SettingRow(p, label, ref y, 40);
+                RectTransform b = At(row, "Key" + id, new Vector2(1, 0.5f), 0, 0, 160, 34);
                 Button btn = Clickable(Paint(b, Color.white), Color.white, PaperHover, () => StartKeyListen(id));
                 Text t = Body(Fill(b, "Label"), "", 21, TextAnchor.MiddleCenter);
                 keyButtons[id] = (btn, t);
@@ -437,6 +440,7 @@ namespace TacticalArena
                     settings.CrosshairDot = def.CrosshairDot; settings.CrosshairDynamic = def.CrosshairDynamic;
                     break;
                 case 1:
+                    settings.NightMode = def.NightMode;
                     settings.Sensitivity = def.Sensitivity; settings.CrouchToggle = def.CrouchToggle;
                     settings.BloodEffects = def.BloodEffects; settings.HitmarkerEnabled = def.HitmarkerEnabled; settings.HitTextEnabled = def.HitTextEnabled;
                     break;
@@ -449,6 +453,8 @@ namespace TacticalArena
                     settings.SlowWalk = def.SlowWalk; settings.Crouch = def.Crouch; settings.Jump = def.Jump;
                     settings.Reload = def.Reload; settings.Inspect = def.Inspect;
                     settings.Weapon1 = def.Weapon1; settings.Weapon2 = def.Weapon2; settings.Weapon3 = def.Weapon3;
+                    settings.Flashlight = def.Flashlight; settings.Flare = def.Flare; settings.Flashbang = def.Flashbang;
+                    settings.Decoy = def.Decoy; settings.NightVision = def.NightVision;
                     listeningKeyAction = null;
                     break;
             }

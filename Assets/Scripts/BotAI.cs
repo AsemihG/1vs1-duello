@@ -10,6 +10,13 @@ namespace TacticalArena
         Hard
     }
 
+    /// <summary>
+    /// The bot opponent. By day it knows where the player is, as before. At night (Gölge Düellosu)
+    /// it has to find them: it sees only a short way in the dark, but far along its own flashlight
+    /// beam, toward a player whose light is on, near a flare or under a working floodlight, and for
+    /// a moment toward a muzzle flash. It hears footsteps, reloads, glass and decoys and turns toward
+    /// them. A flashbang blinds it.
+    /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class BotAI : MonoBehaviour
     {
@@ -19,10 +26,19 @@ namespace TacticalArena
         public float Health { get; set; } = 100f;
         public bool IsAlive { get; set; } = true;
         public bool HasLineOfSight { get; private set; }
+        /// <summary>True while the bot actually sees the player (night rules included).</summary>
+        public bool SeesPlayer { get; private set; }
         public bool IsAirborne => cc != null && !cc.isGrounded;
         public int ActiveWeapon => weaponIdx;
         public Action<Vector3> OnBotFired;
         public BotDifficulty Difficulty { get; private set; } = BotDifficulty.Medium;
+
+        /// <summary>Night rules on (set by GameManager from the arena mode).</summary>
+        public bool NightMode { get; set; }
+        /// <summary>Freeze time: the bot stands still and holds fire.</summary>
+        public bool Frozen { get; set; }
+        public bool FlashlightOn => Character != null && Character.FlashlightOn;
+        public bool IsBlind => blindTimer > 0f;
 
         private CharacterController cc;
         private float reactionTime;
@@ -32,6 +48,9 @@ namespace TacticalArena
         private float crouchChance;
         private float jumpChance;
         private bool wallbangCover;
+        private float nightSight;
+        private float hearing;
+        private float lightUseChance;
 
         private float verticalVel;
         private float decisionTimer;
@@ -50,6 +69,16 @@ namespace TacticalArena
         private bool isCrouching;
         private Vector3 waypoint;
 
+        // Night perception
+        private Vector3 knownPos;
+        private float knownTime = -99f;
+        private float muzzleSeenTime = -99f;
+        private int lastNoiseId;
+        private float blindTimer;
+        private float blindSpin;
+        private float lightDecisionTimer;
+        private float glassStepTimer;
+
         private void Awake()
         {
             cc = GetComponent<CharacterController>();
@@ -67,14 +96,17 @@ namespace TacticalArena
                 case BotDifficulty.Easy:
                     reactionTime = 0.78f; spreadDeg = 7.5f; fireCooldown = 0.45f;
                     moveSpeed = 2.8f; crouchChance = 0.10f; jumpChance = 0.05f; wallbangCover = false;
+                    nightSight = 8.5f; hearing = 0.6f; lightUseChance = 0.75f;
                     break;
                 case BotDifficulty.Medium:
                     reactionTime = 0.40f; spreadDeg = 3.5f; fireCooldown = 0.25f;
                     moveSpeed = 3.6f; crouchChance = 0.34f; jumpChance = 0.14f; wallbangCover = true;
+                    nightSight = 10.5f; hearing = 0.85f; lightUseChance = 0.45f;
                     break;
                 case BotDifficulty.Hard:
                     reactionTime = 0.17f; spreadDeg = 1.2f; fireCooldown = 0.15f;
                     moveSpeed = 4.3f; crouchChance = 0.56f; jumpChance = 0.24f; wallbangCover = true;
+                    nightSight = 12.5f; hearing = 1f; lightUseChance = 0.25f;
                     break;
             }
         }
@@ -99,6 +131,7 @@ namespace TacticalArena
             Health = 100f;
             IsAlive = true;
             HasLineOfSight = false;
+            SeesPlayer = false;
             verticalVel = 0f;
             stepTimer = 0f;
             seenTimer = 0f;
@@ -110,9 +143,15 @@ namespace TacticalArena
             tagTimer = 0f;
             tagSpeedMult = 1f;
             botReloadTimer = 0f;
+            knownTime = -99f;
+            muzzleSeenTime = -99f;
+            lastNoiseId = NoiseBus.LatestId;
+            blindTimer = 0f;
+            lightDecisionTimer = UnityEngine.Random.Range(1f, 3f);
             weaponIdx = UnityEngine.Random.value < 0.35f ? 1 : 0;
             botAmmo = weaponIdx == 1 ? 7 : 30;
             Character.gameObject.SetActive(true);
+            Character.SetFlashlight(false);
             PickWaypoint(null);
         }
 
@@ -120,6 +159,22 @@ namespace TacticalArena
         {
             tagTimer = Mathf.Max(tagTimer, duration);
             tagSpeedMult = Mathf.Min(tagSpeedMult, speedMult);
+        }
+
+        /// <summary>Flashbang exposure 0..1 (see ThrowableUtility.FlashExposure).</summary>
+        public void ApplyFlash(float exposure)
+        {
+            if (exposure < 0.05f) return;
+            blindTimer = Mathf.Max(blindTimer, 0.5f + exposure * 3.4f);
+            blindSpin = UnityEngine.Random.value < 0.5f ? -1f : 1f;
+            seenTimer = 0f;
+        }
+
+        /// <summary>Last-15-seconds sonar: the bot learns where the player is.</summary>
+        public void HearSonar(Vector3 playerPos)
+        {
+            knownPos = playerPos;
+            knownTime = Time.time;
         }
 
         private void PickWaypoint(Transform playerTf)
@@ -131,6 +186,41 @@ namespace TacticalArena
             waypoint = new Vector3(px, 0f, pz);
         }
 
+        private void ListenForNoises()
+        {
+            foreach (NoiseBus.Noise n in NoiseBus.Since(lastNoiseId))
+            {
+                lastNoiseId = Mathf.Max(lastNoiseId, n.Id);
+                float d = Vector3.Distance(transform.position, n.Pos);
+                if (d > n.Radius * hearing) continue;
+                // Hearing is not exact: the further away, the rougher the guess.
+                Vector2 err = UnityEngine.Random.insideUnitCircle * d * (0.12f - 0.06f * hearing);
+                knownPos = n.Pos + new Vector3(err.x, 0f, err.y);
+                knownTime = Time.time;
+                if (n.Kind == NoiseKind.Gunshot) muzzleSeenTime = Time.time;
+            }
+        }
+
+        private bool CanSeeInDark(PlayerController player, Vector3 toPlayer, float dist)
+        {
+            if (!NightMode) return true;
+            float angle = Vector3.Angle(transform.forward, new Vector3(toPlayer.x, 0f, toPlayer.z));
+            bool inFront = angle < 75f || dist < 2.5f;
+            if (!inFront) return false;
+
+            WeaponSystem pw = player.Weapons;
+            if (pw != null && pw.FlashlightActive) return true;                     // their light gives them away
+            if (Time.time - muzzleSeenTime < 0.4f) return true;                      // a muzzle flash
+            if (ThrowableUtility.FlareNear(player.transform.position, 8f)) return true;
+            ArenaLightingController lights = ArenaLightingController.Instance;
+            if (lights != null && lights.IsLitAt(player.transform.position + Vector3.up)) return true;
+
+            float sight = nightSight;
+            if (lights != null && lights.IsBlackout) sight *= 0.4f;   // power cut: it can hardly see either
+            if (FlashlightOn && angle < WeaponSystem.FlashlightAngle * 0.55f) sight = WeaponSystem.FlashlightRange;
+            return dist < sight;
+        }
+
         public void Tick(float dt, PlayerController player)
         {
             if (!IsAlive || player == null) return;
@@ -140,14 +230,11 @@ namespace TacticalArena
             Vector3 toPlayer = targetHead - eyePos;
             float dist = toPlayer.magnitude;
 
-            Vector3 flat = new Vector3(toPlayer.x, 0f, toPlayer.z);
-            if (flat.sqrMagnitude > 0.001f)
+            if (Frozen)
             {
-                Quaternion targetRot = Quaternion.LookRotation(flat);
-                float turnSpeed = Difficulty == BotDifficulty.Hard ? 12f : (Difficulty == BotDifficulty.Medium ? 7.5f : 4.5f);
-                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dt * turnSpeed);
+                Character.UpdatePose(false, walkPhase, 0f, weaponIdx, 0f, 0f);
+                return;
             }
-            float pitchDeg = -Mathf.Asin(Mathf.Clamp(toPlayer.y / Mathf.Max(0.01f, dist), -0.9f, 0.9f)) * Mathf.Rad2Deg;
 
             // LOS check (checks penetrable orange crates!)
             bool hasLOS = false;
@@ -168,7 +255,7 @@ namespace TacticalArena
                         if (hz.OwnerId == "enemy") continue;
                         if (hz.OwnerId == "local") break;
                     }
-                    if (hits[i].collider.isTrigger) continue;
+                    if (hits[i].collider.isTrigger || hits[i].collider.gameObject.layer == HumanCharacter.CorpseLayer) continue;
                     if (hits[i].collider.GetComponent<PenetrableCrate>() != null)
                     {
                         blockedByPenetrable = true;
@@ -181,15 +268,48 @@ namespace TacticalArena
             }
             HasLineOfSight = hasLOS;
 
+            if (NightMode) ListenForNoises();
+            blindTimer = Mathf.Max(0f, blindTimer - dt);
+            bool blind = blindTimer > 0f;
+            bool sees = !blind && hasLOS && CanSeeInDark(player, toPlayer, dist);
+            SeesPlayer = sees;
+            if (sees)
+            {
+                knownPos = player.transform.position;
+                knownTime = Time.time;
+            }
+            bool tracking = !NightMode || sees;
+            bool investigating = NightMode && !sees && Time.time - knownTime < 7f;
+
+            // Where to look: the player by day or when seen, else the last thing heard.
+            Vector3 lookAt = tracking ? toPlayer : (investigating ? knownPos - transform.position : waypoint - transform.position);
+            Vector3 flat = new Vector3(lookAt.x, 0f, lookAt.z);
+            if (blind)
+            {
+                transform.rotation *= Quaternion.Euler(0f, blindSpin * 70f * dt, 0f);
+            }
+            else if (flat.sqrMagnitude > 0.001f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(flat);
+                float turnSpeed = Difficulty == BotDifficulty.Hard ? 12f : (Difficulty == BotDifficulty.Medium ? 7.5f : 4.5f);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dt * turnSpeed);
+            }
+            float pitchDeg = tracking ? -Mathf.Asin(Mathf.Clamp(toPlayer.y / Mathf.Max(0.01f, dist), -0.9f, 0.9f)) * Mathf.Rad2Deg : 0f;
+
             decisionTimer -= dt;
             if (decisionTimer <= 0f)
             {
                 decisionTimer = UnityEngine.Random.Range(0.55f, 1.4f);
                 strafeDir = UnityEngine.Random.value < 0.5f ? -1f : 1f;
                 if (!hasLOS || UnityEngine.Random.value < 0.35f) PickWaypoint(player.transform);
-                if (hasLOS && UnityEngine.Random.value < crouchChance) crouchTimer = UnityEngine.Random.Range(0.45f, 1.0f);
+                if (hasLOS && tracking && UnityEngine.Random.value < crouchChance) crouchTimer = UnityEngine.Random.Range(0.45f, 1.0f);
                 if (cc.isGrounded && UnityEngine.Random.value < jumpChance) verticalVel = 5.4f;
+                // Standing in a flare's light is a bad idea: move out of it.
+                if (NightMode && ThrowableUtility.FlareNear(transform.position, 6f))
+                    waypoint = transform.position + new Vector3(UnityEngine.Random.Range(-1f, 1f), 0f, UnityEngine.Random.Range(-1f, 1f)).normalized * 9f;
             }
+
+            if (NightMode) UpdateFlashlight(dt, sees);
 
             if (crouchTimer > 0f) { crouchTimer -= dt; isCrouching = true; }
             else isCrouching = false;
@@ -198,11 +318,22 @@ namespace TacticalArena
             cc.center = new Vector3(0f, cc.height * 0.5f, 0f);
 
             Vector3 move = Vector3.zero;
-            if (hasLOS)
+            if (blind)
+            {
+                move = -transform.forward * 0.4f;
+            }
+            else if (hasLOS && tracking)
             {
                 move += transform.right * strafeDir;
                 if (dist > 14f) move += transform.forward * 0.5f;
                 else if (dist < 5f) move -= transform.forward * 0.5f;
+            }
+            else if (investigating)
+            {
+                Vector3 toKnown = knownPos - transform.position;
+                toKnown.y = 0f;
+                if (toKnown.sqrMagnitude < 2.5f) knownTime = -99f;   // nothing here: give up
+                else move = toKnown;
             }
             else
             {
@@ -220,6 +351,8 @@ namespace TacticalArena
 
             float moveAmt = 0f;
             float spd = isCrouching ? moveSpeed * 0.55f : moveSpeed;
+            // Searching in the dark is done carefully.
+            if (NightMode && investigating && Difficulty != BotDifficulty.Easy) spd *= 0.7f;
             if (tagTimer > 0f)
                 spd *= Mathf.Lerp(1f, tagSpeedMult, Mathf.Clamp01(tagTimer / 0.32f));
             if (move.sqrMagnitude > 0.001f)
@@ -235,6 +368,15 @@ namespace TacticalArena
                     {
                         stepTimer = 0.40f;
                         ProceduralAudio.Instance?.PlayFootstepAt(transform.position, DetectGroundSurface());
+                    }
+                }
+                if (cc.isGrounded && BreakableGlass.IsDebrisAt(transform.position))
+                {
+                    glassStepTimer -= dt;
+                    if (glassStepTimer <= 0f)
+                    {
+                        glassStepTimer = 0.4f;
+                        ProceduralAudio.Instance?.PlayGlassCrunchAt(transform.position);
                     }
                 }
             }
@@ -258,7 +400,10 @@ namespace TacticalArena
             }
 
             fireTimer = Mathf.Max(0f, fireTimer - dt);
-            if (botReloadTimer <= 0f && (hasLOS || (wallbangCover && blockedByPenetrable && UnityEngine.Random.value < 0.35f)))
+            bool knowsBehindCrate = !NightMode || Time.time - knownTime < 2f;
+            bool canEngage = !blind && botReloadTimer <= 0f &&
+                             ((hasLOS && tracking) || (wallbangCover && blockedByPenetrable && knowsBehindCrate && UnityEngine.Random.value < 0.35f));
+            if (canEngage)
             {
                 seenTimer += dt;
                 if (seenTimer >= reactionTime && fireTimer <= 0f && player.IsAlive)
@@ -288,6 +433,22 @@ namespace TacticalArena
             }
         }
 
+        private void UpdateFlashlight(float dt, bool sees)
+        {
+            lightDecisionTimer -= dt;
+            if (lightDecisionTimer > 0f) return;
+            lightDecisionTimer = UnityEngine.Random.Range(1.4f, 3.2f);
+
+            bool want;
+            if (sees)
+                want = Difficulty == BotDifficulty.Easy ? FlashlightOn : UnityEngine.Random.value < 0.15f;
+            else
+                want = UnityEngine.Random.value < lightUseChance;
+            if (want == FlashlightOn) return;
+            Character.SetFlashlight(want);
+            ProceduralAudio.Instance?.PlayFlashlightToggleAt(transform.position + Vector3.up * 1.4f);
+        }
+
         private SurfaceType DetectGroundSurface()
         {
             if (Physics.Raycast(transform.position + Vector3.up * 0.25f, Vector3.down, out RaycastHit hit, 0.65f, ~0, QueryTriggerInteraction.Ignore))
@@ -303,6 +464,7 @@ namespace TacticalArena
         private void FireAtPlayer(Vector3 origin, Vector3 dir)
         {
             ProceduralAudio.Instance?.PlayWeaponShotAt(weaponIdx, origin);
+            ArenaLightingController.SpawnMuzzleLight(Character.GetMuzzlePosition());
             WeaponFX?.SpawnWorldShellCasing(origin + transform.right * 0.22f + transform.forward * 0.35f - Vector3.up * 0.18f, transform.right, Vector3.up, weaponIdx == 1);
             OnBotFired?.Invoke(transform.position);
 
@@ -329,13 +491,21 @@ namespace TacticalArena
                     hz.OnZoneHit?.Invoke(dmg, hz.Zone, wallbanged);
                     break;
                 }
-                if (hit.collider.isTrigger) continue;
+                if (hit.collider.isTrigger || hit.collider.gameObject.layer == HumanCharacter.CorpseLayer) continue;
 
                 BreakableGlass glass = hit.collider.GetComponent<BreakableGlass>();
                 if (glass != null)
                 {
                     glass.Shatter(hit.point, dir);
                     continue;
+                }
+
+                BreakableLight lamp = hit.collider.GetComponent<BreakableLight>();
+                if (lamp != null && !lamp.IsBroken)
+                {
+                    lamp.Break(hit.point, hit.normal);
+                    endPoint = hit.point;
+                    break;
                 }
 
                 PenetrableCrate pen = hit.collider.GetComponent<PenetrableCrate>();

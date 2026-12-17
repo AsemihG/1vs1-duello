@@ -185,6 +185,11 @@ namespace TacticalArena
                 case "Weapon1": return settings.Weapon1;
                 case "Weapon2": return settings.Weapon2;
                 case "Weapon3": return settings.Weapon3;
+                case "Flashlight": return settings.Flashlight;
+                case "Flare": return settings.Flare;
+                case "Flashbang": return settings.Flashbang;
+                case "Decoy": return settings.Decoy;
+                case "NightVision": return settings.NightVision;
                 default: return Key.None;
             }
         }
@@ -205,6 +210,11 @@ namespace TacticalArena
                 case "Weapon1": settings.Weapon1 = k; break;
                 case "Weapon2": settings.Weapon2 = k; break;
                 case "Weapon3": settings.Weapon3 = k; break;
+                case "Flashlight": settings.Flashlight = k; break;
+                case "Flare": settings.Flare = k; break;
+                case "Flashbang": settings.Flashbang = k; break;
+                case "Decoy": settings.Decoy = k; break;
+                case "NightVision": settings.NightVision = k; break;
             }
         }
     }

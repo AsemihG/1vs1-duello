@@ -120,9 +120,9 @@ namespace TacticalArena
             lensGlow.Init(0.2f, null);
             glow.SetActive(false);
 
-            // CARBON CHALK: sleek bone-white volumetric beam cone slicing cleanly out of the under-barrel torch.
-            flashlightCone = FlashlightCone.Create(fl.transform, new Vector3(0f, 0f, 0.05f), 11.0f, 0.032f, 2.20f,
-                new Color(0.95f, 0.94f, 0.91f, 0.14f), 0);
+            // CARBON CHALK: occlusion-clipped atmospheric beam mist slicing out of the under-barrel torch.
+            flashlightCone = FlashlightCone.Create(fl.transform, new Vector3(0f, 0f, 0.05f), 8.5f, 0.028f, 1.55f,
+                new Color(0.95f, 0.94f, 0.91f, 0.095f), 0);
             flashlightCone.SetActive(false);
 
             lastPos = transform.position;

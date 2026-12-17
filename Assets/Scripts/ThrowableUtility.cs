@@ -83,6 +83,9 @@ namespace TacticalArena
             for (int i = All.Count - 1; i >= 0; i--)
                 if (All[i] != null) Destroy(All[i].gameObject);
             All.Clear();
+            // Belt-and-suspenders sweep in case a utility was spawned or finished burning right on round reset.
+            foreach (ThrowableUtility stray in FindObjectsByType<ThrowableUtility>(FindObjectsInactive.Include))
+                if (stray != null) Destroy(stray.gameObject);
         }
 
         /// <summary>A burning flare within <paramref name="radius"/> of this point.</summary>
@@ -182,9 +185,28 @@ namespace TacticalArena
         private void OnDestroy()
         {
             All.Remove(this);
-            if (flareLight != null) ArenaLightingController.UnregisterExtraLight(flareLight);
-            if (flareInkSplash != null) Destroy(flareInkSplash);
-            if (flareInkMat != null) Destroy(flareInkMat);
+            if (flareLight != null)
+            {
+                ArenaLightingController.UnregisterExtraLight(flareLight);
+                Destroy(flareLight.gameObject);
+                flareLight = null;
+            }
+            if (flareLoop != null)
+            {
+                flareLoop.Stop();
+                if (flareLoop.gameObject != gameObject) Destroy(flareLoop.gameObject);
+                flareLoop = null;
+            }
+            if (flareInkSplash != null)
+            {
+                Destroy(flareInkSplash);
+                flareInkSplash = null;
+            }
+            if (flareInkMat != null)
+            {
+                Destroy(flareInkMat);
+                flareInkMat = null;
+            }
         }
 
         private void OnCollisionEnter(Collision col)

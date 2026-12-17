@@ -19,6 +19,14 @@ Yol haritasının tamamı `SHADOW_DUEL_PLAN.md` §4'te; burada sadece **şu an �
 
 ## Devir Notları (en yeni üstte)
 
+### 2026-12-18 — Antigravity — Fener konisi siper kırpması ve tur sonu fişek temizliği
+- Yapılan:
+  - **Fener Konisi & Siper Kırpması (`WeaponSystem.cs`, `FlashlightCone.cs`, `VolumetricBeam.shader`, `HumanCharacter.cs`):** 1. şahıstaki yapay 3B koni kaldırıldı (yalnızca gerçek gölge atan `SpotLight` kullanılıyor); 3. şahıs fener sisi her karede 24 ışınla (`Physics.RaycastNonAlloc`) katı kutu/duvar yüzeyinde kırpılacak ve URP sahne derinliği (`SampleSceneDepth`) ile temas noktalarında yumuşak dağılacak şekilde yenilendi — artık kutuların arkasına geçmiyor.
+  - **Tur Sonu Fişek Temizliği (`ThrowableUtility.cs`):** `OnDestroy()` içinde sahnede köksüz kalan `FlareLight` (ve altındaki `FlareGlow`), `flareLoop` ve `FlareInkSplash` kesin olarak yok ediliyor; `DestroyAll()` sahnedeki tüm `ThrowableUtility` örneklerini süpürüyor.
+- Nasıl test edildi: Unity 6000.7.0f1 Play Mode otomatik doğrulamasında 12/12 assertion geçti (`FlareLight`/`FlareGlow`/`FlareInkSplash`/`ThrowableUtility` yeni turda 0; 1. şahısta 3B koni yok; 3. şahıs konisi 8.50m yerine kutu önünde 1.08m'de kesildi), ardından temiz batchmode derleme `EXIT=0`.
+- Bilinen sorunlar: Yok.
+- Sıradaki adım: İki bilgisayarlı LAN testi ve PR #11 / PR #12 birleştirmesi.
+
 ### 2026-12-17 — Antigravity — CARBON CHALK Revizyonu: Silahlar, Tutuşlar ve Gerçek Kesinti Karanlığı
 - Yapılan:
   - **Gerçek Kesinti Karanlığı & Işık-Tepkili Tebeşir Hatları (`CarbonChalk.shader`, `ArenaLightingController.cs`, `CarbonChalkBuilder.cs`):** ForwardLit ve `SRPDefaultUnlit` Outline geçişleri artık gerçek ışıkla (`_CarbonChalkBlackout` + `_CLUSTER_LIGHT_LOOP` dinamik ışık döngüsü) sürülüyor. Kesintide fener kapalıyken tüm dünya materyalleri, duvarlar, sandıklar ve rakip zifiri obsidyen karanlığa gömülüyor; yalnızca fener (`T`), işaret fişeği (`4`), gece görüşü IR (`N`) veya namlu alevi değen yüzeylerde tebeşir çizgileri ve kraft dokuları canlanıyor.

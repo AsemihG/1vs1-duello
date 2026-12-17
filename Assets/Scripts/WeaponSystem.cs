@@ -42,7 +42,6 @@ namespace TacticalArena
         public bool OwnerAlive { get; set; } = true;
         public readonly int[] UtilityCount = { 1, 1, 1 };
         private Light flashlightBeam;
-        private GameObject flashlightCone;
         private float throwCooldown;
         private float swayX, swayY, strafeTilt, landingDip;
         private bool wasOwnerGrounded = true;
@@ -270,13 +269,9 @@ namespace TacticalArena
             flashlightBeam.shadows = LightShadows.Soft;
             flashlightBeam.shadowStrength = 0.9f;
             // Don't light our own gun: the front sight would glow white right in front of the eye.
+            // First-person uses the real shadow-casting SpotLight directly (no fake cone mesh clipping through crates).
             flashlightBeam.cullingMask = ~(1 << ViewmodelLayer);
             flashlightBeam.enabled = false;
-
-            // CARBON CHALK: sleek narrow chalk-white beam cone starting cleanly past the barrel.
-            flashlightCone = FlashlightCone.Create(beamGo.transform, new Vector3(0.03f, -0.02f, 0.35f), 6.2f, 0.024f, 0.72f,
-                new Color(0.95f, 0.94f, 0.91f, 0.042f), 0);
-            flashlightCone.SetActive(false);
         }
 
         public void ToggleFlashlight()
@@ -540,10 +535,7 @@ namespace TacticalArena
             if (viewmodelRoot != null && viewmodelRoot.gameObject.activeSelf != OwnerAlive)
                 viewmodelRoot.gameObject.SetActive(OwnerAlive);
             if (flashlightBeam != null && flashlightBeam.enabled != FlashlightActive)
-            {
                 flashlightBeam.enabled = FlashlightActive;
-                if (flashlightCone != null) flashlightCone.SetActive(FlashlightActive);
-            }
             // Weapon-only tactile weight & mouse sway (camera stays 100% rock-steady per AGENTS.md!).
             if (PlayerCamera != null)
             {

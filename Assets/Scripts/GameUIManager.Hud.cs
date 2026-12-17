@@ -76,6 +76,7 @@ namespace TacticalArena
             BuildWeapons(live);
 
             BuildTopBar(live);
+            BuildNightHud(live);
             killfeed = At(live, "Killfeed", TopRight, 48, 24, 760, 320);
             headshotIconTex = ProceduralTextures.GenerateHeadshotIconTexture(64);
             airborneIconTex = ProceduralTextures.GenerateAirborneIconTexture(64);
@@ -83,6 +84,7 @@ namespace TacticalArena
             BuildResult(hud);
             BuildScoreboard(hud);
             BuildPause(hud);
+            BuildMatchEnd(hud);
             hudRoot.SetActive(false);
         }
 
@@ -267,6 +269,7 @@ namespace TacticalArena
             hudLive.SetActive(true);
             pausePanel.SetActive(false);
             scoreboardPanel.SetActive(false);
+            HideMatchEnd();
             shownWeapon = -1;   // key labels may have changed in the settings
         }
 
@@ -425,6 +428,7 @@ namespace TacticalArena
         public void UpdateRadar(Vector3 playerPos, float playerYaw, Vector3 enemyPos, bool enemyAlive, bool inSight, float timeSinceEnemyShot)
         {
             if (radarEnemyDot == null || radarEnemyImg == null) return;
+            UpdateSonarDot(playerPos, playerYaw);
             float alpha = 0f;
             if (enemyAlive)
             {
@@ -524,6 +528,7 @@ namespace TacticalArena
 
         private void UpdateHudEffects()
         {
+            UpdateNightHudEffects();
             if (hitFeedbackTimer > 0f)
             {
                 hitFeedbackTimer -= Time.deltaTime;

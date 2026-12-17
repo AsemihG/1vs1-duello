@@ -74,7 +74,7 @@ namespace TacticalArena
             envVol = Mathf.Clamp01(cfg.EnvironmentVolume / 100f);
             ambienceVol = Mathf.Clamp01(cfg.AmbienceVolume / 100f);
             if (ambienceSource != null)
-                ambienceSource.volume = ambienceVol * 0.22f;
+                ambienceSource.volume = ambienceVol * 0.22f * ambienceDuck;
         }
 
         private void BuildClips()
@@ -110,6 +110,7 @@ namespace TacticalArena
             stepStoneClip = GenerateFootstep("Step_Stone", SurfaceType.Stone);
             landClip = GenerateLanding("Step_Land");
             windAmbienceClip = GenerateWindAmbience("Wind_Ambience");
+            BuildNightClips();
         }
 
         private static float SoftClip(float x, float drive)

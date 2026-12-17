@@ -49,7 +49,7 @@ namespace TacticalArena
         // LAN remote interpolation state
         private Vector3 lanTargetPos;
         private float lanYaw, lanPitch, lanInspect, lanWalkPhase;
-        private bool lanCrouch, lanPeerAlive = true;
+        private bool lanCrouch, lanPeerAlive = true, lanFlashlight;
         private int lanWeapon;
         private float lastLanSend;
         private float lanStepTimer;
@@ -69,6 +69,7 @@ namespace TacticalArena
             SetupPlayer();
             SetupEnemy();
             SetupCallbacks();
+            SetupNight();
 
             ui.Initialize(settings);
             UnlockCursor();
@@ -167,6 +168,7 @@ namespace TacticalArena
             weapons.OnLocalHitEnemy = (zone, dmg, wb) =>
             {
                 roundDmgDealt += dmg;
+                matchDmgDealt += dmg;
                 roundHitsDealt++;
                 if (zone == HitZoneType.Head) roundHeadshotsDealt++;
                 ui.ShowHitFeedback(zone, dmg, wb);
@@ -204,6 +206,9 @@ namespace TacticalArena
                 lanPeerAlive = true;
                 enemyCharacter.gameObject.SetActive(true);
                 ui.AddKillfeed($"{peerName} odaya katıldı");
+                // The host's arena mode is the match's mode.
+                if (net.IsHost) net.Send(new NetPacket { type = "mode", night = settings.NightMode });
+                ResetMatchStats();
                 StartRound(false);
             };
 
@@ -225,6 +230,7 @@ namespace TacticalArena
             p1Kills = 0; p1Deaths = 0;
             p2Kills = 0; p2Deaths = 0;
             roundNum = 1;
+            ResetMatchNight();
         }
 
         private void StartBotMatch(BotDifficulty diff)
@@ -295,6 +301,7 @@ namespace TacticalArena
             if (increment) roundNum++;
 
             bool isP1Side = currentMode != GameMode.Lan || net.IsHost;
+            if (SidesSwapped) isP1Side = !isP1Side;
             Vector3 pSpawn = isP1Side ? ArenaInfo.PlayerSpawn : ArenaInfo.EnemySpawn;
             float pYaw = isP1Side ? 0f : 180f;
             Vector3 eSpawn = isP1Side ? ArenaInfo.EnemySpawn : ArenaInfo.PlayerSpawn;
@@ -320,6 +327,7 @@ namespace TacticalArena
                 enemyCharacter.gameObject.SetActive(net.IsConnected);
             }
 
+            StartRoundNight();
             ui.HideRoundResult();
             UpdateMatchHeader();
         }
@@ -345,6 +353,7 @@ namespace TacticalArena
                 scores[0]++;
                 p1Kills++;
                 p2Deaths++;
+                if (hs) p1HsKills++;
                 bool airborneKill = player != null && !player.IsGrounded;
                 ui.AddKill(localName, enemyName, weapons.ActiveWeapon, true, zone, wallbang, airborneKill);
                 EndRound(true, hs && !wallbang);
@@ -363,6 +372,7 @@ namespace TacticalArena
         {
             if (!player.IsAlive || roundOver) return;
             roundDmgTaken += dmg;
+            matchDmgTaken += dmg;
             roundHitsTaken++;
             if (zone == HitZoneType.Head) roundHeadshotsTaken++;
             player.Health = Mathf.Max(0f, player.Health - dmg);
@@ -390,6 +400,7 @@ namespace TacticalArena
                 scores[1]++;
                 p2Kills++;
                 p1Deaths++;
+                if (zone == HitZoneType.Head) p2HsKills++;
                 int killerWep = currentMode == GameMode.Lan ? lanWeapon : (bot != null ? bot.ActiveWeapon : 0);
                 bool killerAirborne = currentMode == GameMode.Lan ? lastLanHitAirborne : (bot != null && bot.IsAirborne);
                 ui.AddKill(enemyName, localName, killerWep, false, zone, wallbang, killerAirborne);
@@ -409,6 +420,7 @@ namespace TacticalArena
                 lanCrouch = pkt.crouch;
                 lanWeapon = pkt.weapon;
                 lanInspect = pkt.inspect;
+                lanFlashlight = pkt.flashlight;
             }
             else if (pkt.type == "shot")
             {
@@ -416,6 +428,8 @@ namespace TacticalArena
                 Vector3 shotPos = new Vector3(pkt.sx, pkt.sy, pkt.sz);
                 Vector3 endPos = new Vector3(pkt.ex, pkt.ey, pkt.ez);
                 audioSys.PlayWeaponShotAt(pkt.weapon, shotPos);
+                if (pkt.weapon != 2 && enemyCharacter != null) ArenaLightingController.SpawnMuzzleLight(enemyCharacter.GetMuzzlePosition());
+                if (pkt.weapon != 2) NoiseBus.Emit(shotPos, 60f, NoiseKind.Gunshot, false);
                 if (pkt.weapon != 2 && enemyCharacter != null)
                     weapons.SpawnWorldShellCasing(shotPos, enemyCharacter.transform.right, Vector3.up, pkt.weapon == 1);
                 weapons.SpawnTracer(shotPos, endPos, pkt.wallbang ? new Color(1f, 0.55f, 0.15f) : new Color(1f, 0.35f, 0.35f));
@@ -449,6 +463,7 @@ namespace TacticalArena
                 scores[0]++;
                 p1Kills++;
                 p2Deaths++;
+                if (hs) p1HsKills++;
                 ui.AddKill(localName, enemyName, weapons.ActiveWeapon, true, z, pkt.wallbang, pkt.airborne);
                 EndRound(true, hs && !pkt.wallbang);
             }
@@ -471,6 +486,7 @@ namespace TacticalArena
             {
                 StartRound(true);
             }
+            else HandleNightPacket(pkt);
         }
 
         public static void TryPlayBulletWhiz(Vector3 start, Vector3 end, Vector3 listenerPos)
@@ -502,9 +518,8 @@ namespace TacticalArena
             UpdateMatchHeader();
             string dmgReport = $"{FormatDamageSide("Verilen", roundDmgDealt, roundHitsDealt, roundHeadshotsDealt)}  •  {FormatDamageSide("Alınan", roundDmgTaken, roundHitsTaken, roundHeadshotsTaken)}";
             ui.ShowRoundResult(won, headshot, dmgReport);
-
-            if (currentMode == GameMode.Bot || (currentMode == GameMode.Lan && net.IsHost))
-                StartCoroutine(DelayedRoundReset());
+            phase = RoundPhase.Over;
+            AfterRoundEnded(won);
         }
 
         private IEnumerator DelayedRoundReset()
@@ -517,7 +532,17 @@ namespace TacticalArena
 
         private void Update()
         {
+            SyncNightMode();
             if (!matchActive) return;
+
+            if (matchOver)
+            {
+                // Match end screen: the world keeps running but nobody plays.
+                ui.SetBlindness(0f);
+                nightVision?.SetActive(false);
+                player.Tick(Time.deltaTime, false);
+                return;
+            }
 
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
@@ -545,13 +570,18 @@ namespace TacticalArena
 
             float dt = Time.deltaTime;
             bool canControl = !paused && Cursor.lockState == CursorLockMode.Locked;
-            player.Tick(dt, canControl);
+            TickMatch(dt);
+            player.Tick(dt, canControl, !Frozen);
             ui.UpdatePlayerHud(player, weapons);
+            ui.UpdateNightHud(player, weapons, lighting != null && lighting.IsNight);
+            TickEyes(dt);
 
             if (currentMode == GameMode.Bot)
             {
                 if (!paused) bot.Tick(dt, player);
-                ui.UpdateRadar(player.transform.position, player.Yaw, enemyCharacter.transform.position, bot.IsAlive, bot.HasLineOfSight, Time.time - lastEnemyShotTime);
+                // At night the radar only shows what you could really see.
+                bool inSight = lighting != null && lighting.IsNight ? bot.HasLineOfSight && (bot.FlashlightOn || Vector3.Distance(player.transform.position, bot.transform.position) < 10f) : bot.HasLineOfSight;
+                ui.UpdateRadar(player.transform.position, player.Yaw, enemyCharacter.transform.position, bot.IsAlive, inSight, Time.time - lastEnemyShotTime);
             }
             else if (currentMode == GameMode.Lan && net.IsConnected)
             {
@@ -575,6 +605,7 @@ namespace TacticalArena
                         }
                     }
                     enemyCharacter.UpdatePose(lanCrouch, lanWalkPhase, moving ? 1f : 0f, lanWeapon, lanPitch, lanInspect);
+                    TickLanNight(dt, lanFlashlight, moving);
                 }
                 ui.UpdateRadar(player.transform.position, player.Yaw, enemyCharacter.transform.position, lanPeerAlive, false, Time.time - lastEnemyShotTime);
 
@@ -591,7 +622,8 @@ namespace TacticalArena
                         pitch = player.Pitch,
                         crouch = player.IsCrouching,
                         weapon = weapons.ActiveWeapon,
-                        inspect = weapons.InspectTimer
+                        inspect = weapons.InspectTimer,
+                        flashlight = weapons.FlashlightActive
                     });
                 }
             }
@@ -601,6 +633,14 @@ namespace TacticalArena
         {
             StopAllCoroutines();
             net.StopNetwork();
+            ThrowableUtility.DestroyAll();
+            lighting?.StopBlackout(true);
+            nightVision?.SetActive(false);
+            ui.SetBlindness(0f);
+            ui.SetRoundClock(0f, false);
+            ui.ShowFreeze(0);
+            matchOver = false;
+            lanNight = true;
             matchActive = false;
             paused = false;
             roundOver = false;

@@ -13,7 +13,8 @@ namespace TacticalArena.EditorTools
     ///           Without UCX: structure and cover get a BoxCollider with the exact gameplay size.
     ///           SM_CrateWood_* also get PenetrableCrate (bullets pass, 25% damage).
     ///           Every model gets a SurfaceMaterial (bullet sound, impact effect, footsteps).
-    /// Parts     Glass_* -> BreakableGlass, Lamp_* -> BreakableLight, Wheel_XX -> PoppableTire + Rim_XX.
+    /// Parts     Glass_* -> BreakableGlass, Lamp_* -> BreakableLight, LampGlass* -> BreakableFloodlight,
+    ///           Wheel_XX -> PoppableTire + Rim_XX.
     /// </summary>
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public class ArenaAssetPostprocessor : AssetPostprocessor
@@ -169,6 +170,12 @@ namespace TacticalArena.EditorTools
                 {
                     go.AddComponent<BreakableGlass>();
                     go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                    surface = SurfaceType.Glass;
+                }
+                else if (go.name.StartsWith("LampGlass"))
+                {
+                    // SM_FloodlightTower: the lamp head that can be shot out (and goes dark in a blackout).
+                    go.AddComponent<BreakableFloodlight>();
                     surface = SurfaceType.Glass;
                 }
                 else if (go.name.StartsWith("Lamp_"))

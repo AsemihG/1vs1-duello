@@ -26,6 +26,20 @@ namespace TacticalArena
         public Action<Vector3, Vector3, bool, List<Vector3>, List<Vector3>> OnLocalShotFired;
         public Action<int> OnLocalWeaponSwitched;
         public Action<int> OnLocalReloadStarted;
+        /// <summary>The local player broke a lamp or a window here (sent to the other computer).</summary>
+        public Action<Vector3> OnLocalBreak;
+        public Action<UtilityType, Vector3, Vector3> OnLocalUtilityThrown;
+
+        // --- Night: flashlight and utilities ---
+        public const float FlashlightRange = 24f;
+        public const float FlashlightAngle = 46f;
+        /// <summary>Flashlight switch position; it only shines while a gun (not the knife) is out.</summary>
+        public bool FlashlightOn { get; private set; }
+        public bool FlashlightActive => FlashlightOn && ActiveWeapon != 2 && OwnerAlive;
+        public bool OwnerAlive { get; set; } = true;
+        public readonly int[] UtilityCount = { 1, 1, 1 };
+        private Light flashlightBeam;
+        private float throwCooldown;
 
         // Deterministic learnable AK-47 spray pattern: (pitchUpDeg, yawSideDeg)
         private static readonly Vector2[] AkPattern =
@@ -232,6 +246,51 @@ namespace TacticalArena
             flashGroup.SetActive(false);
 
             SetLayerRecursive(viewmodelRoot.gameObject, ViewmodelLayer);
+
+            // Weapon light. A world light on the camera, placed just past the barrel so it does not
+            // flood the first-person gun itself. Shadows make the beam read as a real torch.
+            if (flashlightBeam != null) Destroy(flashlightBeam.gameObject);
+            GameObject beamGo = new GameObject("FlashlightBeam");
+            beamGo.transform.SetParent(cam.transform, false);
+            beamGo.transform.localPosition = new Vector3(0.12f, -0.08f, 0.78f);
+            beamGo.transform.localRotation = Quaternion.identity;
+            flashlightBeam = beamGo.AddComponent<Light>();
+            flashlightBeam.type = LightType.Spot;
+            flashlightBeam.color = new Color(1f, 0.97f, 0.9f);
+            flashlightBeam.range = FlashlightRange;
+            flashlightBeam.spotAngle = FlashlightAngle;
+            flashlightBeam.innerSpotAngle = 16f;
+            flashlightBeam.intensity = 60f;
+            flashlightBeam.shadows = LightShadows.Soft;
+            flashlightBeam.shadowStrength = 0.9f;
+            // Don't light our own gun: the front sight would glow white right in front of the eye.
+            flashlightBeam.cullingMask = ~(1 << ViewmodelLayer);
+            flashlightBeam.enabled = false;
+        }
+
+        public void ToggleFlashlight()
+        {
+            FlashlightOn = !FlashlightOn;
+            ProceduralAudio.Instance?.PlayFlashlightToggle();
+            if (PlayerCamera != null) NoiseBus.Emit(PlayerCamera.transform.position, 6f, NoiseKind.Gear);
+        }
+
+        /// <summary>Throws a flare, flashbang or decoy if one is left this round.</summary>
+        public bool ThrowUtility(UtilityType type)
+        {
+            int i = (int)type;
+            if (PlayerCamera == null || UtilityCount[i] <= 0 || throwCooldown > 0f || IsReloading) return false;
+            UtilityCount[i]--;
+            throwCooldown = 0.7f;
+            Transform cam = PlayerCamera.transform;
+            Vector3 pos = cam.position + cam.forward * 0.45f + cam.right * 0.08f - cam.up * 0.08f;
+            Vector3 vel = cam.forward * 14.5f + Vector3.up * 2.3f;
+            ThrowableUtility.Spawn(type, pos, vel, true);
+            OnLocalUtilityThrown?.Invoke(type, pos, vel);
+            // The gun dips out of the way and comes back up, like after a weapon switch.
+            equipDuration = 0.5f;
+            equipTimer = equipDuration;
+            return true;
         }
 
         private static void ApplyWeaponMaterial(GameObject root, Material mat)
@@ -277,6 +336,10 @@ namespace TacticalArena
             barrelSmokeTimer = 0f;
             NearbyPickup = null;
             if (flashGroup != null) flashGroup.SetActive(false);
+            FlashlightOn = false;
+            OwnerAlive = true;
+            throwCooldown = 0f;
+            for (int i = 0; i < UtilityCount.Length; i++) UtilityCount[i] = 1;
             ClearBulletHoles();
             DroppedWeaponPickup.DestroyAll();
         }
@@ -309,6 +372,7 @@ namespace TacticalArena
                 equipTimer = equipDuration;
                 ProceduralAudio.Instance?.PlayWeaponSwitch(idx);
                 OnLocalWeaponSwitched?.Invoke(idx);
+                if (PlayerCamera != null) NoiseBus.Emit(PlayerCamera.transform.position, 6f, NoiseKind.Gear);
             }
         }
 
@@ -409,6 +473,7 @@ namespace TacticalArena
             sprayIdx = 0;
             ProceduralAudio.Instance?.PlayReload(ActiveWeapon, reloadDuration);
             OnLocalReloadStarted?.Invoke(ActiveWeapon);
+            if (PlayerCamera != null) NoiseBus.Emit(PlayerCamera.transform.position, 11f, NoiseKind.Reload);
         }
 
         public void TriggerInspect()
@@ -425,7 +490,9 @@ namespace TacticalArena
             fireCooldown = Mathf.Max(0f, fireCooldown - dt);
             dryFireCooldown = Mathf.Max(0f, dryFireCooldown - dt);
             equipTimer = Mathf.Max(0f, equipTimer - dt);
+            throwCooldown = Mathf.Max(0f, throwCooldown - dt);
             InspectTimer = Mathf.Max(0f, InspectTimer - dt);
+            if (flashlightBeam != null && flashlightBeam.enabled != FlashlightActive) flashlightBeam.enabled = FlashlightActive;
             barrelHeat = Mathf.Max(0f, barrelHeat - dt * 0.28f);
             if (ActiveWeapon == 0 && !IsReloading && !IsEquipping && barrelHeat > 0.42f && fireCooldown <= 0f && akRig != null && viewmodelRoot != null)
             {
@@ -567,6 +634,7 @@ namespace TacticalArena
             if (ActiveWeapon == 0) barrelHeat = Mathf.Min(1.35f, barrelHeat + 0.19f);
             SpawnShellCasing();
             ProceduralAudio.Instance?.PlayWeaponShot(ActiveWeapon);
+            NoiseBus.Emit(PlayerCamera.transform.position, 60f, NoiseKind.Gunshot);
 
             // Apply deterministic recoil rotation (pitch up = negative X rotation in Unity)
             Quaternion shotRot = PlayerCamera.transform.rotation * Quaternion.Euler(-rec.x, rec.y, 0f);
@@ -611,6 +679,7 @@ namespace TacticalArena
                 BreakableGlass glass = hit.collider.GetComponent<BreakableGlass>();
                 if (glass != null)
                 {
+                    if (!glass.IsBroken) OnLocalBreak?.Invoke(hit.point);
                     glass.Shatter(hit.point, dir);
                     continue; // Bullet shatters glass and keeps going!
                 }
@@ -627,6 +696,7 @@ namespace TacticalArena
                 if (lamp != null && !lamp.IsBroken)
                 {
                     lamp.Break(hit.point, hit.normal);
+                    OnLocalBreak?.Invoke(hit.point);
                     endPoint = hit.point;
                     break;
                 }
@@ -706,6 +776,7 @@ namespace TacticalArena
                 BreakableGlass glass = hit.collider.GetComponent<BreakableGlass>();
                 if (glass != null)
                 {
+                    if (!glass.IsBroken) OnLocalBreak?.Invoke(hit.point);
                     glass.Shatter(hit.point, dir);
                     return;
                 }
@@ -719,6 +790,7 @@ namespace TacticalArena
                 if (lamp != null && !lamp.IsBroken)
                 {
                     lamp.Break(hit.point, hit.normal);
+                    OnLocalBreak?.Invoke(hit.point);
                     return;
                 }
                 // Hit a solid wall/crate/ground -> leave a knife slash mark & play matching surface sound!
@@ -747,6 +819,13 @@ namespace TacticalArena
                 flashGroup.transform.localRotation = Quaternion.Euler(0, 0, UnityEngine.Random.Range(0f, 360f));
                 float fScale = UnityEngine.Random.Range(0.85f, 1.15f);
                 flashGroup.transform.localScale = Vector3.one * fScale;
+                if (flashLight != null)
+                {
+                    // At night the shot lights up the surroundings and gives the shooter away.
+                    bool night = ArenaLightingController.Instance != null && ArenaLightingController.Instance.IsNight;
+                    flashLight.range = night ? 11f : 4.2f;
+                    flashLight.intensity = night ? 9f : 1.55f;
+                }
                 flashGroup.SetActive(true);
             }
         }

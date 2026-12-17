@@ -32,6 +32,16 @@ namespace TacticalArena
         private GameObject akMesh, deagleMesh, karambitMesh;
         private GameObject corpse;
 
+        // Weapon light of this character (bot or LAN opponent): a real spot light plus a lens glow
+        // that flares up when the beam points at the viewer.
+        private Light flashlight;
+        private FaceCamera lensGlow;
+        private Renderer lensRenderer;
+        private int heldWeapon;
+        public bool FlashlightOn { get; private set; }
+        /// <summary>The beam's origin and direction; valid while <see cref="FlashlightOn"/>.</summary>
+        public Transform FlashlightTransform => flashlight != null ? flashlight.transform : transform;
+
         private bool built;
         private bool snapPose = true;
         private float hitFlinch, headFlinch, flinchSide;
@@ -85,9 +95,61 @@ namespace TacticalArena
             karambitMesh = BuildKarambit(KnifeScale);
             karambitMesh.transform.SetParent(weaponHolder, false);
 
+            GameObject fl = new GameObject("Flashlight");
+            fl.transform.SetParent(weaponHolder, false);
+            flashlight = fl.AddComponent<Light>();
+            flashlight.type = LightType.Spot;
+            flashlight.color = new Color(1f, 0.97f, 0.9f);
+            flashlight.range = WeaponSystem.FlashlightRange;
+            flashlight.spotAngle = WeaponSystem.FlashlightAngle;
+            flashlight.innerSpotAngle = 16f;
+            flashlight.intensity = 60f;
+            flashlight.shadows = LightShadows.Soft;
+            flashlight.enabled = false;
+            GameObject glow = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Destroy(glow.GetComponent<Collider>());
+            glow.name = "LensGlow";
+            glow.transform.SetParent(fl.transform, false);
+            glow.transform.localPosition = new Vector3(0f, 0f, 0.02f);
+            lensRenderer = glow.GetComponent<Renderer>();
+            lensRenderer.sharedMaterial = ArenaLightingController.CreateGlowMaterial(new Color(1f, 0.98f, 0.92f, 0.95f));
+            lensRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            lensGlow = glow.AddComponent<FaceCamera>();
+            lensGlow.Init(0.2f, null);
+            glow.SetActive(false);
+
             lastPos = transform.position;
             UpdatePose(false, 0f, 0f, 0, 0f, 0f);
             snapPose = true;
+        }
+
+        /// <summary>Switches the weapon light; it only shines while a gun is out.</summary>
+        public void SetFlashlight(bool on)
+        {
+            FlashlightOn = on;
+            ApplyFlashlight();
+        }
+
+        private void ApplyFlashlight()
+        {
+            if (flashlight == null) return;
+            bool shine = FlashlightOn && heldWeapon != 2;
+            flashlight.enabled = shine;
+            lensGlow.gameObject.SetActive(shine);
+        }
+
+        /// <summary>World position of the muzzle of the weapon in hand.</summary>
+        public Vector3 GetMuzzlePosition()
+        {
+            if (weaponHolder == null) return transform.position + Vector3.up * 1.45f;
+            return weaponHolder.TransformPoint(MuzzleOffset(heldWeapon));
+        }
+
+        private static Vector3 MuzzleOffset(int weaponIdx)
+        {
+            if (weaponIdx == 0) return new Vector3(0f, 0.02f, 0.70f * AkScale);
+            if (weaponIdx == 1) return new Vector3(0f, 0.03f, 0.22f * DeagleScale);
+            return new Vector3(0f, 0f, 0.2f);
         }
 
         private void OnEnable()
@@ -213,6 +275,11 @@ namespace TacticalArena
             akMesh.SetActive(rifle);
             deagleMesh.SetActive(weaponIdx == 1);
             karambitMesh.SetActive(knife);
+            if (heldWeapon != weaponIdx)
+            {
+                heldWeapon = weaponIdx;
+                ApplyFlashlight();
+            }
             Quaternion aim = Quaternion.Euler(pitch, 0f, 0f);
             Vector3 neck = Local(bones["Neck"].T.position);
             Vector3 hold = rifle ? new Vector3(0.095f, -0.020f, 0.375f) : (knife ? new Vector3(0.17f, -0.20f, 0.36f) : new Vector3(0.015f, 0.035f, 0.475f));
@@ -220,6 +287,7 @@ namespace TacticalArena
             Quaternion gunRot = aim * Quaternion.Euler(-hitFlinch * 6f, knife ? -20f : 0f, 0f);
             weaponHolder.localPosition = gunPos;
             weaponHolder.localRotation = gunRot;
+            UpdateFlashlightPose();
 
             // Knife inspect: spin around the finger ring, not around the model origin.
             Quaternion spin = knife && inspectT > 0f ? Quaternion.Euler(inspectT * 720f, 0f, 0f) : Quaternion.identity;
@@ -248,6 +316,25 @@ namespace TacticalArena
 
             Leg("L", -1f, walkPhase);
             Leg("R", 1f, walkPhase + Mathf.PI);
+        }
+
+        private void UpdateFlashlightPose()
+        {
+            if (flashlight == null) return;
+            flashlight.transform.localPosition = MuzzleOffset(heldWeapon) + new Vector3(0f, -0.035f, 0f);
+            flashlight.transform.localRotation = Quaternion.identity;
+            if (!flashlight.enabled || lensGlow == null) return;
+
+            // The lens is a pinpoint from the side and a blinding disc when it points at you.
+            Camera cam = Camera.main;
+            if (cam == null) return;
+            Vector3 toCam = cam.transform.position - flashlight.transform.position;
+            float facing = Mathf.Max(0f, Vector3.Dot(flashlight.transform.forward, toCam.normalized));
+            float k = Mathf.Pow(facing, 5f);
+            lensGlow.Size = Mathf.Lerp(0.12f, 1.35f, k);
+            Color c = new Color(1f, 0.98f, 0.92f, Mathf.Lerp(0.55f, 1f, k));
+            lensRenderer.sharedMaterial.color = c;
+            if (lensRenderer.sharedMaterial.HasProperty("_BaseColor")) lensRenderer.sharedMaterial.SetColor("_BaseColor", c);
         }
 
         private Vector3 Local(Vector3 world) => transform.InverseTransformPoint(world);

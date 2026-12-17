@@ -869,6 +869,216 @@
    ]
   },
   {
+   "name": "CoveredCar",
+   "prefab": "SM_CarCovered",
+   "position": [
+    -9.1,
+    0.0,
+    -0.5
+   ],
+   "rotation": [
+    0.0,
+    165,
+    0.0
+   ]
+  },
+  {
+   "name": "Barrier_0",
+   "prefab": "SM_BarrierConcrete",
+   "position": [
+    -8.2,
+    0.0,
+    -8.6
+   ],
+   "rotation": [
+    0.0,
+    4,
+    0.0
+   ]
+  },
+  {
+   "name": "Barrier_1",
+   "prefab": "SM_BarrierConcrete",
+   "position": [
+    -9.85,
+    0.0,
+    -8.85
+   ],
+   "rotation": [
+    0.0,
+    14,
+    0.0
+   ]
+  },
+  {
+   "name": "Barrier_2",
+   "prefab": "SM_BarrierConcrete",
+   "position": [
+    8.2,
+    0.0,
+    8.6
+   ],
+   "rotation": [
+    0.0,
+    184,
+    0.0
+   ]
+  },
+  {
+   "name": "Barrier_3",
+   "prefab": "SM_BarrierConcrete",
+   "position": [
+    9.85,
+    0.0,
+    8.85
+   ],
+   "rotation": [
+    0.0,
+    194,
+    0.0
+   ]
+  },
+  {
+   "name": "UtilityBox_0",
+   "prefab": "SM_UtilityBox_B",
+   "position": [
+    -17.78,
+    0.0,
+    -0.9
+   ],
+   "rotation": [
+    0.0,
+    90,
+    0.0
+   ]
+  },
+  {
+   "name": "UtilityBox_1",
+   "prefab": "SM_UtilityBox_A",
+   "position": [
+    -17.78,
+    0.0,
+    -0.05
+   ],
+   "rotation": [
+    0.0,
+    90,
+    0.0
+   ]
+  },
+  {
+   "name": "UtilityBox_2",
+   "prefab": "SM_UtilityBox_B",
+   "position": [
+    17.78,
+    0.0,
+    0.9
+   ],
+   "rotation": [
+    0.0,
+    -90,
+    0.0
+   ]
+  },
+  {
+   "name": "UtilityBox_3",
+   "prefab": "SM_UtilityBox_A",
+   "position": [
+    17.78,
+    0.0,
+    0.05
+   ],
+   "rotation": [
+    0.0,
+    -90,
+    0.0
+   ]
+  },
+  {
+   "name": "RollerShutter_0",
+   "prefab": "SM_RollerShutter",
+   "position": [
+    5.0,
+    0.55,
+    14.0
+   ],
+   "rotation": [
+    0.0,
+    180,
+    0.0
+   ]
+  },
+  {
+   "name": "RollerShutter_1",
+   "prefab": "SM_RollerShutter",
+   "position": [
+    6.12,
+    0.55,
+    14.0
+   ],
+   "rotation": [
+    0.0,
+    180,
+    0.0
+   ]
+  },
+  {
+   "name": "RollerShutter_2",
+   "prefab": "SM_RollerShutter",
+   "position": [
+    -5.0,
+    0.55,
+    -14.0
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "RollerShutter_3",
+   "prefab": "SM_RollerShutter",
+   "position": [
+    -6.12,
+    0.55,
+    -14.0
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "name": "FireEscape_0",
+   "prefab": "SM_FireEscape",
+   "position": [
+    13.0,
+    6.3,
+    20.5
+   ],
+   "rotation": [
+    0.0,
+    180,
+    0.0
+   ]
+  },
+  {
+   "name": "FireEscape_1",
+   "prefab": "SM_FireEscape",
+   "position": [
+    4.0,
+    6.3,
+    -19.5
+   ],
+   "rotation": [
+    0.0,
+    0,
+    0.0
+   ]
+  },
+  {
    "name": "WallLamp_0",
    "prefab": "SM_WallLamp",
    "position": [

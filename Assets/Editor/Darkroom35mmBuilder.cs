@@ -48,6 +48,15 @@ namespace TacticalArena.EditorTools
             ["T_Car_PaintRust_BaseColor.png"]    = new ToneProfile(1.14f, 1.32f, -0.02f, 0.74f, 0.97f, 0.98f, 1.02f),
             ["T_Rubber_BaseColor.png"]           = new ToneProfile(1.22f, 1.20f, -0.02f, 0.62f, 0.98f, 0.98f, 1.00f),
             ["T_Grass_Dry_BaseColor.png"]        = new ToneProfile(1.10f, 1.18f, -0.02f, 0.76f, 0.98f, 0.99f, 1.00f),
+            // Concrete stops bullets, so the barrier stays darker than the penetrable wood crates.
+            // Poly Haven props (CC0, Art/Source/polyhaven_kit.py). Keep at the end: grain seeds follow the order.
+            ["T_PH_CarCovered_BaseColor.png"]      = new ToneProfile(0.90f, 1.15f,  0.01f, 0.95f, 0.98f, 0.99f, 1.02f),
+            ["T_PH_BarrierConcrete_BaseColor.png"] = new ToneProfile(1.20f, 1.25f, -0.03f, 0.55f, 0.98f, 0.99f, 1.02f),
+            ["T_PH_UtilityBox_A_BaseColor.png"]    = new ToneProfile(1.10f, 1.25f, -0.02f, 0.80f, 0.97f, 0.99f, 1.02f),
+            ["T_PH_UtilityBox_B_BaseColor.png"]    = new ToneProfile(1.10f, 1.25f, -0.02f, 0.80f, 0.97f, 0.99f, 1.02f),
+            ["T_PH_RollerShutter_BaseColor.png"]   = new ToneProfile(1.10f, 1.22f, -0.02f, 0.80f, 0.97f, 0.99f, 1.02f),
+            ["T_PH_FireEscape_A_BaseColor.png"]    = new ToneProfile(0.85f, 1.10f,  0.02f, 1.00f, 0.98f, 0.99f, 1.02f),
+            ["T_PH_FireEscape_B_BaseColor.png"]    = new ToneProfile(0.85f, 1.10f,  0.02f, 1.00f, 0.98f, 0.99f, 1.02f),
         };
 
         [MenuItem("TacticalArena/4. Darkroom 35mm Sanat Kitini Uygula")]
@@ -85,6 +94,8 @@ namespace TacticalArena.EditorTools
             ApplyArenaPbr("MAT_Rubber.mat",           "T_DR_Rubber_BaseColor.png",           new Color(0.84f, 0.84f, 0.86f), 0.26f, 0.0f);
             ApplyArenaPbr("MAT_Grass_Dry.mat",        "T_DR_Grass_Dry_BaseColor.png",        new Color(0.82f, 0.83f, 0.85f), 0.16f, 0.0f);
 
+            ApplyPolyHavenPbr();
+
             // Preserve authentic 2K PBR weapons & hands; give soldier sleek darkroom charcoal-silver tone.
             CombatAssetBuilder.Build();
             Material soldier = AssetDatabase.LoadAssetAtPath<Material>(CombatMatDir + "MAT_Soldier.mat");
@@ -99,7 +110,28 @@ namespace TacticalArena.EditorTools
             Debug.Log("[Darkroom35mm] Tüm arena materyalleri Darkroom 35mm gümüş-monokrom PBR stiline geçirildi.");
         }
 
-        private static void GenerateSilverGelatinTextures()
+        /// <summary>Tones only the Poly Haven props (MAT_PH_*); every other material stays as it is.</summary>
+        public static void ApplyPolyHaven()
+        {
+            GenerateSilverGelatinTextures("T_PH_");
+            AssetDatabase.Refresh();
+            ConfigureDarkroomTextures("T_DR_PH_");
+            ApplyPolyHavenPbr();
+            AssetDatabase.SaveAssets();
+        }
+
+        private static void ApplyPolyHavenPbr()
+        {
+            // Metallic comes from the MS map; smoothness scales its alpha.
+            foreach (string key in Profiles.Keys)
+            {
+                if (!key.StartsWith("T_PH_")) continue;
+                string name = key.Substring(2, key.Length - 2 - "_BaseColor.png".Length);
+                ApplyArenaPbr("MAT_" + name + ".mat", "T_DR_" + key.Substring(2), Color.white, 0.9f, 0f);
+            }
+        }
+
+        private static void GenerateSilverGelatinTextures(string prefix = "T_")
         {
             Directory.CreateDirectory(DrTexDir);
             int seed = 351971;
@@ -107,6 +139,7 @@ namespace TacticalArena.EditorTools
             {
                 string srcPath = Path.Combine(SrcTexDir, kvp.Key);
                 if (!File.Exists(srcPath)) continue;
+                if (!kvp.Key.StartsWith(prefix)) { seed++; continue; }
 
                 byte[] bytes = File.ReadAllBytes(srcPath);
                 Texture2D src = new Texture2D(2, 2, TextureFormat.RGBA32, false);
@@ -147,10 +180,10 @@ namespace TacticalArena.EditorTools
             }
         }
 
-        private static void ConfigureDarkroomTextures()
+        private static void ConfigureDarkroomTextures(string prefix = "T_")
         {
             if (!Directory.Exists(DrTexDir)) return;
-            foreach (string path in Directory.GetFiles(DrTexDir, "*.png"))
+            foreach (string path in Directory.GetFiles(DrTexDir, prefix + "*.png"))
             {
                 string assetPath = path.Replace('\\', '/');
                 var ti = AssetImporter.GetAtPath(assetPath) as TextureImporter;

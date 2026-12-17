@@ -23,7 +23,7 @@ namespace TacticalArena.EditorTools
         public const string TextureDir = "Assets/Art/Textures/Arena/";
 
         // Bump when the rules below change so Unity reimports existing assets.
-        public override uint GetVersion() => 5;
+        public override uint GetVersion() => 6;
 
         // Gameplay sizes (width, height, depth; pivot at bottom center). Deliberately not the
         // mesh bounds: lock bars, plinths and caps may stick out without changing cover.
@@ -156,7 +156,8 @@ namespace TacticalArena.EditorTools
             if (asset.StartsWith("SM_CrateWood")) return SurfaceType.Wood;
             if (asset.StartsWith("SM_CrateSteel") || asset.StartsWith("SM_Car") ||
                 asset.StartsWith("SM_Floodlight") || asset.StartsWith("SM_Generator") ||
-                asset.StartsWith("SM_MetalBarrel") || asset.StartsWith("SM_WallLamp") ||
+                asset.StartsWith("SM_UtilityBox") || asset.StartsWith("SM_RollerShutter") ||
+                asset.StartsWith("SM_FireEscape") || asset.StartsWith("SM_MetalBarrel") || asset.StartsWith("SM_WallLamp") ||
                 asset.StartsWith("SM_WarningBeacon")) return SurfaceType.Metal;
             if (asset.StartsWith("SM_Tire")) return SurfaceType.Rubber;
             if (asset.StartsWith("SM_Ground") || asset.StartsWith("SM_Dirt")) return SurfaceType.Dirt;

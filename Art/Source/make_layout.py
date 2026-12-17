@@ -67,6 +67,20 @@ for i, (x, z) in enumerate([(-16.75, -12.75), (16.75, -12.75), (-16.75, 12.75), 
     put("SM_FloodlightTower", x, z, rot_y=round(math.degrees(math.atan2(-x, -z)), 2), name=f"FloodlightTower_{i}")
 put("SM_GeneratorBox", -17.35, -3.0, rot_y=90, name="Generator")
 
+# Poly Haven props (CC0, polyhaven_kit.py). Everything is mirrored through the centre (180 degrees)
+# so neither spawn gains an advantage; the covered car is the west twin of DamagedCar.
+put("SM_CarCovered", -9.1, -0.5, rot_y=165, name="CoveredCar")
+for i, (x, z, rot) in enumerate([(-8.2, -8.6, 4), (-9.85, -8.85, 14), (8.2, 8.6, 184), (9.85, 8.85, 194)]):
+    put("SM_BarrierConcrete", x, z, rot_y=rot, name=f"Barrier_{i}")
+for i, (kind, x, z, rot) in enumerate([("B", -17.78, -0.9, 90), ("A", -17.78, -0.05, 90),
+                                       ("B", 17.78, 0.9, -90), ("A", 17.78, 0.05, -90)]):
+    put(f"SM_UtilityBox_{kind}", x, z, rot_y=rot, name=f"UtilityBox_{i}")
+for i, (x, z, rot) in enumerate([(5.0, 14.0, 180), (6.12, 14.0, 180), (-5.0, -14.0, 0), (-6.12, -14.0, 0)]):   # above the wall plinth
+    put("SM_RollerShutter", x, z, y=0.55, rot_y=rot, name=f"RollerShutter_{i}")
+# Pivot is the lower platform at the wall; on the two tallest background buildings.
+put("SM_FireEscape", 13.0, 20.5, y=6.3, rot_y=180, name="FireEscape_0")
+put("SM_FireEscape", 4.0, -19.5, y=6.3, rot_y=0, name="FireEscape_1")
+
 # Night atmosphere details: shootable bulkhead wall lamps, pulsing red warning beacons, metal barrels.
 for i, (x, z, rot) in enumerate([
     (-9.0, 14.0, 180), (9.0, 14.0, 180),

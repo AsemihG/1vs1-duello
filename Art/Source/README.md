@@ -103,3 +103,26 @@ Images and fonts are in `Assets/Resources/UI/`; the interface itself is built in
 - `MenuHero.jpg`, `SettingsPreview.jpg` and `Weapon_0..2.png` (AK-47, Desert Eagle, Karambit) are our own
   pictures, rendered from the models above. Render them again if the models change.
 - Fonts: Anton and Archivo, both SIL Open Font License. Keep the two `*-OFL.txt` files next to them.
+
+## Poly Haven props (CC0)
+
+`polyhaven_kit.py` downloads the 1K sources (MD5-checked, into a cache folder outside the repo), merges parts,
+adds collision proxies and writes `SM_*.fbx` plus `T_PH_*` textures.
+
+```
+%B% -b --factory-startup --disable-autoexec --python Art/Source/polyhaven_kit.py -- <download folder>
+python Art/Source/make_layout.py
+```
+
+Then in Unity: **TacticalArena > 5. Poly Haven Parçalarını Kur** (materials, darkroom tone, scene placement).
+
+| Model | Source | Triangles |
+|---|---|---|
+| `SM_CarCovered` | https://polyhaven.com/a/covered_car | 12 592 |
+| `SM_BarrierConcrete` | https://polyhaven.com/a/concrete_road_barrier_02 (LOD2) | 5 002 |
+| `SM_UtilityBox_A` | https://polyhaven.com/a/utility_box_01 | 4 404 |
+| `SM_UtilityBox_B` | https://polyhaven.com/a/utility_box_02 | 6 268 |
+| `SM_RollerShutter` | https://polyhaven.com/a/rollershutter_door (plain variant) | 552 |
+| `SM_FireEscape` | https://polyhaven.com/a/modular_fire_escape | 11 322 |
+
+License: CC0 (https://polyhaven.com/license, checked 2026-12-18): commercial use and redistribution allowed, no credit required.

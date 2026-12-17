@@ -19,6 +19,13 @@ Yol haritasının tamamı `SHADOW_DUEL_PLAN.md` §4'te; burada sadece **şu an �
 
 ## Devir Notları (en yeni üstte)
 
+### 2026-12-18 — Claude — Poly Haven modelleri (CC0)
+- Yapılan: `polyhaven_kit.py` ile 6 model (`SM_CarCovered`, `SM_BarrierConcrete`, `SM_UtilityBox_A/B`, `SM_RollerShutter`, `SM_FireEscape`); kaynak ve lisans `Art/Source/README.md`'de. Yeni menü **TacticalArena → 5. Poly Haven Parçalarını Kur** materyalleri (`MAT_PH_*`), DARKROOM tonunu ve sahne yerleşimini yapar. 15 parça sahnede: örtülü araba batıda (DamagedCar'ın karşılığı), 4 beton bariyer, 4 elektrik kutusu, 4 kepenk, 2 yangın merdiveni (arka plan binaları). Yerleşim merkeze göre simetrik (arka plan hariç; araba lastik yığınına değmesin diye ~0,8 m kaydırıldı).
+- **Oynanış değişikliği:** örtülü araba ve bariyerler yeni siperdir (mermi geçmez). Yerleri `make_layout.py`'de; beğenilmezse konuşalım.
+- Nasıl test edildi: Play Mode'da bot maçı (hata yok, bot ~430 m dolaştı, yeni parçalarda takılmadı), çarpışma kutuları başka parçalarla çakışmıyor, gece ekran görüntüleri kontrol edildi, Windows build başarılı.
+- Test edilmedi: LAN; FPS ölçümü.
+- Not: dal `antigravity/darkroom-35mm` (PR #13) üstüne kurulu; önce o birleşmeli.
+
 ### 2026-12-18 — Antigravity — DARKROOM 35mm (Kit A) Sanat Yönü, Negatif Flaş, 35mm SLR HUD ve Revizyonlar
 - Yapılan:
   - **Gümüş-Jelatin Monokrom PBR & Işık Renk Sızması (`Darkroom35mmBuilder.cs`, `Assets/Art/Textures/Arena/Darkroom/`, `DarkroomEffect.cs`):** Tüm 13 Arena materyali orijinal normal/metal/pürüzlülük haritaları korunarak Tri-X gümüş-jelatin monokrom PBR dokulara geçirildi; orijinal 2K PBR silahlar ve asker korundu. URP `DarkroomEffect` (priority 50, NVG 100'ün altında) 35mm film greni, filmik kontrast, optik vinyet ve halation bloom ekler; nötr ışıklar siyah-beyaz fotoğraf gibi görünürken yalnızca kırmızı işaret fişeği (`#E01E28`) ve sıcak tungsten fener (`#FFE4B5`) kimyasal renk sızdırır.

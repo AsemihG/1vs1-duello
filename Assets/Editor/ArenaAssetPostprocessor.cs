@@ -23,7 +23,7 @@ namespace TacticalArena.EditorTools
         public const string TextureDir = "Assets/Art/Textures/Arena/";
 
         // Bump when the rules below change so Unity reimports existing assets.
-        public override uint GetVersion() => 4;
+        public override uint GetVersion() => 5;
 
         // Gameplay sizes (width, height, depth; pivot at bottom center). Deliberately not the
         // mesh bounds: lock bars, plinths and caps may stick out without changing cover.
@@ -154,7 +154,10 @@ namespace TacticalArena.EditorTools
         private static SurfaceType SurfaceOf(string asset)
         {
             if (asset.StartsWith("SM_CrateWood")) return SurfaceType.Wood;
-            if (asset.StartsWith("SM_CrateSteel") || asset.StartsWith("SM_Car")) return SurfaceType.Metal;
+            if (asset.StartsWith("SM_CrateSteel") || asset.StartsWith("SM_Car") ||
+                asset.StartsWith("SM_Floodlight") || asset.StartsWith("SM_Generator") ||
+                asset.StartsWith("SM_MetalBarrel") || asset.StartsWith("SM_WallLamp") ||
+                asset.StartsWith("SM_WarningBeacon")) return SurfaceType.Metal;
             if (asset.StartsWith("SM_Tire")) return SurfaceType.Rubber;
             if (asset.StartsWith("SM_Ground") || asset.StartsWith("SM_Dirt")) return SurfaceType.Dirt;
             return SurfaceType.Stone;
@@ -178,7 +181,7 @@ namespace TacticalArena.EditorTools
                     go.AddComponent<BreakableFloodlight>();
                     surface = SurfaceType.Glass;
                 }
-                else if (go.name.StartsWith("Lamp_"))
+                else if (go.name.StartsWith("Lamp_") || go.name.StartsWith("WallLampGlass"))
                 {
                     go.AddComponent<BreakableLight>();
                     surface = SurfaceType.Glass;

@@ -102,7 +102,7 @@ Unity C# mekanikleri, ışıklandırma kontrolü, ağ senkronizasyonu (LAN), bot
 
 **3D Sanat / Blender Görevleri (Aşama 3):**
 - [x] `Assets/Art/Models/Arena/SM_GeneratorBox.fbx` — Arenanın kenarında duran endüstriyel elektrik jeneratörü / trafo kutusu (Blackout görsel atmosferi için).
-- [ ] Gece atmosferi için isteğe bağlı arena detayları (kırmızı uyarı lambaları, duvar lambaları, metal variller).
+- [x] Gece atmosferi için isteğe bağlı arena detayları (kırmızı uyarı lambaları, duvar lambaları, metal variller).
 
 ---
 

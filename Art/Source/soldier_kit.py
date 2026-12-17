@@ -51,33 +51,34 @@ for tag, s in (("L", -1), ("R", 1)):
 
 
 def mats():
+    """CARBON CHALK rival palette: bone-white hood/coat, obsidian ink mask/straps/boots, vermilion visor."""
     k = K.material
     M = H.glove_materials()
-    M["glove"] = k("S_Glove", (0.020, 0.020, 0.021), 0.72, 0, (0.030, 0.030, 0.030), 90, bump=0.35, bump_scale=700)
-    M["cloth"] = k("S_Jacket", (0.027, 0.037, 0.056), 0.92, 0, (0.020, 0.028, 0.043), 22, bump=0.5, bump_scale=520,
-                   wear=(0.060, 0.076, 0.104), wear_amount=0.45, wear_radius=0.004)
-    M["trouser"] = k("S_Trouser", (0.030, 0.034, 0.042), 0.93, 0, (0.021, 0.024, 0.030), 24, bump=0.5, bump_scale=480,
-                     wear=(0.066, 0.072, 0.084), wear_amount=0.45, wear_radius=0.004)
-    M["hood"] = k("S_Hood", (0.400, 0.405, 0.410), 0.95, 0, (0.300, 0.305, 0.310), 30, bump=0.5, bump_scale=560)
-    M["mask"] = k("S_MaskRubber", (0.016, 0.016, 0.017), 0.58, 0, (0.023, 0.023, 0.023), 70, bump=0.15, bump_scale=600,
-                  wear=(0.060, 0.060, 0.060), wear_amount=0.5, wear_radius=0.002)
-    M["lens"] = k("S_Lens", (0.006, 0.008, 0.011), 0.06, 0.0, (0.008, 0.009, 0.011), 8)
-    M["blue"] = k("S_Blue", (0.008, 0.150, 0.620), 0.50, 0, (0.006, 0.120, 0.520), 60,
-                  wear=(0.10, 0.25, 0.55), wear_amount=0.4, wear_radius=0.0015)
-    M["metal"] = k("S_Metal", (0.085, 0.087, 0.090), 0.42, 0.85, (0.065, 0.066, 0.068), 90,
-                   wear=(0.42, 0.42, 0.41), wear_amount=0.8, wear_radius=0.0015)
-    M["polymer"] = k("S_Polymer", (0.018, 0.018, 0.019), 0.55, 0, (0.025, 0.025, 0.026), 120, bump=0.2, bump_scale=900,
-                     wear=(0.10, 0.10, 0.10), wear_amount=0.6, wear_radius=0.0015)
-    M["vest"] = k("S_Vest", (0.098, 0.102, 0.070), 0.90, 0, (0.074, 0.078, 0.054), 34, bump=0.5, bump_scale=560,
-                  wear=(0.190, 0.190, 0.145), wear_amount=0.6, wear_radius=0.003)
-    M["web"] = k("S_Web", (0.072, 0.084, 0.040), 0.90, 0, (0.054, 0.064, 0.031), 60, bump=0.4, bump_scale=700,
-                 wear=(0.150, 0.165, 0.095), wear_amount=0.5, wear_radius=0.0015)
-    M["tan"] = k("S_Tan", (0.350, 0.225, 0.110), 0.82, 0, (0.265, 0.165, 0.080), 40, bump=0.4, bump_scale=520,
-                 wear=(0.50, 0.36, 0.21), wear_amount=0.6, wear_radius=0.002)
-    M["cord"] = k("S_Cord", (0.045, 0.044, 0.042), 0.9, 0, (0.032, 0.031, 0.030), 80, bump=0.4, bump_scale=900)
-    M["rubber"] = k("S_Rubber", (0.014, 0.014, 0.014), 0.85, 0, (0.022, 0.021, 0.020), 60)
-    M["boot"] = k("S_Boot", (0.017, 0.016, 0.016), 0.60, 0, (0.026, 0.024, 0.022), 34, bump=0.35, bump_scale=300,
-                  wear=(0.080, 0.072, 0.062), wear_amount=0.55, wear_radius=0.0025)
+    M["glove"] = k("S_Glove", (0.014, 0.015, 0.018), 0.72, 0, (0.022, 0.024, 0.028), 90, bump=0.35, bump_scale=700)
+    M["cloth"] = k("S_Jacket", (0.820, 0.800, 0.760), 0.92, 0, (0.520, 0.505, 0.480), 22, bump=0.5, bump_scale=520,
+                   wear=(0.940, 0.925, 0.895), wear_amount=0.35, wear_radius=0.004)
+    M["trouser"] = k("S_Trouser", (0.720, 0.700, 0.665), 0.93, 0, (0.440, 0.430, 0.410), 24, bump=0.5, bump_scale=480,
+                     wear=(0.860, 0.840, 0.805), wear_amount=0.35, wear_radius=0.004)
+    M["hood"] = k("S_Hood", (0.875, 0.855, 0.815), 0.95, 0, (0.580, 0.565, 0.535), 30, bump=0.5, bump_scale=560)
+    M["mask"] = k("S_MaskRubber", (0.012, 0.013, 0.016), 0.58, 0, (0.020, 0.022, 0.026), 70, bump=0.15, bump_scale=600,
+                  wear=(0.045, 0.045, 0.048), wear_amount=0.45, wear_radius=0.002)
+    M["lens"] = k("S_Lens", (0.980, 0.045, 0.090), 0.08, 0.0, (0.920, 0.035, 0.075), 8)
+    M["blue"] = k("S_Blue", (0.920, 0.060, 0.110), 0.50, 0, (0.750, 0.045, 0.090), 60,
+                  wear=(1.0, 0.15, 0.22), wear_amount=0.35, wear_radius=0.0015)
+    M["metal"] = k("S_Metal", (0.045, 0.048, 0.055), 0.42, 0.85, (0.032, 0.034, 0.040), 90,
+                   wear=(0.45, 0.44, 0.42), wear_amount=0.75, wear_radius=0.0015)
+    M["polymer"] = k("S_Polymer", (0.015, 0.016, 0.020), 0.55, 0, (0.022, 0.024, 0.028), 120, bump=0.2, bump_scale=900,
+                     wear=(0.08, 0.08, 0.085), wear_amount=0.55, wear_radius=0.0015)
+    M["vest"] = k("S_Vest", (0.640, 0.625, 0.595), 0.90, 0, (0.380, 0.370, 0.350), 34, bump=0.5, bump_scale=560,
+                  wear=(0.820, 0.800, 0.765), wear_amount=0.45, wear_radius=0.003)
+    M["web"] = k("S_Web", (0.018, 0.020, 0.025), 0.90, 0, (0.014, 0.015, 0.019), 60, bump=0.4, bump_scale=700,
+                 wear=(0.065, 0.068, 0.075), wear_amount=0.4, wear_radius=0.0015)
+    M["tan"] = k("S_Tan", (0.028, 0.030, 0.036), 0.82, 0, (0.020, 0.022, 0.028), 40, bump=0.4, bump_scale=520,
+                 wear=(0.09, 0.09, 0.10), wear_amount=0.45, wear_radius=0.002)
+    M["cord"] = k("S_Cord", (0.018, 0.019, 0.023), 0.9, 0, (0.012, 0.013, 0.016), 80, bump=0.4, bump_scale=900)
+    M["rubber"] = k("S_Rubber", (0.012, 0.013, 0.016), 0.85, 0, (0.020, 0.020, 0.022), 60)
+    M["boot"] = k("S_Boot", (0.014, 0.015, 0.018), 0.60, 0, (0.022, 0.022, 0.024), 34, bump=0.35, bump_scale=300,
+                  wear=(0.075, 0.075, 0.078), wear_amount=0.5, wear_radius=0.0025)
     return M
 
 

@@ -19,6 +19,18 @@ Yol haritasının tamamı `SHADOW_DUEL_PLAN.md` §4'te; burada sadece **şu an �
 
 ## Devir Notları (en yeni üstte)
 
+### 2026-12-17 — Antigravity — CARBON CHALK (Kit B) 3B Sanat Yönü ve Oynanış Hissi Dönüşümü
+- Yapılan:
+  - **Özel URP Shader'lar (`Assets/Art/Shaders/CarbonChalk.shader`, `VolumetricBeam.shader`):** Unity 6.7 Forward+ (`_CLUSTER_LIGHT_LOOP`) uyumlu grafik-roman kademeli ışıklandırma, dünya kilitli çapraz kalem taraması, `fwidth(geoNormalWS)` 3B iç kenar tebeşir/mürekkep çizgileri, materyal bazlı `SRPDefaultUnlit` dış siluet çizgisi, kesintide (`_CarbonChalkEdgeScale`) kararan ama fener/fişek vurunca parlayan tebeşir hatları ve kızıl vizör emisyonu.
+  - **El Çizimi Tebeşir/Kraft Dokular (`Art/Source/generate_chalk_textures.py`, `Assets/Art/Textures/Arena/Chalk/`):** Obsidyen duvar/zemin/çelik/araba için el çizimi tebeşir konturlu dokular; delinebilir ahşap sandıklar için siyah mürekkep taramalı kraft-turuncu (`#E08A2E`) dokular.
+  - **Kemik-Beyaz Kapüşonlu Rakip (`Art/Source/soldier_kit.py`, `SM_Soldier.fbx`, `HumanCharacter.cs`):** Kemik-beyaz kapüşon/ceket + siyah mürekkep maske/kayışlar + parlayan kızıl vizör lensleri (`VisorGlowL/R`), tüm 19 kemik ve hitbox birebir korundu; 3. şahıs hacimsel fener konisi ve ateş tepmesi (`TriggerShotKick`) eklendi.
+  - **1. Şahıs Silahlar & Feel (`CarbonChalkBuilder.cs`, `WeaponSystem.cs`):** 2K PBR normal/detay dokuları korunarak `CarbonChalk` obsidyen + tebeşir kenar stiline geçirildi; kameraya head-bob eklemeden yalnızca silah modeline fare gecikmesi (sway), strafe eğimi ve iniş ağırlık düşüşü + hacimsel fener konisi eklendi.
+  - **Akustik Zemin Halkaları & Kızıl Fişek (`AcousticRipple.cs`, `ThrowableUtility.cs`, `BotAI.cs`, `GameManager*.cs`):** Ayak sesi, kırık cam, sahte ses (Decoy), silah atışı ve son 15 sn sonar için zeminde yayılan camgöbeği (`#7CE8FF`) tebeşir ses halkaları; Road Flare altında parlayan kızıl (`#FF2438`) mürekkep sıçrama efekti.
+  - **Grafik-Roman HUD (`GameUIManager.{Kit,Hud,Night}.cs`):** Obsidyen + 2px tebeşir çerçeveli + kızıl şeritli can/mermi/üst bar/sayaç/radar ve maç sonu kartı.
+- Nasıl test edildi: Unity 6000.7.0f1 batchmode shader + C# derleme hatasız; Play Mode'da 1920×1080 bileşik ekran görüntüleriyle normal gece 1. şahıs düello, kemik-beyaz kapüşonlu + kızıl vizörlü rakip yakın çekimi, geniş arena görünümü ve elektrik kesintisi (Blackout) kontrastı görsel olarak doğrulandı.
+- Bilinen sorunlar: Yok.
+- Sıradaki adım: İki bilgisayarlı LAN testi ve PR #11 / `antigravity/carbon-chalk` birleştirmesi.
+
 ### 2026-12-17 — Antigravity — Oynanış mantık hataları ve LAN senkron düzeltmeleri
 - Yapılan:
   - **Flashbang (`ThrowableUtility.cs`, `GameManager.Match.cs`):** Bakış açısı `dot <= 0.15` (yan/arka) iken körlük tamamen `0` yapıldı (NVG açıkken de beyazlama yok, yalnızca 4.5m içinde hafif kulak çınlaması); şeffaf araba camından (`BreakableGlass`) ışık geçer hale getirildi.

@@ -44,8 +44,9 @@ namespace TacticalArena
 
         private bool built;
         private bool snapPose = true;
-        private float hitFlinch, headFlinch, flinchSide;
+        private float hitFlinch, headFlinch, flinchSide, shotKick;
         private float crouchAmt, strideAmt;
+        private GameObject flashlightCone;
         private Vector3 lastPos;
         private Vector3 strideDir = Vector3.forward;
 
@@ -85,6 +86,7 @@ namespace TacticalArena
             built = true;
 
             BuildHitboxes();
+            BuildVisorGlow();
 
             weaponHolder = new GameObject("WeaponHolder").transform;
             weaponHolder.SetParent(transform, false);
@@ -118,6 +120,11 @@ namespace TacticalArena
             lensGlow.Init(0.2f, null);
             glow.SetActive(false);
 
+            // CARBON CHALK: stark bone-white volumetric beam cone slicing out of the rival's weapon.
+            flashlightCone = FlashlightCone.Create(fl.transform, new Vector3(0f, 0f, 0.04f), 10.5f, 0.045f, 2.35f,
+                new Color(0.95f, 0.94f, 0.91f, 0.16f), 0);
+            flashlightCone.SetActive(false);
+
             lastPos = transform.position;
             UpdatePose(false, 0f, 0f, 0, 0f, 0f);
             snapPose = true;
@@ -136,6 +143,7 @@ namespace TacticalArena
             bool shine = FlashlightOn && heldWeapon != 2;
             flashlight.enabled = shine;
             lensGlow.gameObject.SetActive(shine);
+            if (flashlightCone != null) flashlightCone.SetActive(shine);
         }
 
         /// <summary>World position of the muzzle of the weapon in hand.</summary>
@@ -166,6 +174,31 @@ namespace TacticalArena
         }
 
         // --- HITBOXES ---
+
+        private void BuildVisorGlow()
+        {
+            if (!bones.TryGetValue("Head", out Bone head)) return;
+            Material visorMat = new Material(ProceduralTextures.GetSafeUnlitShader());
+            Color vermilion = new Color(1.0f, 0.12f, 0.20f, 1f);
+            visorMat.color = vermilion;
+            if (visorMat.HasProperty("_BaseColor")) visorMat.SetColor("_BaseColor", vermilion);
+
+            // Two crisp vermilion gas-mask eye lenses (CARBON CHALK signature rival focal point).
+            foreach (float sx in new[] { -0.036f, 0.036f })
+            {
+                GameObject lens = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(lens.GetComponent<Collider>());
+                lens.name = sx < 0 ? "VisorGlowL" : "VisorGlowR";
+                lens.transform.position = transform.TransformPoint(new Vector3(sx, 1.665f, 0.106f));
+                lens.transform.rotation = transform.rotation;
+                lens.transform.localScale = new Vector3(0.044f, 0.034f, 0.018f);
+                lens.transform.SetParent(head.T, true);
+                Renderer r = lens.GetComponent<Renderer>();
+                r.sharedMaterial = visorMat;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
+        }
 
         private void BuildHitboxes()
         {
@@ -228,6 +261,12 @@ namespace TacticalArena
             flinchSide = UnityEngine.Random.Range(-1f, 1f);
         }
 
+        /// <summary>Visible 3rd-person weapon recoil kick when the opponent fires.</summary>
+        public void TriggerShotKick()
+        {
+            shotKick = Mathf.Min(1f, shotKick + 0.85f);
+        }
+
         // --- POSE ---
 
         public void UpdatePose(bool crouch, float walkPhase, float moveAmt, int weaponIdx, float pitchDeg, float inspectT)
@@ -239,6 +278,7 @@ namespace TacticalArena
 
             hitFlinch = Mathf.Lerp(hitFlinch, 0f, dt * 12f);
             headFlinch = Mathf.Lerp(headFlinch, 0f, dt * 14f);
+            shotKick = Mathf.Lerp(shotKick, 0f, dt * 16f);
             crouchAmt = Mathf.Lerp(crouchAmt, crouch ? 1f : 0f, blend);
             strideAmt = Mathf.Lerp(strideAmt, moveAmt, blend);
 
@@ -283,8 +323,9 @@ namespace TacticalArena
             Quaternion aim = Quaternion.Euler(pitch, 0f, 0f);
             Vector3 neck = Local(bones["Neck"].T.position);
             Vector3 hold = rifle ? new Vector3(0.095f, -0.020f, 0.375f) : (knife ? new Vector3(0.17f, -0.20f, 0.36f) : new Vector3(0.015f, 0.035f, 0.475f));
-            Vector3 gunPos = neck + aim * hold + new Vector3(0f, Mathf.Sin(walkPhase * 2f) * 0.008f * strideAmt, 0f);
-            Quaternion gunRot = aim * Quaternion.Euler(-hitFlinch * 6f, knife ? -20f : 0f, 0f);
+            Vector3 gunPos = neck + aim * (hold + new Vector3(0f, shotKick * 0.014f, -shotKick * 0.055f))
+                + new Vector3(0f, Mathf.Sin(walkPhase * 2f) * 0.008f * strideAmt, 0f);
+            Quaternion gunRot = aim * Quaternion.Euler(-hitFlinch * 6f - shotKick * 9f, knife ? -20f : 0f, 0f);
             weaponHolder.localPosition = gunPos;
             weaponHolder.localRotation = gunRot;
             UpdateFlashlightPose();

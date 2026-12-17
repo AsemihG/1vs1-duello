@@ -90,29 +90,37 @@ namespace TacticalArena
 
         private void BuildTopBar(RectTransform hud)
         {
-            RectTransform bar = At(hud, "TopBar", TopCenter, 0, 0, 688, 76);
-            RectTransform p1 = At(bar, "P1", TopLeft, 0, 0, 300, 76);
-            Paint(p1, Blue);
-            nameP1 = ShrinkToFit(Body(At(p1, "Name", TopLeft, 20, 0, 180, 76), "", 23, TextAnchor.MiddleRight));
-            scoreP1 = Heading(At(p1, "Score", TopRight, 12, 0, 80, 76), "0", 54, TextAnchor.MiddleCenter);
-            RectTransform mid = At(bar, "Round", TopCenter, 0, 0, 88, 76);
+            RectTransform bar = At(hud, "TopBar", TopCenter, 0, 12, 688, 72);
+            RectTransform p1 = At(bar, "P1", TopLeft, 0, 0, 300, 72);
+            Paint(p1, new Color(Ink.r, Ink.g, Ink.b, 0.92f));
+            Paint(Stretch(p1, "Accent", BottomLeft, TopLeft, 0, 0, -5, 0), Chalk);
+            nameP1 = ShrinkToFit(Body(At(p1, "Name", TopLeft, 22, 0, 180, 72), "", 23, TextAnchor.MiddleRight));
+            scoreP1 = Heading(At(p1, "Score", TopRight, 12, 0, 80, 72), "0", 52, TextAnchor.MiddleCenter);
+            RectTransform mid = At(bar, "Round", TopCenter, 0, 0, 88, 72);
             Paint(mid, Ink);
-            Body(At(mid, "Label", TopCenter, 0, 8, 88, 22), "Raunt", 17, TextAnchor.MiddleCenter);
-            roundText = Heading(At(mid, "Number", TopCenter, 0, 28, 88, 42), "1", 28, TextAnchor.MiddleCenter);
-            RectTransform p2 = At(bar, "P2", TopRight, 0, 0, 300, 76);
-            Paint(p2, Red);
-            scoreP2 = Heading(At(p2, "Score", TopLeft, 12, 0, 80, 76), "0", 54, TextAnchor.MiddleCenter);
-            nameP2 = ShrinkToFit(Body(At(p2, "Name", TopRight, 20, 0, 180, 76), "", 23));
+            Body(At(mid, "Label", TopCenter, 0, 6, 88, 22), "Raunt", 16, TextAnchor.MiddleCenter).color = new Color(Chalk.r, Chalk.g, Chalk.b, 0.72f);
+            roundText = Heading(At(mid, "Number", TopCenter, 0, 26, 88, 42), "1", 28, TextAnchor.MiddleCenter);
+            RectTransform p2 = At(bar, "P2", TopRight, 0, 0, 300, 72);
+            Paint(p2, new Color(Ink.r, Ink.g, Ink.b, 0.92f));
+            Paint(Stretch(p2, "Accent", BottomRight, TopRight, -5, 0, 0, 0), Red);
+            scoreP2 = Heading(At(p2, "Score", TopLeft, 12, 0, 80, 72), "0", 52, TextAnchor.MiddleCenter);
+            scoreP2.color = Red;
+            nameP2 = ShrinkToFit(Body(At(p2, "Name", TopRight, 22, 0, 180, 72), "", 23));
+            Frame(bar, new Color(Chalk.r, Chalk.g, Chalk.b, 0.78f), 2f);
         }
 
         private void BuildHealth(RectTransform hud)
         {
-            RectTransform box = At(hud, "Health", BottomLeft, 56, 46, 300, 160);
-            hpText = OnScene(Heading(At(box, "Value", BottomLeft, 0, 14, 300, 140), "100", 112));
-            RectTransform bar = At(box, "Bar", BottomLeft, 0, 0, 300, 8);
-            Paint(bar, new Color(0, 0, 0, 0.55f));
+            RectTransform box = At(hud, "Health", BottomLeft, 56, 46, 264, 118);
+            Paint(box, new Color(Ink.r, Ink.g, Ink.b, 0.88f));
+            Frame(box, Chalk, 2.5f);
+            Paint(Stretch(box, "VermilionTab", BottomRight, TopRight, -8, 0, 0, 0), Red);
+            hpText = Heading(At(box, "Value", BottomLeft, 20, 14, 220, 96), "100", 86);
+            hpText.color = Chalk;
+            RectTransform bar = At(box, "Bar", BottomLeft, 18, 12, 214, 7);
+            Paint(bar, new Color(1, 1, 1, 0.16f));
             hpFill = Fill(bar, "Fill");
-            hpFillImage = Paint(hpFill, Color.white);
+            hpFillImage = Paint(hpFill, Chalk);
         }
 
         private void BuildWeapons(RectTransform hud)
@@ -124,12 +132,19 @@ namespace TacticalArena
                 weaponImages[i] = OnScene(Icon(row, i, new Vector2(1, 0.5f), 44, 0, 84));
                 weaponKeys[i] = OnScene(Body(At(row, "Key", new Vector2(1, 0.5f), 0, 0, 34, 40), "", 20, TextAnchor.MiddleRight));
             }
-            ammoText = OnScene(Heading(At(box, "Ammo", BottomRight, 112, 4, 260, 140), "30", 112, TextAnchor.MiddleRight));
-            magText = OnScene(Heading(At(box, "Mag", BottomRight, 0, 12, 104, 70), "/ 30", 48, TextAnchor.MiddleRight));
-            ammoNote = OnScene(Body(At(box, "Note", BottomRight, 0, 26, 420, 40), "", 24, TextAnchor.MiddleRight));
-            RectTransform bar = At(box, "Reload", BottomRight, 0, 0, 300, 8);
-            Paint(bar, new Color(0, 0, 0, 0.55f));
-            Paint(reloadFill = Fill(bar, "Fill"), Color.white);
+            RectTransform ammoPanel = At(box, "AmmoFrame", BottomRight, 0, 0, 264, 118);
+            Paint(ammoPanel, new Color(Ink.r, Ink.g, Ink.b, 0.88f));
+            Frame(ammoPanel, Chalk, 2.5f);
+            Paint(Stretch(ammoPanel, "VermilionTab", BottomLeft, TopLeft, 0, 0, -8, 0), Red);
+
+            ammoText = Heading(At(box, "Ammo", BottomRight, 110, 10, 180, 102), "30", 86, TextAnchor.MiddleRight);
+            ammoText.color = Chalk;
+            magText = Heading(At(box, "Mag", BottomRight, 18, 18, 92, 62), "/ 30", 40, TextAnchor.MiddleRight);
+            magText.color = new Color(Chalk.r, Chalk.g, Chalk.b, 0.72f);
+            ammoNote = Body(At(box, "Note", BottomRight, 18, 36, 234, 40), "", 21, TextAnchor.MiddleRight);
+            RectTransform bar = At(box, "Reload", BottomRight, 18, 12, 214, 7);
+            Paint(bar, new Color(1, 1, 1, 0.18f));
+            Paint(reloadFill = Fill(bar, "Fill"), Chalk);
             reloadGroup = bar.gameObject;
         }
 
@@ -171,13 +186,14 @@ namespace TacticalArena
         private void BuildRadar(RectTransform hud)
         {
             RectTransform box = At(hud, "Radar", TopLeft, 36, 24, 164, 164);
-            Paint(box, new Color(Ink.r, Ink.g, Ink.b, 0.72f));
-            Paint(At(box, "LineH", Center, 0, 0, 164, 1), new Color(1f, 1f, 1f, 0.12f));
-            Paint(At(box, "LineV", Center, 0, 0, 1, 164), new Color(1f, 1f, 1f, 0.12f));
-            Paint(At(box, "Self", Center, 0, 0, 9, 9), new Color(0.32f, 0.80f, 1f, 1f));
-            Paint(At(box, "Fwd", Center, 0, 9, 3, 8), new Color(0.32f, 0.80f, 1f, 0.85f));
+            Paint(box, new Color(Ink.r, Ink.g, Ink.b, 0.86f));
+            Frame(box, new Color(Chalk.r, Chalk.g, Chalk.b, 0.65f), 2f);
+            Paint(At(box, "LineH", Center, 0, 0, 164, 1), new Color(Chalk.r, Chalk.g, Chalk.b, 0.16f));
+            Paint(At(box, "LineV", Center, 0, 0, 1, 164), new Color(Chalk.r, Chalk.g, Chalk.b, 0.16f));
+            Paint(At(box, "Self", Center, 0, 0, 9, 9), Chalk);
+            Paint(At(box, "Fwd", Center, 0, 9, 3, 8), SonarCyan);
             radarEnemyDot = At(box, "Enemy", Center, 0, 0, 11, 11);
-            radarEnemyImg = Paint(radarEnemyDot, new Color(1f, 0.25f, 0.25f, 0f));
+            radarEnemyImg = Paint(radarEnemyDot, new Color(Red.r, Red.g, Red.b, 0f));
         }
 
         private void BuildResult(RectTransform hud)
@@ -354,8 +370,8 @@ namespace TacticalArena
                 int cur = weapons.Ammo[active], max = weapons.MagSizes[active];
                 ammoText.text = cur.ToString();
                 magText.text = "/ " + max;
-                ammoText.rectTransform.anchoredPosition = new Vector2(-magText.preferredWidth - 14, 4);
-                ammoText.color = cur <= Mathf.Max(2, max / 5) ? Danger : Color.white;
+                ammoText.rectTransform.anchoredPosition = new Vector2(-magText.preferredWidth - 30, 10);
+                ammoText.color = cur <= Mathf.Max(2, max / 5) ? Danger : Chalk;
             }
 
             float dynGap = (!player.IsGrounded ? 10f : (player.CurrentMoveSpeed > 0.35f ? (player.IsSlowWalking || player.IsCrouching ? 2f : 6f) : 0f)) + weapons.VisualRecoilPitch * 2.5f;

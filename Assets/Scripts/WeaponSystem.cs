@@ -72,7 +72,7 @@ namespace TacticalArena
         // First-person rest positions & tactical angles of the weapons, relative to the camera.
         private static readonly Vector3 AkHip = new Vector3(0.178f, -0.174f, 0.385f);
         private static readonly Vector3 AkBaseRot = new Vector3(0.2f, -2.0f, -1.0f);
-        private static readonly Vector3 DeagleHip = new Vector3(0.148f, -0.114f, 0.405f);
+        private static readonly Vector3 DeagleHip = new Vector3(0.148f, -0.092f, 0.405f);
         private static readonly Vector3 DeagleBaseRot = new Vector3(0.5f, -3.5f, 0.4f);
         private static readonly Vector3 KarambitHip = new Vector3(0.205f, -0.172f, 0.375f);
         private static readonly Vector3 KarambitBaseRot = new Vector3(-3f, -9f, 3.5f);
@@ -192,7 +192,7 @@ namespace TacticalArena
             akLeftHand = HumanCharacter.BuildFpArm("AK_L", 1f);
             akLeftHand.SetParent(akRig.transform, false);
 
-            // 1: Desert Eagle (uses its 2K PBR MAT_Deagle material) + two-handed grip
+            // 1: Sidearm (SM_Deagle: CC0 service pistol, own 2K PBR MAT_Deagle material) + two-handed grip
             deagleRig = new GameObject("Deagle_Rig");
             deagleRig.transform.SetParent(viewmodelRoot, false);
             deagleRig.transform.localPosition = DeagleHip;
@@ -242,7 +242,8 @@ namespace TacticalArena
                 p.transform.localRotation = Quaternion.Euler(0, 0, i * 38f);
                 p.GetComponent<Renderer>().sharedMaterial = fMat;
             }
-            flashLight = flashGroup.AddComponent<Light>();
+            flashLight = new GameObject("FlashLight").AddComponent<Light>();
+            flashLight.transform.SetParent(flashGroup.transform, false);
             flashLight.type = LightType.Point;
             flashLight.color = new Color(1f, 0.80f, 0.40f);
             flashLight.range = 4.2f;
@@ -889,13 +890,15 @@ namespace TacticalArena
             {
                 Transform rig = ActiveWeapon == 0 ? (akRig != null ? akRig.transform : viewmodelRoot) : (deagleRig != null ? deagleRig.transform : viewmodelRoot);
                 flashGroup.transform.SetParent(rig, false);
-                // Placed cleanly past each barrel's measured max.z (AK: 0.67 -> 0.73, Deagle: 0.19 -> 0.245)
-                flashGroup.transform.localPosition = ActiveWeapon == 0 ? new Vector3(0f, 0.018f, 0.73f) : new Vector3(0f, 0.028f, 0.245f);
+                // Placed cleanly past each barrel's measured max.z (AK: 0.67 -> 0.73, pistol: 0.134 -> 0.19)
+                flashGroup.transform.localPosition = ActiveWeapon == 0 ? new Vector3(0f, 0.018f, 0.73f) : new Vector3(0f, -0.008f, 0.19f);
                 flashGroup.transform.localRotation = Quaternion.Euler(0, 0, UnityEngine.Random.Range(0f, 360f));
                 float fScale = UnityEngine.Random.Range(0.85f, 1.15f);
                 flashGroup.transform.localScale = Vector3.one * fScale;
                 if (flashLight != null)
                 {
+                    // The pistol's muzzle is close to the gloves: light from further ahead or they burn out white.
+                    flashLight.transform.localPosition = new Vector3(0f, 0f, ActiveWeapon == 1 ? 0.25f : 0f);
                     // At night the shot lights up the surroundings and gives the shooter away.
                     bool night = ArenaLightingController.Instance != null && ArenaLightingController.Instance.IsNight;
                     flashLight.range = night ? 11f : 4.2f;
@@ -983,7 +986,7 @@ namespace TacticalArena
                 }
                 else
                 {
-                    if (deagleSlide != null) deagleSlide.localPosition = new Vector3(0, 0, -blowback * 0.065f);
+                    if (deagleSlide != null) deagleSlide.localPosition = new Vector3(0, 0, -blowback * 0.042f);
                     if (deagleHammer != null) deagleHammer.localRotation = Quaternion.Euler(-22f - blowback * 38f, 0f, 0f);
 
                     if (IsReloading)
@@ -1746,7 +1749,7 @@ namespace TacticalArena
         public int WeaponIdx { get; private set; }
         public int Ammo { get; private set; }
 
-        public string DisplayName => WeaponIdx == 0 ? "AK-47" : "Desert Eagle";
+        public string DisplayName => WeaponIdx == 0 ? "AK-47" : "Tabanca";
         public int MaxMag => WeaponIdx == 0 ? 30 : 7;
 
         public void Initialize(int weaponIdx, int ammo)

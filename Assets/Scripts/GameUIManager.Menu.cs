@@ -347,7 +347,7 @@ namespace TacticalArena
             {
                 ("Forward", "İleri"), ("Backward", "Geri"), ("Left", "Sola"), ("Right", "Sağa"),
                 ("SlowWalk", "Yavaş yürü"), ("Crouch", "Eğil"), ("Jump", "Zıpla"), ("Reload", "Şarjör değiştir"),
-                ("Inspect", "Bıçağı çevir"), ("Weapon1", "AK-47"), ("Weapon2", "Desert Eagle"), ("Weapon3", "Karambit"),
+                ("Inspect", "Bıçağı çevir"), ("Weapon1", "AK-47"), ("Weapon2", "Tabanca"), ("Weapon3", "Karambit"),
                 ("Flashlight", "Fener"), ("Flare", "İşaret fişeği"), ("Flashbang", "Flaş bombası"), ("Decoy", "Sahte ses"),
                 ("NightVision", "Gece görüşü")
             };

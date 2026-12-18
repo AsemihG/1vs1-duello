@@ -60,8 +60,8 @@ namespace TacticalArena
 
         private static readonly Grip AkRight = new Grip(new Vector3(0.036f, -0.078f, -0.132f), new Vector3(-0.24f, -0.26f, 0.93f), new Vector3(0.06f, 0.96f, 0.27f));
         private static readonly Grip AkLeft = new Grip(new Vector3(-0.044f, -0.044f, 0.158f), new Vector3(0.64f, 0.14f, 0.75f), new Vector3(-0.56f, 0.52f, 0.64f));
-        private static readonly Grip DeagleRight = new Grip(new Vector3(0.038f, -0.076f, -0.122f), new Vector3(-0.24f, -0.20f, 0.95f), new Vector3(0.04f, 0.97f, 0.22f));
-        private static readonly Grip DeagleLeft = new Grip(new Vector3(-0.048f, -0.084f, -0.096f), new Vector3(0.32f, -0.22f, 0.92f), new Vector3(-0.04f, 0.96f, 0.28f));
+        private static readonly Grip DeagleRight = new Grip(new Vector3(0.038f, -0.078f, -0.123f), new Vector3(-0.24f, -0.03f, 0.97f), new Vector3(0.04f, 1.00f, 0.05f));
+        private static readonly Grip DeagleLeft = new Grip(new Vector3(-0.048f, -0.080f, -0.096f), new Vector3(0.32f, -0.06f, 0.94f), new Vector3(-0.04f, 0.99f, 0.11f));
         private static readonly Grip KnifeRight = new Grip(new Vector3(0.058f, 0.022f, 0.014f), new Vector3(-0.68f, -0.34f, 0.65f), new Vector3(0.32f, 0.16f, 0.93f));
 
         private const float AkScale = 0.92f, DeagleScale = 0.95f, KnifeScale = 0.95f;
@@ -155,7 +155,7 @@ namespace TacticalArena
         private static Vector3 MuzzleOffset(int weaponIdx)
         {
             if (weaponIdx == 0) return new Vector3(0f, 0.02f, 0.70f * AkScale);
-            if (weaponIdx == 1) return new Vector3(0f, 0.03f, 0.22f * DeagleScale);
+            if (weaponIdx == 1) return new Vector3(0f, -0.008f, 0.15f * DeagleScale);
             return new Vector3(0f, 0f, 0.2f);
         }
 
@@ -341,7 +341,7 @@ namespace TacticalArena
             if (flashlight == null) return;
             Vector3 mount = heldWeapon == 0
                 ? new Vector3(0.015f, -0.022f, 0.44f * AkScale)
-                : new Vector3(0f, -0.022f, 0.17f * DeagleScale);
+                : new Vector3(0f, -0.022f, 0.125f * DeagleScale);
             flashlight.transform.localPosition = mount;
             flashlight.transform.localRotation = Quaternion.identity;
             if (!flashlight.enabled || lensGlow == null) return;

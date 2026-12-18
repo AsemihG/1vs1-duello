@@ -19,6 +19,13 @@ Yol haritasının tamamı `SHADOW_DUEL_PLAN.md` §4'te; burada sadece **şu an �
 
 ## Devir Notları (en yeni üstte)
 
+### 2026-12-18 — Claude — Yeni tabanca (Poly Haven `service_pistol`, CC0)
+- Yapılan: Desert Eagle modeli ahşap kabzalı servis tabancasıyla değişti (`pistol_kit.py`). Dosya ve parça adları aynı (`SM_Deagle`, `SlideGroup`, `MagGroup`, `Hammer`); oyunda görünen ad "Tabanca". 1. şahıs eldivenleri, 3. şahıs tutuşu, namlu alevi/ışığı, fener noktası, kızak mesafesi ve HUD simgesi yeni modele göre ayarlandı.
+- Değişmedi: hasar, şarjör (7), geri tepme, sesler, LAN paketleri.
+- Nasıl test edildi: Play Mode'da bot maçı (ateş 7->6, şarjör 6->7, hata yok); duruş, ateş, şarjör ve 3. şahıs ekran görüntüleri; Windows build başarılı.
+- Test edilmedi: LAN; silah çekme animasyonu ve yere atılan tabanca gözle kontrol edilmedi.
+- Not: dal `claude/polyhaven-props` üstüne kurulu.
+
 ### 2026-12-18 — Claude — Poly Haven modelleri (CC0)
 - Yapılan: `polyhaven_kit.py` ile 6 model (`SM_CarCovered`, `SM_BarrierConcrete`, `SM_UtilityBox_A/B`, `SM_RollerShutter`, `SM_FireEscape`); kaynak ve lisans `Art/Source/README.md`'de. Yeni menü **TacticalArena → 5. Poly Haven Parçalarını Kur** materyalleri (`MAT_PH_*`), DARKROOM tonunu ve sahne yerleşimini yapar. 15 parça sahnede: örtülü araba batıda (DamagedCar'ın karşılığı), 4 beton bariyer, 4 elektrik kutusu, 4 kepenk, 2 yangın merdiveni (arka plan binaları). Yerleşim merkeze göre simetrik (arka plan hariç; araba lastik yığınına değmesin diye ~0,8 m kaydırıldı).
 - **Oynanış değişikliği:** örtülü araba ve bariyerler yeni siperdir (mermi geçmez). Yerleri `make_layout.py`'de; beğenilmezse konuşalım.

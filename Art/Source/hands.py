@@ -2,7 +2,7 @@
 
 A hand is described by the axis it grips: C = point on the gripped object, F = direction of the
 palm toward the fingers, T = thumb side, r = radius of the object. GRIPS are in weapon space.
-HumanCharacter.cs has its own wrist frames for the soldier; only its DG_* and AK_R equal these.
+HumanCharacter.cs has its own wrist frames for the soldier; only its DG_* and AK_R are close to these.
 """
 import math
 
@@ -19,12 +19,12 @@ GRIPS = {
     "AK_L": dict(side=-1, C=(0, -0.002, 0.215), r=0.0296, F=(0.66, -0.10, 0.74), T=(-0.62, 0.50, 0.60), fo=0.016,
                  curls=((8, 48, 45), (17, 69, 45), (46, 69, 20), (74, 25, 35)), gauntlet=0.055,
                  thumb=((0.62, 0.0, 0.78), (0.47, 0.58, 0.67), (0.81, 0.55, -0.20)), elbow=(-0.27, -0.30, -0.05)),
-    "DG_R": dict(side=1, C=(0, -0.088, -0.072), r=0.018, F=(-0.28, -0.23, 0.93), T=(0, 0.97, 0.24), fo=0.022,
+    "DG_R": dict(side=1, C=(0, -0.080, -0.072), r=0.018, F=(-0.28, -0.065, 0.956), T=(0, 0.997, 0.068), fo=0.022,
                  curls=((14, 48, 30), (56, 88, 45), (60, 88, 45), (64, 86, 45)),
-                 thumb=((0.45, 0.50, 0.72), (0.88, 0.15, 0.40), (0.98, 0.0, 0.10)), elbow=(0.12, -0.20, -0.36)),
-    "DG_L": dict(side=-1, C=(0.004, -0.098, -0.048), r=0.036, F=(0.36, -0.28, 0.89), T=(0, 0.95, 0.30), fo=0.020,
+                 thumb=((0.45, 0.50, 0.72), (0.88, 0.15, 0.40), (0.98, 0.0, 0.10)), elbow=(0.12, -0.240, -0.336)),
+    "DG_L": dict(side=-1, C=(0.004, -0.0857, -0.0466), r=0.036, F=(0.36, -0.121, 0.925), T=(0, 0.988, 0.1305), fo=0.020,
                  curls=((56, 74, 35), (58, 74, 35), (60, 74, 35), (62, 74, 35)),
-                 thumb=((0.60, 0.60, 0.45), (0.94, 0.20, 0.20), (0.99, 0.05, 0.05)), elbow=(-0.18, -0.20, -0.32)),
+                 thumb=((0.60, 0.60, 0.45), (0.94, 0.20, 0.20), (0.99, 0.05, 0.05)), elbow=(-0.18, -0.233, -0.297)),
     # Reverse grip: index finger through the ring (ring axis = knife X), blade leaves at
     # the little finger. Long sleeve: its end must stay off screen during slashes
     "KN_R": dict(side=1, C=(0, 0, 0.0079), r=0.0155, F=(0, -1, 0), T=(0, 0, -1), fo=-0.007,

@@ -82,8 +82,9 @@ namespace TacticalArena
 
         private Transform viewmodelRoot;
         private GameObject akRig, deagleRig, karambitRig;
-        private Transform akMag, akBolt, akLeftHand;
-        private Transform deagleSlide, deagleMag, deagleHammer, deagleLeftHand;
+        private Transform akMag, akBolt;
+        private Transform deagleSlide, deagleMag, deagleHammer;
+        private FirstPersonArm akArmR, akArmL, deagleArmR, deagleArmL, karambitArm;
         private Transform karambitPivot, karambitHand, karambitLeftHand;
         // While the knife spins the hand slides back to the finger ring.
         private static readonly Vector3 RingHold = new Vector3(-0.036f, -0.012f, 0f);
@@ -96,6 +97,10 @@ namespace TacticalArena
         private float reloadDuration = 1.4f;
         private float equipTimer;
         private float equipDuration = 0.85f;
+        private bool reloadFromEmpty;
+        private string activeClip;
+        private Vector3 clipPos, residualPos;
+        private Quaternion clipRot = Quaternion.identity, residualRot = Quaternion.identity;
         private int sprayIdx;
         private float sprayResetTimer;
         private float recoilPos;
@@ -108,6 +113,7 @@ namespace TacticalArena
         private float knifeSwingTimer;
         private bool knifeSwingAlt;
         public float InspectTimer { get; private set; }
+        private static readonly float[] InspectDurations = { 3.0f, 2.8f, 1.65f };
 
         private Material bulletHoleMat;
         private Material knifeSlashMat;
@@ -188,9 +194,8 @@ namespace TacticalArena
             akRig.transform.localRotation = Quaternion.Euler(AkBaseRot);
             GameObject akModel = HumanCharacter.BuildAk47(1f, out akMag, out akBolt);
             akModel.transform.SetParent(akRig.transform, false);
-            HumanCharacter.BuildFpArm("AK_R", 1f).SetParent(akRig.transform, false);
-            akLeftHand = HumanCharacter.BuildFpArm("AK_L", 1f);
-            akLeftHand.SetParent(akRig.transform, false);
+            akArmR = NewArm("AK_R", 1f, akRig.transform);
+            akArmL = NewArm("AK_L", 1f, akRig.transform);
 
             // 1: Sidearm (SM_Deagle: CC0 service pistol, own 2K PBR MAT_Deagle material) + two-handed grip
             deagleRig = new GameObject("Deagle_Rig");
@@ -199,9 +204,8 @@ namespace TacticalArena
             deagleRig.transform.localRotation = Quaternion.Euler(DeagleBaseRot);
             GameObject dModel = HumanCharacter.BuildDeagle(1.05f, out deagleSlide, out deagleMag, out deagleHammer);
             dModel.transform.SetParent(deagleRig.transform, false);
-            HumanCharacter.BuildFpArm("DG_R", 1.05f).SetParent(deagleRig.transform, false);
-            deagleLeftHand = HumanCharacter.BuildFpArm("DG_L", 1.05f);
-            deagleLeftHand.SetParent(deagleRig.transform, false);
+            deagleArmR = NewArm("DG_R", 1.05f, deagleRig.transform);
+            deagleArmL = NewArm("DG_L", 1.05f, deagleRig.transform);
             deagleRig.SetActive(false);
 
             // 2: Karambit (uses its 2K PBR MAT_Karambit material) + clean right-hand reverse-grip stance
@@ -219,8 +223,8 @@ namespace TacticalArena
             GameObject kModel = HumanCharacter.BuildKarambit(1.08f);
             kModel.transform.SetParent(karambitPivot, false);
             kModel.transform.localPosition = new Vector3(0f, 0f, 0.02f);
-            karambitHand = HumanCharacter.BuildFpArm("KN_R", 1.05f);
-            karambitHand.SetParent(karambitGrip, false);
+            karambitArm = NewArm("KN_R", 1.05f, karambitGrip);
+            karambitHand = karambitArm.Root;
             karambitRig.SetActive(false);
 
             // Free left hand: outside the rig, so slashes and inspect do not swing it around
@@ -316,11 +320,11 @@ namespace TacticalArena
                 SetLayerRecursive(child.gameObject, layer);
         }
 
-        /// <summary>Left hand leaves its grip, pulls the magazine down, brings it back and returns.</summary>
-        private static Vector3 ReloadHandOffset(float rp, float magInAt, float magDrop, Vector3 toMag)
+        private static FirstPersonArm NewArm(string grip, float scale, Transform parent)
         {
-            float onMag = Mathf.SmoothStep(0f, 1f, rp / 0.10f) * (1f - Mathf.SmoothStep(0f, 1f, (rp - magInAt - 0.04f) / 0.16f));
-            return toMag * onMag + new Vector3(0f, magDrop, 0f);
+            Transform arm = HumanCharacter.BuildFpArm(grip, scale);
+            arm.SetParent(parent, false);
+            return new FirstPersonArm(arm, grip);
         }
 
         public void ResetRound()
@@ -509,21 +513,21 @@ namespace TacticalArena
             int maxMag = MagSizes[ActiveWeapon];
             if (maxMag == 0 || IsReloading || Ammo[ActiveWeapon] == maxMag) return;
             IsReloading = true;
+            reloadFromEmpty = Ammo[ActiveWeapon] == 0;
+            InspectTimer = 0f;
             reloadDuration = ActiveWeapon == 1 ? 1.1f : 1.4f;
             reloadTimer = reloadDuration;
             sprayIdx = 0;
-            ProceduralAudio.Instance?.PlayReload(ActiveWeapon, reloadDuration);
+            ProceduralAudio.Instance?.PlayReload(ActiveWeapon, reloadDuration, reloadFromEmpty);
             OnLocalReloadStarted?.Invoke(ActiveWeapon);
             if (PlayerCamera != null) NoiseBus.Emit(PlayerCamera.transform.position, 11f, NoiseKind.Reload);
         }
 
         public void TriggerInspect()
         {
-            if (ActiveWeapon == 2)
-            {
-                InspectTimer = 1.65f;
-                ProceduralAudio.Instance?.PlayKarambit(true);
-            }
+            if (ActiveWeapon != 2 && (IsReloading || IsEquipping || InspectTimer > 0f)) return;
+            InspectTimer = InspectDurations[ActiveWeapon];
+            if (ActiveWeapon == 2) ProceduralAudio.Instance?.PlayKarambit(true);
         }
 
         public void Tick(float dt, PlayerController player, bool canControl)
@@ -677,6 +681,7 @@ namespace TacticalArena
                 return;
             }
 
+            InspectTimer = 0f;
             Ammo[ActiveWeapon]--;
             fireCooldown = ActiveWeapon == 0 ? 0.105f : 0.28f;
 
@@ -908,6 +913,47 @@ namespace TacticalArena
             }
         }
 
+        /// <summary>Poses both hands and the magazine from the running clip. Returns the slide or bolt travel.</summary>
+        private float AnimateGun(FirstPersonArm right, FirstPersonArm left, string clip, float progress, Transform mag, float dt)
+        {
+            if (clip != null)
+            {
+                right.Play(clip, progress);
+                left.Play(clip, progress);
+            }
+            else
+            {
+                right.Rest();
+                left.Rest();
+            }
+            right.Socket("S_Rig", out Vector3 pos, out Quaternion rot);
+            if (clip != activeClip)
+            {
+                // A clip cut short (shooting during an inspect) eases out instead of snapping. A draw starts off screen.
+                bool fresh = clip == "Equip";
+                residualPos = fresh ? Vector3.zero : clipPos - pos;
+                residualRot = fresh ? Quaternion.identity : clipRot * Quaternion.Inverse(rot);
+                activeClip = clip;
+            }
+            float fade = 1f - Mathf.Exp(-16f * dt);
+            residualPos = Vector3.Lerp(residualPos, Vector3.zero, fade);
+            residualRot = Quaternion.Slerp(residualRot, Quaternion.identity, fade);
+            clipPos = pos + residualPos;
+            clipRot = residualRot * rot;
+
+            right.Socket("S_Mag", out Vector3 magPos, out Quaternion magRot);
+            if (mag != null) mag.SetLocalPositionAndRotation(magPos, magRot);
+            right.Socket("S_Slide", out Vector3 slide, out _);
+            return slide.z;
+        }
+
+        private void PlaceGun(Transform rig, Vector3 pos, Vector3 baseRot, Vector3 kick)
+        {
+            Quaternion basis = Quaternion.Euler(baseRot);
+            rig.localPosition = pos + basis * clipPos;
+            rig.localRotation = Quaternion.Euler(baseRot + kick) * clipRot;
+        }
+
         private void UpdateViewmodelAnimation(float dt, float speedRatio, float time)
         {
             float springForce = -recoilPos * 140f - recoilVel * 18f;
@@ -937,81 +983,35 @@ namespace TacticalArena
                     -0.04f * lower - slash * 0.03f);
             }
 
+            string clip = IsEquipping ? "Equip" : IsReloading ? (reloadFromEmpty ? "ReloadEmpty" : "Reload") : InspectTimer > 0f ? "Inspect" : null;
+            float clipProgress = IsEquipping ? ep : IsReloading ? rp : 1f - InspectTimer / InspectDurations[ActiveWeapon];
+            Vector3 bob = new Vector3(bobX, -bobY, 0f);
+
             if (ActiveWeapon == 0 && akRig != null)
             {
-                if (IsEquipping)
-                {
-                    float lift = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(ep / 0.55f));
-                    float boltRack = (ep > 0.42f && ep < 0.85f) ? Mathf.Sin(((ep - 0.42f) / 0.43f) * Mathf.PI) : 0f;
-                    if (akBolt != null) akBolt.localPosition = new Vector3(0, 0, -boltRack * 0.075f);
-                    if (akMag != null) akMag.localPosition = Vector3.zero;
-                    if (akLeftHand != null) akLeftHand.localPosition = Vector3.zero;
-                    akRig.transform.localPosition = AkHip + new Vector3(bobX, -bobY - 0.24f * (1f - lift), -0.08f * (1f - lift));
-                    akRig.transform.localRotation = Quaternion.Euler(AkBaseRot + new Vector3(26f * (1f - lift), -16f * (1f - lift), -18f * (1f - lift) - boltRack * 6f));
-                }
-                else
-                {
-                    if (akBolt != null) akBolt.localPosition = new Vector3(0, 0, -blowback * 0.075f);
-                    if (IsReloading)
-                    {
-                        float magDrop = rp < 0.28f ? -0.26f * (rp / 0.28f) : (rp < 0.62f ? -0.26f * (1f - (rp - 0.28f) / 0.34f) : 0f);
-                        if (akMag != null) akMag.localPosition = new Vector3(0, magDrop, 0);
-                        if (akLeftHand != null) akLeftHand.localPosition = ReloadHandOffset(rp, 0.62f, magDrop, new Vector3(-0.005f, -0.105f, -0.145f));
-                        // Gun comes up and rolls so the magazine is in view.
-                        float show = Mathf.SmoothStep(0f, 1f, Mathf.Min(rp, 1f - rp) / 0.16f);
-                        akRig.transform.localPosition = AkHip + new Vector3(bobX - 0.035f * show, -bobY + 0.075f * show, 0.03f * show);
-                        akRig.transform.localRotation = Quaternion.Euler(AkBaseRot + new Vector3(-17f * show, -14f * show, -26f * show));
-                    }
-                    else
-                    {
-                        if (akMag != null) akMag.localPosition = Vector3.zero;
-                        if (akLeftHand != null) akLeftHand.localPosition = Vector3.zero;
-                        akRig.transform.localPosition = AkHip + new Vector3(bobX, -bobY + recoilPos * 0.015f, -recoilPos * 0.075f);
-                        akRig.transform.localRotation = Quaternion.Euler(AkBaseRot + new Vector3(-recoilPos * 7.2f, 0f, recoilRoll * 0.70f + strafeTilt));
-                    }
-                }
+                float bolt = AnimateGun(akArmR, akArmL, clip, clipProgress, akMag, dt);
+                if (akBolt != null) akBolt.localPosition = new Vector3(0f, 0f, Mathf.Min(bolt, -blowback * 0.075f));
+                PlaceGun(akRig.transform, AkHip + bob + new Vector3(0f, recoilPos * 0.015f, -recoilPos * 0.075f),
+                    AkBaseRot, new Vector3(-recoilPos * 7.2f, 0f, recoilRoll * 0.70f + strafeTilt));
             }
             else if (ActiveWeapon == 1 && deagleRig != null)
             {
-                if (IsEquipping)
-                {
-                    float lift = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(ep / 0.68f));
-                    float seat = (ep > 0.48f && ep < 0.90f) ? Mathf.Sin(((ep - 0.48f) / 0.42f) * Mathf.PI) : 0f;
-                    if (deagleSlide != null) deagleSlide.localPosition = new Vector3(0, 0, -seat * 0.045f);
-                    if (deagleHammer != null) deagleHammer.localRotation = Quaternion.Euler(-22f, 0f, 0f);
-                    if (deagleMag != null) deagleMag.localPosition = Vector3.zero;
-                    if (deagleLeftHand != null) deagleLeftHand.localPosition = Vector3.zero;
-                    deagleRig.transform.localPosition = DeagleHip + new Vector3(bobX, -bobY - 0.22f * (1f - lift), -0.06f * (1f - lift));
-                    deagleRig.transform.localRotation = Quaternion.Euler(DeagleBaseRot + new Vector3(34f * (1f - lift), -12f * (1f - lift), 24f * (1f - lift)));
-                }
-                else
-                {
-                    if (deagleSlide != null) deagleSlide.localPosition = new Vector3(0, 0, -blowback * 0.042f);
-                    if (deagleHammer != null) deagleHammer.localRotation = Quaternion.Euler(-22f - blowback * 38f, 0f, 0f);
-
-                    if (IsReloading)
-                    {
-                        float magDrop = rp < 0.35f ? -0.28f * (rp / 0.35f) : (rp < 0.72f ? -0.28f * (1f - (rp - 0.35f) / 0.37f) : 0f);
-                        if (deagleMag != null) deagleMag.localPosition = new Vector3(0, magDrop, 0);
-                        if (deagleLeftHand != null) deagleLeftHand.localPosition = ReloadHandOffset(rp, 0.72f, magDrop, new Vector3(-0.01f, -0.075f, -0.02f));
-                        float show = Mathf.SmoothStep(0f, 1f, Mathf.Min(rp, 1f - rp) / 0.16f);
-                        deagleRig.transform.localPosition = DeagleHip + new Vector3(bobX - 0.045f * show, -bobY + 0.075f * show, 0f);
-                        deagleRig.transform.localRotation = Quaternion.Euler(DeagleBaseRot + new Vector3(-20f * show, -16f * show, -22f * show));
-                    }
-                    else
-                    {
-                        if (deagleMag != null) deagleMag.localPosition = Vector3.zero;
-                        if (deagleLeftHand != null) deagleLeftHand.localPosition = Vector3.zero;
-                        deagleRig.transform.localPosition = DeagleHip + new Vector3(bobX, -bobY + recoilPos * 0.035f, -recoilPos * 0.12f);
-                        deagleRig.transform.localRotation = Quaternion.Euler(DeagleBaseRot + new Vector3(-recoilPos * 25f, 0f, recoilRoll * 1.3f + strafeTilt));
-                    }
-                }
+                float slide = AnimateGun(deagleArmR, deagleArmL, clip, clipProgress, deagleMag, dt);
+                // The slide stays open on an empty magazine until the reload closes it.
+                if (Ammo[1] == 0 && !IsReloading) slide = -0.040f;
+                if (deagleSlide != null) deagleSlide.localPosition = new Vector3(0f, 0f, Mathf.Min(slide, -blowback * 0.042f));
+                if (deagleHammer != null) deagleHammer.localRotation = Quaternion.Euler(-22f - blowback * 38f, 0f, 0f);
+                PlaceGun(deagleRig.transform, DeagleHip + bob + new Vector3(0f, recoilPos * 0.035f, -recoilPos * 0.12f),
+                    DeagleBaseRot, new Vector3(-recoilPos * 25f, 0f, recoilRoll * 1.3f + strafeTilt));
             }
             else if (ActiveWeapon == 2 && karambitRig != null)
             {
                 float swing = knifeSwingTimer > 0f ? Mathf.Sin((knifeSwingTimer / (knifeSwingAlt ? 0.36f : 0.32f)) * Mathf.PI) : 0f;
                 Vector3 basePos = KarambitHip + new Vector3(bobX, -bobY, 0f);
                 Vector3 baseRot = KarambitBaseRot;
+                // The fingers open while the knife spins through them.
+                if (clip != null && swing <= 0.001f) karambitArm.Play(clip, clipProgress);
+                else karambitArm.Rest();
 
                 if (IsEquipping)
                 {
@@ -1039,7 +1039,7 @@ namespace TacticalArena
                 else if (InspectTimer > 0f)
                 {
                     // Karambit inspect: raise inward, rapid ring-finger twirl, blade sheen tilt, smooth settle
-                    float totalDur = 1.65f;
+                    float totalDur = InspectDurations[2];
                     float p = Mathf.Clamp01(1f - (InspectTimer / totalDur));
                     float lift;
                     float spinDeg;

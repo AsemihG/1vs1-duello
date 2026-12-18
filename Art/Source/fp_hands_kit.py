@@ -633,4 +633,5 @@ def main():
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "FPArms.blend"), compress=True)
 
 
-main()
+if __name__ == "__main__":
+    main()

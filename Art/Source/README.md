@@ -48,13 +48,15 @@ Original models, built by script, without brand marks. One exception: the pistol
 | `weapons_kit.py` | AK-47, Karambit -> `Weapons.blend`, `Assets/Resources/Weapons/` (takes the pistol over unchanged) |
 | `pistol_kit.py` | Pistol: https://polyhaven.com/a/service_pistol (CC0, 2K, MD5-checked) -> `SM_Deagle.fbx`, `T_Deagle_*`, `Weapons.blend`. 16 650 triangles, 10% larger than the source to fit the gloves |
 | `hands.py` | Gloved hand and the grip of every weapon (`GRIPS`; wrist frames are repeated in `HumanCharacter.cs`) |
-| `fp_hands_kit.py` | One first-person arm mesh per grip -> `SM_FP_*` |
+| `fp_hands_kit.py` | One first-person arm mesh per grip -> `FPArms.blend` (its `SM_FP_*` files have no bones: always run `fp_anims.py` afterwards) |
+| `fp_anims.py` | Finger bones and the reload, draw and inspect clips (own work) -> `SM_FP_*`, `FPAnims.blend`; `preview=<folder> noexport only=DG_Reload` renders a clip from the player's eye |
 | `soldier_kit.py` | Rigged soldier -> `Soldier.blend`, `Assets/Resources/Characters/` |
 
 ```
 %B% -b --python Art/Source/weapons_kit.py
 %B% -b Art/Source/Weapons.blend --disable-autoexec --python Art/Source/pistol_kit.py -- <download folder>
 %B% -b Art/Source/Weapons.blend --python Art/Source/fp_hands_kit.py
+%B% -b Art/Source/FPArms.blend --python Art/Source/fp_anims.py
 %B% -b --python Art/Source/soldier_kit.py
 ```
 

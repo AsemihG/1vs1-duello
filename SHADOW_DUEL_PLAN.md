@@ -116,5 +116,5 @@ Herhangi bir 3D model güncellenirken şu hiyerarşi ve isimler **birebir korunm
 | **AK-47** | `Assets/Resources/Weapons/SM_AK47.fbx` | `MagGroup`, `BoltGroup` | `~1.04 m`, namlu `+Z`, `Scale=(1,1,1)` |
 | **Tabanca** (dosya adı `SM_Deagle` korunur) | `Assets/Resources/Weapons/SM_Deagle.fbx` | `SlideGroup`, `MagGroup`, `Hammer` | `~0.24 m`, namlu `+Z`, `Scale=(1,1,1)` |
 | **Karambit** | `Assets/Resources/Weapons/SM_Karambit.fbx` | Tek parça | `~0.27 m`, uç `+Z`, kıvrım `-Y`, halka `-Z` |
-| **1. Şahıs Eller** | `Assets/Resources/Weapons/SM_FP_{AK,DG,KN}_{L,R}.fbx` | Tek parça (`MAT_FPHands`) | Silahla aynı pivot `(0,0,0)` |
+| **1. Şahıs Eller** | `Assets/Resources/Weapons/SM_FP_{AK,DG,KN}_{L,R}.fbx` | `MAT_FPHands`; kemikler `Hand`, `Fore`, `Index/Middle/Ring/Pinky/Thumb1-3`; sağ elde silahı taşıyan `S_Rig`, `S_Mag`, `S_Slide`; klipler `Reload`, `ReloadEmpty`, `Equip`, `Inspect` (bıçakta yalnızca son ikisi) | Silahla aynı pivot `(0,0,0)` |
 | **Sesler** | `Assets/Resources/Audio/*.wav` | `ak_shot_01`, `deagle_shot_01`, `flashlight_01`, `flare_01`, `flashbang_01` vb. | 44.1 kHz, 16-bit **Mono** WAV |

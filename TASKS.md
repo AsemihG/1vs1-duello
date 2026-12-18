@@ -19,6 +19,16 @@ Yol haritasının tamamı `SHADOW_DUEL_PLAN.md` §4'te; burada sadece **şu an �
 
 ## Devir Notları (en yeni üstte)
 
+### 2026-12-18 — Claude — 1. şahıs el animasyonları
+- Yapılan: Eldivenlere parmak kemikleri eklendi; şarjör değiştirme, boş şarjör değiştirme, silah çekme ve inceleme klipleri yapıldı (`fp_anims.py`, tamamı kendi üretimimiz). `FirstPersonArm.cs` klipleri oyunun kendi sürelerine göre oynatır; silah, şarjör, kızak ve mekanizma da aynı klipten hareket eder.
+- Yeni davranış: `F` artık AK ve tabancayı da inceler (ateş veya şarjör değiştirme keser); tabanca boşalınca kızak geride kalır; mekanizma sesi yalnızca boş şarjör değiştirmede duyulur.
+- Değişmedi: şarjör, çekme ve ateş süreleri, hasar, LAN paketleri.
+- Nasıl test edildi: Play Mode'da bot maçı (ateş 7->6, incelemeyi kesti, şarjör 6->7, hata yok); 31 pozun oyun içi ekran görüntüsü; Windows build başarılı.
+- Test edilmedi: LAN; hareketin akışı canlı oynanarak izlenmedi (kare kare bakıldı); seslerin zamanlaması kulakla kontrol edilmedi.
+- Sınır: 3. şahısta (rakipte) şarjör değiştirirken el hareketi yok.
+- Dikkat: `fp_hands_kit.py` yeniden çalıştırılırsa ardından mutlaka `fp_anims.py` çalıştırılmalı, yoksa eller kemiksiz kalır.
+- Not: dal `claude/service-pistol` üstüne kurulu.
+
 ### 2026-12-18 — Claude — Yeni tabanca (Poly Haven `service_pistol`, CC0)
 - Yapılan: Desert Eagle modeli ahşap kabzalı servis tabancasıyla değişti (`pistol_kit.py`). Dosya ve parça adları aynı (`SM_Deagle`, `SlideGroup`, `MagGroup`, `Hammer`); oyunda görünen ad "Tabanca". 1. şahıs eldivenleri, 3. şahıs tutuşu, namlu alevi/ışığı, fener noktası, kızak mesafesi ve HUD simgesi yeni modele göre ayarlandı.
 - Değişmedi: hasar, şarjör (7), geri tepme, sesler, LAN paketleri.

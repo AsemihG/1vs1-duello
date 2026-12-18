@@ -11,7 +11,7 @@ namespace TacticalArena.EditorTools
         public static readonly string[] ModelDirs = { "Assets/Resources/Weapons", "Assets/Resources/Characters" };
         public static readonly string[] TextureDirs = { "Assets/Art/Textures/Weapons", "Assets/Art/Textures/Characters" };
 
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 3;
 
         private void OnPreprocessTexture()
         {
@@ -39,13 +39,15 @@ namespace TacticalArena.EditorTools
             if (!ModelDirs.Any(d => assetPath.StartsWith(d + "/"))) return;
             var mi = (ModelImporter)assetImporter;
             bool rigged = assetPath.StartsWith(ModelDirs[1]);
+            bool arm = Path.GetFileName(assetPath).StartsWith("SM_FP_");     // finger bones and clips, sampled by FirstPersonArm
             mi.globalScale = 1f;
             mi.useFileScale = true;
             mi.importCameras = false;
             mi.importLights = false;
             mi.importBlendShapes = false;
-            mi.importAnimation = false;
-            mi.animationType = rigged ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
+            mi.importAnimation = arm;
+            if (arm) mi.animationCompression = ModelImporterAnimationCompression.Off;
+            mi.animationType = arm ? ModelImporterAnimationType.Legacy : rigged ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
             if (rigged) mi.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
             mi.optimizeGameObjects = false;
             mi.importNormals = ModelImporterNormals.Import;

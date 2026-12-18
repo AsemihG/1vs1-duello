@@ -187,6 +187,22 @@ def weights(p):
 
 # ------------------------------------------------------------------ rigging
 
+def regrip(tag, straight, u):
+    """Bend the arm into the grip of hands.py again, so a changed grip needs no new bake."""
+    g, pose = H.GRIPS[tag], Pose.grip(H.GRIPS[tag])
+    P = pose.place()
+    e = np.linalg.inv(P) @ np.append(pose.elbow, 1)
+    p = A.bend(straight, g["curls"], FAN, g["thumb"], e[:3], max(0.0, g.get("gauntlet", 0.0) - 0.025), u)
+    p = p @ P[:3, :3].T + P[:3, 3]
+    me = bpy.data.objects["SM_FP_" + tag].data
+    old = np.empty(len(p) * 3)
+    me.vertices.foreach_get("co", old)
+    new = p @ U2B[:3, :3].T
+    print("REGRIP", tag, "moved up to %.2f mm" % (np.abs(new - old.reshape(-1, 3)).max() * 1000))
+    me.vertices.foreach_set("co", new.ravel())
+    me.update()
+
+
 def rig(tag, W):
     mesh = bpy.data.objects["SM_FP_" + tag]
     J = joints(Pose.grip(H.GRIPS[tag]))
@@ -408,7 +424,7 @@ CLIPS.update({
                      rig=[(0.0, (0.02, -0.21, -0.07), (27, -17, -19)), (0.31, (-0.046, 0.034, 0.006), (-6, 4, 9)), (0.50, (-0.050, 0.040, 0.010), (-7, 6, 11)), (0.63, (-0.052, 0.038, -0.008), (-9, 7, 12)),
                           (0.71, (-0.044, 0.032, 0.014), (-4, 4, 8)), (1.0, (0, 0, 0), (0, 0, 0))],
                      slide=slide([(0.50, 0.0), (0.63, -0.076), (0.655, -0.076), (0.70, 0.0)])),
-    "AK_Inspect": dict(sec=3.0, L=[(0.0, AK_L), (0.50, AK_L), (0.60, AK_L_OPEN.change(shift=(0.016, 0.018, 0.006))), (0.72, AK_L_OPEN.change(shift=(0.016, 0.018, 0.006))), (0.82, AK_L)],
+    "AK_Inspect": dict(sec=3.0, L=[(0.0, AK_L)],
                        R=[(0, AK_R), (0.10, AK_R_SAFE), (0.90, AK_R_SAFE), (0.98, AK_R)],
                        rig=[(0.0, (0, 0, 0), (0, 0, 0)), (0.16, (-0.150, 0.060, 0.030), (-10, 34, -14)), (0.28, (-0.158, 0.064, 0.030), (-13, 41, -20)), (0.42, (-0.154, 0.060, 0.030), (-9, 37, -15)),
                             (0.58, (-0.070, 0.088, 0.010), (-18, -24, 42)), (0.70, (-0.066, 0.092, 0.008), (-22, -29, 52)), (0.80, (-0.068, 0.088, 0.010), (-18, -25, 44)), (1.0, (0, 0, 0), (0, 0, 0))]),
@@ -548,7 +564,10 @@ def main():
     for n in ("SM_FP_Open_R", "SM_FP_Open_L"):
         bpy.data.objects.remove(bpy.data.objects[n], do_unlink=True)
     pairs = A.build(A.materials())
-    straight = np.concatenate([A.get(low) for low, _ in pairs])
+    parts = [A.get(low) for low, _ in pairs]
+    straight = np.concatenate(parts)
+    tab = np.where(parts[1][:, 0] < -A.CUFF + 0.001, (-A.CUFF - parts[1][:, 0]) / A.SLEEVE, -1.0)    # the cuff tab rides on the sleeve
+    u = np.concatenate([np.full(len(parts[0]), -1.0), tab, A.sleeve_u(parts[2])])
     for pair in pairs:
         for o in pair:
             bpy.data.objects.remove(o, do_unlink=True)
@@ -556,6 +575,7 @@ def main():
     for tag, g in H.GRIPS.items():
         REST[tag] = {n: np.linalg.inv(m) for n, m in joints(Pose.grip(g)).items()}
         assert len(bpy.data.objects["SM_FP_" + tag].data.vertices) == len(straight)
+        regrip(tag, straight, u)
         rig(tag, W)
     bpy.ops.outliner.orphans_purge(do_recursive=True)
     clips = [c for c in CLIPS if c.startswith(OPT.get("only", ""))]
@@ -566,6 +586,8 @@ def main():
             bpy.context.scene.collection.objects.link(o)
         for c in clips:
             preview(c, OPT["preview"], int(OPT.get("shots", 12)))
+    if "blend" in OPT:
+        bpy.ops.wm.save_as_mainfile(filepath=OPT["blend"])
     if "noexport" in ARGS:
         return
     bpy.context.scene.render.fps = FPS

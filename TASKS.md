@@ -19,6 +19,12 @@ Yol haritasının tamamı `SHADOW_DUEL_PLAN.md` §4'te; burada sadece **şu an �
 
 ## Devir Notları (en yeni üstte)
 
+### 2026-12-18 — Claude — AK-47 tutuşu yenilendi (1. şahıs)
+- Yapılan: İki elin AK tutuşu gerçek fotoğraflara bakılarak baştan kuruldu. Açılar artık elle değil, `grip_solver.py` ile silahın yüzeyine temas hesabıyla bulunuyor. Sol başparmak düz ve tahtanın yanında; sağ elde işaret parmağı tetik korkuluğunun içinde, başparmak kabzayı sarıyor. İncelemede sol el artık açılmıyor.
+- Tutuş değiştirmek için: `hands.py` içindeki `GRIPS` satırını değiştirip `fp_anims.py` çalıştırmak yeterli (doku yeniden pişirilmez).
+- Nasıl test edildi: Play Mode'da bot maçı (hata yok), boşta/şarjör/çekme/inceleme ekran görüntüleri.
+- Değişmedi: tabanca ve bıçak elleri, 3. şahıs tutuşu.
+
 ### 2026-12-18 — Claude — 1. şahıs el animasyonları
 - Yapılan: Eldivenlere parmak kemikleri eklendi; şarjör değiştirme, boş şarjör değiştirme, silah çekme ve inceleme klipleri yapıldı (`fp_anims.py`, tamamı kendi üretimimiz). `FirstPersonArm.cs` klipleri oyunun kendi sürelerine göre oynatır; silah, şarjör, kızak ve mekanizma da aynı klipten hareket eder.
 - Yeni davranış: `F` artık AK ve tabancayı da inceler (ateş veya şarjör değiştirme keser); tabanca boşalınca kızak geride kalır; mekanizma sesi yalnızca boş şarjör değiştirmede duyulur.

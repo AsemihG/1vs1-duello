@@ -21,6 +21,7 @@ Yol haritasının tamamı `SHADOW_DUEL_PLAN.md` §4'te; burada sadece **şu an �
 
 ### 2026-12-18 — Claude — AK-47 tutuşu yenilendi (1. şahıs)
 - Yapılan: İki elin AK tutuşu gerçek fotoğraflara bakılarak baştan kuruldu. Açılar artık elle değil, `grip_solver.py` ile silahın yüzeyine temas hesabıyla bulunuyor. Sol başparmak düz ve tahtanın yanında; sağ elde işaret parmağı tetik korkuluğunun içinde, başparmak kabzayı sarıyor. İncelemede sol el artık açılmıyor.
+- 2026-12-20: Sol bilek düzeltildi. Önkol artık elin devamı (bükülme 25°), manşet ile kol arasındaki açıklık kapandı; `grip_solver.py` bileği de hesaba katıyor (`wrist`, `top`).
 - Tutuş değiştirmek için: `hands.py` içindeki `GRIPS` satırını değiştirip `fp_anims.py` çalıştırmak yeterli (doku yeniden pişirilmez).
 - Nasıl test edildi: Play Mode'da bot maçı (hata yok), boşta/şarjör/çekme/inceleme ekran görüntüleri.
 - Değişmedi: tabanca ve bıçak elleri, 3. şahıs tutuşu.

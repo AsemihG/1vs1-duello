@@ -22,9 +22,9 @@ import fp_hands_kit as A  # noqa: E402
 
 START = {
     # C, F, T, r, fo as in hands.GRIPS. Left hand: handguard in the web of the thumb, thumb along the wood toward the muzzle.
-    "AK_L": dict(side=-1, C=(0.004, 0.000, 0.195), F=(0.81, -0.06, 0.58), T=(-0.55, 0.35, 0.75), r=0.026, fo=0.012, elbow=(-0.25, -0.30, -0.06),
-                 curls=((20, 58), (38, 60), (50, 56), (56, 46)), thumb=(0.71, 0.55, 0.42, 14, 16), gun="AK",
-                 aim=(0.14, 0.04, 0.99), at=(-0.033, -0.004)),
+    "AK_L": dict(side=-1, C=(0.006, 0.000, 0.195), F=(0.68, 0.18, 0.71), T=(-0.60, 0.42, 0.68), r=0.026, fo=0.012, elbow=(-0.29, -0.23, -0.10),
+                 curls=((20, 58), (38, 60), (50, 56), (56, 46)), thumb=(0.75, 0.60, 0.28, 10, 12), gun="AK",
+                 aim=(0.14, 0.08, 0.98), at=(-0.033, 0.000), wrist=20, top=0.034),
     "AK_R": dict(side=1, C=(0, -0.090, -0.086), F=(-0.25, -0.20, 0.94), T=(0, 0.95, 0.31), r=0.018, fo=0.016, elbow=(0.16, -0.22, -0.36),
                  curls=((25, 30), (55, 70), (60, 70), (62, 70)), thumb=(0.55, 0.25, 0.80, 20, 25), gun="AK",
                  aim=(-0.1, -0.15, 0.98), at=(-0.028, -0.066), trigger=(0.001, -0.050, -0.011)),
@@ -170,11 +170,16 @@ def cost(x, s, field, tell=False):
     c["base"] = 80 * ((np.array(g["thumb"][0]) - A.unit(s["thumb"][:3])) ** 2).sum()
     e = np.linalg.inv(pose.place())[:3, :3] @ A.unit(pose.elbow)
     c["wrist"] = 0.05 * (over(math.degrees(math.atan2(e[2], -e[0])), -45, 30) ** 2 + over(math.degrees(math.atan2(e[1], -e[0])), -25, 15) ** 2)
+    if "wrist" in s:                                         # forearm in line with the hand: no visible break at the cuff
+        c["wrist"] += 0.8 * max(math.degrees(math.acos(min(1.0, -e[0]))) - s["wrist"], 0) ** 2
+    if "top" in s:                                           # fingertips stay on the wood, below the gas tube
+        c["top"] = 0.6 * sum(max((pos[n + "3"][-1][1] - s["top"]) * 1000, 0) ** 2 for n in P.FINGERS)
     c["stay"] = 0.02 * ((x[3:6]) ** 2).sum() + 0.010 * ((x[:3] * 1000) ** 2).sum()
     own = pos["Thumb3"][:, None] - np.concatenate([pos[n + j] for n in P.FINGERS for j in "23"])[None]
     c["own"] = 4e5 * max(0.0175 - np.linalg.norm(own, axis=2).min(), 0) ** 2
     if tell:
         print({a: round(float(b), 1) for a, b in c.items()})
+        print("wrist bend", round(math.degrees(math.acos(min(1.0, -e[0])))))
         print("gap mm", {n: round(float(v.min() * 1000), 1) for n, v in gap.items()})
     return float(sum(c.values()))
 

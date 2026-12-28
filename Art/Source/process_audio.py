@@ -15,10 +15,11 @@ SR = 44100
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "Resources", "Audio"))
 # key: longest allowed length in seconds (reload parts must fit between the animation steps)
 MAX_LEN = {"ak_shot": 0.9, "deagle_shot": 1.15, "ak_magout": 0.45, "ak_magin": 0.30, "ak_bolt": 0.45,
-           "dg_magout": 0.45, "dg_magin": 0.22, "dg_slide": 0.35}
+           "dg_magout": 0.45, "dg_magin": 0.22, "dg_slide": 0.35, "flashlight": 0.25, "flashbang": 1.8}
 # Sounds that must hit instantly: cut to the main transient, not to the first noise before it.
-START_DB = {"ak_shot": -9, "deagle_shot": -9, "land": -9, "step_wood": -9, "dg_magin": -12, "ak_magin": -12}
-DRIVE = {"ak_shot": 2.2, "deagle_shot": 1.8}        # soft saturation: fuller, louder shots
+START_DB = {"ak_shot": -9, "deagle_shot": -9, "land": -9, "step_wood": -9, "dg_magin": -12, "ak_magin": -12,
+            "flashlight": -12, "flashbang": -9}
+DRIVE = {"ak_shot": 2.2, "deagle_shot": 1.8, "flashbang": 1.5}        # soft saturation: fuller, louder shots
 
 
 def load(path):
@@ -95,8 +96,8 @@ def main(raw):
         n = 0
         for f in files:
             x = load(f)
-            if key == "wind":
-                parts = [loop(x)]
+            if key in ("wind", "flare"):
+                parts = [loop(x, fade=0.35 if key == "flare" else 0.5)]
             elif key.startswith("step_"):
                 at = hits(x) + [len(x)]
                 parts = [finish(trim(x[max(0, a - int(0.02 * SR)):min(b - int(0.03 * SR), a + int(0.38 * SR))], START_DB.get(key, -30)))

@@ -24,7 +24,10 @@ namespace TacticalArena
         private enum RoundPhase { Freeze, Live, Over }
 
         private ArenaLightingController lighting;
+        private DarkroomEffect darkroom;
         private NightVisionEffect nightVision;
+        private Texture2D negativeFlashTex;
+        private RenderTexture negativeFlashRT;
         private RoundPhase phase = RoundPhase.Over;
         private float phaseTimer;
         private float roundElapsed;
@@ -32,6 +35,8 @@ namespace TacticalArena
         private float nextBlackoutAt;
         private bool blackoutAnnounced;
         private float nextSonarAt;
+        private bool sonarAnnounced;
+        private float clockSyncTimer;
         private bool matchOver;
         private bool lanNight = true;
 
@@ -51,6 +56,8 @@ namespace TacticalArena
         {
             lighting = ArenaLightingController.Ensure(gameObject);
             lighting.ApplyMode(settings.NightMode);
+            darkroom = DarkroomEffect.Create(transform);
+            darkroom.SetNightMode(lighting.IsNight);
             nightVision = NightVisionEffect.Create(transform);
             bot.NightMode = lighting.IsNight;
             ThrowableUtility.OnFlashbangExploded = OnFlashbang;
@@ -66,6 +73,29 @@ namespace TacticalArena
                 if (currentMode == GameMode.Lan && net.IsConnected)
                     net.Send(new NetPacket { type = "utility", weapon = (int)type, sx = pos.x, sy = pos.y, sz = pos.z, vx = vel.x, vy = vel.y, vz = vel.z });
             };
+            weapons.OnLocalWeaponDropped = (wIdx, ammo, pos, vel) =>
+            {
+                if (currentMode == GameMode.Lan && net.IsConnected)
+                    net.Send(new NetPacket { type = "drop", weapon = wIdx, zone = ammo, sx = pos.x, sy = pos.y, sz = pos.z, vx = vel.x, vy = vel.y, vz = vel.z });
+            };
+            weapons.OnLocalWeaponPickedUp = pos =>
+            {
+                if (currentMode == GameMode.Lan && net.IsConnected)
+                    net.Send(new NetPacket { type = "pickup", sx = pos.x, sy = pos.y, sz = pos.z });
+            };
+            weapons.OnLocalKnifeSwing = (heavy, hitSurf, pos, normal, surf) =>
+            {
+                if (currentMode == GameMode.Lan && net.IsConnected)
+                    net.Send(new NetPacket
+                    {
+                        type = "knife",
+                        wallbang = heavy,
+                        airborne = hitSurf,
+                        zone = (int)surf,
+                        sx = pos.x, sy = pos.y, sz = pos.z,
+                        ex = normal.x, ey = normal.y, ez = normal.z
+                    });
+            };
         }
 
         /// <summary>Keeps the arena in the mode chosen in the settings (or by the LAN host).</summary>
@@ -74,6 +104,7 @@ namespace TacticalArena
             bool want = DesiredNight;
             if (lighting == null || lighting.IsNight == want) return;
             lighting.ApplyMode(want);
+            darkroom?.SetNightMode(want);
             bot.NightMode = want;
             if (currentMode == GameMode.Lan && net.IsHost && net.IsConnected)
                 net.Send(new NetPacket { type = "mode", night = want });
@@ -93,6 +124,7 @@ namespace TacticalArena
             ThrowableUtility.DestroyAll();
             NoiseBus.Clear();
             lighting?.StopBlackout(true);
+            audioSys?.StopEarRing();
             phase = RoundPhase.Freeze;
             phaseTimer = FreezeTime;
             roundElapsed = 0f;
@@ -100,8 +132,11 @@ namespace TacticalArena
             nextBlackoutAt = BlackoutEvery;
             blackoutAnnounced = false;
             nextSonarAt = SonarFrom;
+            sonarAnnounced = false;
+            clockSyncTimer = 0f;
             blindHold = blindFade = blindPeak = glare = 0f;
             ui.SetBlindness(0f);
+            ui.SetNegativeFlashBurn(0f);
             ui.ShowFreeze(0);
             if (enemyCharacter != null) enemyCharacter.SetFlashlight(false);
             if (roundNum == SideSwitchAfter + 1 && ClockRuns)
@@ -145,27 +180,39 @@ namespace TacticalArena
                 {
                     roundElapsed += dt;
                     float left = RoundTime - roundElapsed;
+                    bool drivesEvents = currentMode == GameMode.Bot || (currentMode == GameMode.Lan && net.IsHost);
 
-                    if (roundElapsed >= nextBlackoutAt && left > 1f)
+                    if (drivesEvents && roundElapsed >= nextBlackoutAt && left > 1f)
                     {
                         nextBlackoutAt += BlackoutEvery;
                         if (lighting != null && lighting.IsNight)
                         {
-                            lighting.StartBlackout(BlackoutDuration);
-                            // Full banner the first time; after that the flicker says enough.
-                            if (!blackoutAnnounced) ui.ShowBanner("Elektrik kesildi", 2f, true);
-                            blackoutAnnounced = true;
+                            TriggerBlackout(BlackoutDuration);
+                            if (currentMode == GameMode.Lan && net.IsConnected)
+                                net.Send(new NetPacket { type = "blackout", damage = BlackoutDuration });
                         }
                     }
 
-                    if (left <= nextSonarAt && nextSonarAt > 0f)
+                    if (drivesEvents && left <= nextSonarAt && nextSonarAt > 0f)
                     {
-                        if (Mathf.Approximately(nextSonarAt, SonarFrom)) ui.ShowBanner("Sonar taraması: konumlar radarda", 2.2f);
                         nextSonarAt -= SonarEvery;
                         SonarPing();
+                        if (currentMode == GameMode.Lan && net.IsConnected)
+                            net.Send(new NetPacket { type = "sonar" });
                     }
 
                     if (left <= 0f) RoundTimedOut();
+                }
+
+                // Keep LAN client's round clock & freeze phase locked to the host.
+                if (currentMode == GameMode.Lan && net.IsHost && net.IsConnected && !roundOver)
+                {
+                    clockSyncTimer -= dt;
+                    if (clockSyncTimer <= 0f)
+                    {
+                        clockSyncTimer = 0.8f;
+                        net.Send(new NetPacket { type = "clock", zone = (int)phase, x = phaseTimer, y = roundElapsed });
+                    }
                 }
             }
 
@@ -174,12 +221,56 @@ namespace TacticalArena
             ui.SetRoundClock(shown, true);
         }
 
+        private void TriggerBlackout(float duration)
+        {
+            if (lighting == null || !lighting.IsNight) return;
+            lighting.StartBlackout(duration);
+            if (!blackoutAnnounced) ui.ShowBanner("Elektrik kesildi", 2f, true);
+            blackoutAnnounced = true;
+        }
+
         private void SonarPing()
         {
+            if (!sonarAnnounced)
+            {
+                ui.ShowBanner("Sonar taraması: konumlar radarda", 2.2f);
+                sonarAnnounced = true;
+            }
             audioSys.PlaySonarPing();
             bool enemyAlive = currentMode == GameMode.Bot ? bot.IsAlive : lanPeerAlive;
             if (enemyAlive && enemyCharacter != null) ui.ShowSonar(enemyCharacter.transform.position);
             if (currentMode == GameMode.Bot && player.IsAlive) bot.HearSonar(player.transform.position);
+        }
+
+        /// <summary>
+        /// True when the local player is actually looking toward the enemy with clear line of sight
+        /// (and enough light at night). Used for the radar so enemies behind your back never light up.
+        /// </summary>
+        private bool CanPlayerSpotEnemy(bool enemyAlive, bool enemyFlashlightOn)
+        {
+            if (!enemyAlive || player == null || !player.IsAlive || player.PlayerCamera == null || enemyCharacter == null)
+                return false;
+            Transform cam = player.PlayerCamera.transform;
+            Vector3 eye = cam.position;
+            Vector3 enemyPos = enemyCharacter.transform.position;
+            Vector3 enemyChest = enemyPos + Vector3.up * 1.25f;
+            Vector3 to = enemyChest - eye;
+            float dist = to.magnitude;
+            if (dist < 0.1f) return true;
+            Vector3 dir = to / dist;
+            if (Vector3.Dot(cam.forward, dir) < 0.42f) return false;   // outside ~65 deg front cone
+
+            if (lighting != null && lighting.IsNight)
+            {
+                bool lit = enemyFlashlightOn
+                    || lighting.IsLitAt(enemyChest)
+                    || ThrowableUtility.FlareNear(enemyPos, 8f)
+                    || (player.NightVisionOn && dist < 24f)
+                    || dist < (lighting.IsBlackout ? 4.5f : 9.5f);
+                if (!lit) return false;
+            }
+
+            return ThrowableUtility.HasClearLineOfSight(eye, enemyChest, dist + 0.1f);
         }
 
         /// <summary>The clock ran out: whoever has more health takes the round, equal health is a draw.</summary>
@@ -258,13 +349,21 @@ namespace TacticalArena
             {
                 Transform cam = player.PlayerCamera.transform;
                 float e = ThrowableUtility.FlashExposure(cam.position, cam.forward, pos);
-                if (player.NightVisionOn) e = Mathf.Clamp01(e * 1.6f + 0.15f);   // amplified light burns in
                 if (e > 0.02f)
                 {
+                    // DARKROOM 35mm: capture the live frame at flash detonation for the inverted 35mm negative burn!
+                    CaptureNegativeFlashFrame();
+                    // Amplify only when the flash actually hits our field of view (looking away stays clear).
+                    if (player.NightVisionOn) e = Mathf.Clamp01(e * 1.55f + 0.12f);
                     blindPeak = Mathf.Max(blindPeak * (blindHold > 0f ? 1f : 0f), e);
                     blindHold = Mathf.Max(blindHold, e * 1.7f);
                     blindFade = 0.6f + e * 2.2f;
                     audioSys.PlayEarRing(e);
+                }
+                else if (ThrowableUtility.HasClearLineOfSight(cam.position, pos, 4.5f))
+                {
+                    // Close detonation behind your back: brief muffled ring, zero whiteout.
+                    audioSys.PlayEarRing(0.22f);
                 }
             }
             if (currentMode == GameMode.Bot && bot.IsAlive)
@@ -304,7 +403,14 @@ namespace TacticalArena
             bool nv = player != null && player.NightVisionOn;
             nightVision?.SetActive(nv);
 
-            glare = Mathf.MoveTowards(glare, ComputeGlare() * (nv ? 2.4f : 1f), dt * 3f);
+            float targetGlare = ComputeGlare() * (nv ? 2.4f : 1f);
+            if (nv && player != null && player.IsAlive && player.PlayerCamera != null)
+            {
+                Transform cam = player.PlayerCamera.transform;
+                float flareGlare = ThrowableUtility.ComputeFlareGlare(cam.position, cam.forward) * 1.9f;
+                targetGlare = Mathf.Max(targetGlare, Mathf.Clamp01(flareGlare));
+            }
+            glare = Mathf.MoveTowards(glare, targetGlare, dt * 3f);
 
             float flash = 0f;
             if (blindHold > 0f)
@@ -317,7 +423,41 @@ namespace TacticalArena
                 blindPeak = Mathf.MoveTowards(blindPeak, 0f, dt / Mathf.Max(0.1f, blindFade));
                 flash = blindPeak;
             }
-            ui.SetBlindness(Mathf.Max(flash, glare));
+            ui.SetNegativeFlashBurn(flash);
+            ui.SetBlindness(glare);
+        }
+
+        private void CaptureNegativeFlashFrame()
+        {
+            Camera main = Camera.main;
+            if (main == null || ui == null) return;
+            const int w = 640, h = 360;
+            if (negativeFlashRT == null)
+                negativeFlashRT = new RenderTexture(w, h, 16, RenderTextureFormat.ARGB32) { name = "DarkroomNegativeRT" };
+            if (negativeFlashTex == null)
+                negativeFlashTex = new Texture2D(w, h, TextureFormat.RGB24, false) { name = "DarkroomNegativeSnap" };
+
+            RenderTexture prevMain = main.targetTexture;
+            main.targetTexture = negativeFlashRT;
+            main.Render();
+            main.targetTexture = prevMain;
+
+            foreach (Camera c in FindObjectsByType<Camera>())
+            {
+                if (c.name != "ViewmodelCamera" || !c.enabled) continue;
+                RenderTexture prevVm = c.targetTexture;
+                c.targetTexture = negativeFlashRT;
+                c.Render();
+                c.targetTexture = prevVm;
+                break;
+            }
+
+            RenderTexture prevActive = RenderTexture.active;
+            RenderTexture.active = negativeFlashRT;
+            negativeFlashTex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            negativeFlashTex.Apply();
+            RenderTexture.active = prevActive;
+            ui.SetNegativeFlashTexture(negativeFlashTex);
         }
 
         // ------------------------------------------------------------------ LAN night packets
@@ -343,21 +483,51 @@ namespace TacticalArena
                 case "rematch":
                     DoRematch();
                     return true;
+                case "clock":
+                    if (currentMode == GameMode.Lan && !net.IsHost && !roundOver)
+                    {
+                        RoundPhase hostPhase = (RoundPhase)Mathf.Clamp(pkt.zone, 0, 2);
+                        if (hostPhase != phase)
+                        {
+                            phase = hostPhase;
+                            if (phase == RoundPhase.Live) ui.ShowFreeze(0);
+                        }
+                        if (Mathf.Abs(phaseTimer - pkt.x) > 0.25f) phaseTimer = pkt.x;
+                        if (Mathf.Abs(roundElapsed - pkt.y) > 0.25f) roundElapsed = pkt.y;
+                    }
+                    return true;
+                case "blackout":
+                    if (currentMode == GameMode.Lan && !net.IsHost)
+                        TriggerBlackout(pkt.damage > 0f ? pkt.damage : BlackoutDuration);
+                    return true;
+                case "sonar":
+                    if (currentMode == GameMode.Lan && !net.IsHost)
+                        SonarPing();
+                    return true;
+                case "drop":
+                    weapons.SpawnRemoteDroppedWeapon(pkt.weapon, pkt.zone, new Vector3(pkt.sx, pkt.sy, pkt.sz), new Vector3(pkt.vx, pkt.vy, pkt.vz));
+                    return true;
+                case "pickup":
+                    weapons.RemoveDroppedWeaponNear(new Vector3(pkt.sx, pkt.sy, pkt.sz));
+                    return true;
+                case "knife":
+                    weapons.ReplayRemoteKnifeSlash(pkt.wallbang, pkt.airborne, new Vector3(pkt.sx, pkt.sy, pkt.sz), new Vector3(pkt.ex, pkt.ey, pkt.ez), (SurfaceType)pkt.zone);
+                    return true;
             }
             return false;
         }
 
-        /// <summary>The other player broke a lamp or a window near this point.</summary>
+        /// <summary>The other player broke a lamp, window or tire near this point.</summary>
         private static void BreakNear(Vector3 p)
         {
             BreakableLight bestLamp = null;
-            float best = 0.8f;
+            float bestL = 0.8f;
             foreach (BreakableLight l in FindObjectsByType<BreakableLight>())
             {
                 if (l.IsBroken) continue;
                 Collider c = l.GetComponent<Collider>();
                 float d = c != null ? Vector3.Distance(c.ClosestPoint(p), p) : Vector3.Distance(l.transform.position, p);
-                if (d < best) { best = d; bestLamp = l; }
+                if (d < bestL) { bestL = d; bestLamp = l; }
             }
             BreakableGlass bestGlass = null;
             float bestG = 0.8f;
@@ -368,8 +538,18 @@ namespace TacticalArena
                 float d = c != null ? Vector3.Distance(c.ClosestPoint(p), p) : Vector3.Distance(g.transform.position, p);
                 if (d < bestG) { bestG = d; bestGlass = g; }
             }
-            if (bestLamp != null && best <= bestG) bestLamp.Break(p, Vector3.up);
-            else if (bestGlass != null) bestGlass.Shatter(p, Vector3.down);
+            PoppableTire bestTire = null;
+            float bestT = 0.8f;
+            foreach (PoppableTire t in FindObjectsByType<PoppableTire>())
+            {
+                if (t.IsPopped) continue;
+                Collider c = t.GetComponent<Collider>();
+                float d = c != null ? Vector3.Distance(c.ClosestPoint(p), p) : Vector3.Distance(t.transform.position, p);
+                if (d < bestT) { bestT = d; bestTire = t; }
+            }
+            if (bestLamp != null && bestL <= bestG && bestL <= bestT) bestLamp.Break(p, Vector3.up);
+            else if (bestGlass != null && bestG <= bestT) bestGlass.Shatter(p, Vector3.down);
+            else if (bestTire != null) bestTire.Pop(p, Vector3.up);
         }
 
         /// <summary>The LAN opponent's light, glass steps; called every frame while connected.</summary>

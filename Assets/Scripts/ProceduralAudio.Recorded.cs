@@ -80,7 +80,8 @@ namespace TacticalArena
             voice.Play();
         }
 
-        public void PlayReload(int weaponIdx, float duration)
+        /// <param name="chamber">Reload from an empty gun: the slide or bolt is heard at the end.</param>
+        public void PlayReload(int weaponIdx, float duration, bool chamber = true)
         {
             if (weaponVol <= 0.001f) return;
             StopReload();
@@ -94,11 +95,14 @@ namespace TacticalArena
                 reloadVoice.Play();
                 return;
             }
-            // Times follow the magazine animation in WeaponSystem.UpdateViewmodelAnimation.
-            reloadRoutine = StartCoroutine(ReloadSequence(
-                (p + "magout", 0.02f * duration),
-                (p + "magin", (pistol ? 0.66f : 0.56f) * duration),
-                (last, (pistol ? 0.82f : 0.78f) * duration)));
+            // Times follow the reload clips in Art/Source/fp_anims.py.
+            var steps = new List<(string, float)>
+            {
+                (p + "magout", (pistol ? 0.05f : 0.12f) * duration),
+                (p + "magin", (pistol ? 0.64f : 0.55f) * duration),
+            };
+            if (chamber) steps.Add((last, (pistol ? 0.81f : 0.78f) * duration));
+            reloadRoutine = StartCoroutine(ReloadSequence(steps.ToArray()));
         }
 
         /// <summary>Weapon switched in the middle of a reload.</summary>

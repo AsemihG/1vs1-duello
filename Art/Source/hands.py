@@ -2,7 +2,7 @@
 
 A hand is described by the axis it grips: C = point on the gripped object, F = direction of the
 palm toward the fingers, T = thumb side, r = radius of the object. GRIPS are in weapon space.
-HumanCharacter.cs has its own wrist frames for the soldier; only its DG_* and AK_R equal these.
+HumanCharacter.cs has its own wrist frames for the soldier; only its DG_* and AK_R are close to these.
 """
 import math
 
@@ -12,19 +12,20 @@ import kitlib as K
 
 # name: side, C, r, F, T, fo (palm offset along F), finger curls, thumb directions (F, T, N), elbow
 GRIPS = {
-    "AK_R": dict(side=1, C=(0, -0.084, -0.086), r=0.016, F=(-0.30, -0.30, 0.91), T=(0, 0.95, 0.31), fo=0.016,
-                 curls=((14, 40, 25), (58, 88, 45), (62, 88, 45), (66, 86, 45)),
-                 thumb=((0.45, 0.45, 0.75), (0.80, 0.05, 0.60), (0.95, -0.12, 0.25)), elbow=(0.16, -0.22, -0.36)),
-    # Palm under the left edge of the handguard, thumb up its side to the gas tube; contacts solved on SM_AK47
-    "AK_L": dict(side=-1, C=(0, -0.002, 0.215), r=0.0296, F=(0.66, -0.10, 0.74), T=(-0.62, 0.50, 0.60), fo=0.016,
-                 curls=((8, 48, 45), (17, 69, 45), (46, 69, 20), (74, 25, 35)), gauntlet=0.055,
-                 thumb=((0.62, 0.0, 0.78), (0.47, 0.58, 0.67), (0.81, 0.55, -0.20)), elbow=(-0.27, -0.30, -0.05)),
-    "DG_R": dict(side=1, C=(0, -0.088, -0.072), r=0.018, F=(-0.28, -0.23, 0.93), T=(0, 0.97, 0.24), fo=0.022,
+    # Both AK grips come from grip_solver.py. Right: finger on the trigger, thumb around the grip.
+    # Left: handguard in the web of the thumb, thumb along the wood toward the muzzle.
+    "AK_R": dict(side=1, C=(-0.0015, -0.0901, -0.0898), r=0.018, F=(0.103, 0.065, 0.993), T=(-0.130, 0.990, -0.051), fo=0.016,
+                 curls=((0, 45, 28), (54, 80, 50), (62, 74, 46), (58, 61, 38)),
+                 thumb=((0.649, 0.351, 0.675), (0.864, -0.070, 0.499), (0.881, -0.386, 0.274)), elbow=(0.16, -0.22, -0.36)),
+    "AK_L": dict(side=-1, C=(0.0002, -0.0006, 0.1948), r=0.026, F=(0.785, 0.274, 0.555), T=(-0.553, -0.094, 0.828), fo=0.012,
+                 curls=((6, 61, 38), (25, 70, 43), (36, 65, 41), (49, 47, 29)), gauntlet=0.030,
+                 thumb=((0.749, 0.557, 0.359), (0.748, 0.560, 0.355), (0.748, 0.560, 0.356)), elbow=(-0.29, -0.23, -0.1)),
+    "DG_R": dict(side=1, C=(0, -0.080, -0.072), r=0.018, F=(-0.28, -0.065, 0.956), T=(0, 0.997, 0.068), fo=0.022,
                  curls=((14, 48, 30), (56, 88, 45), (60, 88, 45), (64, 86, 45)),
-                 thumb=((0.45, 0.50, 0.72), (0.88, 0.15, 0.40), (0.98, 0.0, 0.10)), elbow=(0.12, -0.20, -0.36)),
-    "DG_L": dict(side=-1, C=(0.004, -0.098, -0.048), r=0.036, F=(0.36, -0.28, 0.89), T=(0, 0.95, 0.30), fo=0.020,
+                 thumb=((0.45, 0.50, 0.72), (0.88, 0.15, 0.40), (0.98, 0.0, 0.10)), elbow=(0.12, -0.240, -0.336)),
+    "DG_L": dict(side=-1, C=(0.004, -0.0857, -0.0466), r=0.036, F=(0.36, -0.121, 0.925), T=(0, 0.988, 0.1305), fo=0.020,
                  curls=((56, 74, 35), (58, 74, 35), (60, 74, 35), (62, 74, 35)),
-                 thumb=((0.60, 0.60, 0.45), (0.94, 0.20, 0.20), (0.99, 0.05, 0.05)), elbow=(-0.18, -0.20, -0.32)),
+                 thumb=((0.60, 0.60, 0.45), (0.94, 0.20, 0.20), (0.99, 0.05, 0.05)), elbow=(-0.18, -0.233, -0.297)),
     # Reverse grip: index finger through the ring (ring axis = knife X), blade leaves at
     # the little finger. Long sleeve: its end must stay off screen during slashes
     "KN_R": dict(side=1, C=(0, 0, 0.0079), r=0.0155, F=(0, -1, 0), T=(0, 0, -1), fo=-0.007,

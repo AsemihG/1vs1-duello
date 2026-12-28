@@ -147,21 +147,6 @@ namespace TacticalArena
                 float sens = 0.12f * Settings.Sensitivity;
                 Yaw += delta.x * sens;
                 Pitch = Mathf.Clamp(Pitch - delta.y * sens, -85f, 85f);
-
-                float scroll = mouse.scroll.ReadValue().y;
-                if (Mathf.Abs(scroll) > 0.1f && Weapons != null)
-                {
-                    int dir = scroll < 0 ? 1 : -1;
-                    for (int step = 1; step <= 3; step++)
-                    {
-                        int next = (Weapons.ActiveWeapon + dir * step + 3) % 3;
-                        if (Weapons.HasWeapon[next])
-                        {
-                            Weapons.SwitchWeapon(next);
-                            break;
-                        }
-                    }
-                }
             }
 
             bool IsKeyHeld(Key k) => kb != null && k != Key.None && kb[k].isPressed;
@@ -177,8 +162,8 @@ namespace TacticalArena
             wasCrouching = IsCrouching;
             IsSlowWalking = canControl && IsAlive && IsKeyHeld(Settings.SlowWalk);
 
-            float targetEye = IsCrouching ? 1.02f : 1.62f;
-            eyeHeight = Mathf.Lerp(eyeHeight, targetEye, dt * 14f);
+            float targetEye = !IsAlive ? 0.38f : (IsCrouching ? 1.02f : 1.62f);
+            eyeHeight = Mathf.Lerp(eyeHeight, targetEye, dt * (!IsAlive ? 8f : 14f));
             cc.height = IsCrouching ? 1.15f : 1.80f;
             cc.center = new Vector3(0f, cc.height * 0.5f, 0f);
 
@@ -193,6 +178,24 @@ namespace TacticalArena
             bool canAct = canControl && canMove && IsAlive;
             if (canAct)
             {
+                if (mouse != null && Weapons != null)
+                {
+                    float scroll = mouse.scroll.ReadValue().y;
+                    if (Mathf.Abs(scroll) > 0.1f)
+                    {
+                        int dir = scroll < 0 ? 1 : -1;
+                        for (int step = 1; step <= 3; step++)
+                        {
+                            int next = (Weapons.ActiveWeapon + dir * step + 3) % 3;
+                            if (Weapons.HasWeapon[next])
+                            {
+                                Weapons.SwitchWeapon(next);
+                                break;
+                            }
+                        }
+                    }
+                }
+
                 if (IsKeyHeld(Settings.Forward)) MoveFwdInput += 1f;
                 if (IsKeyHeld(Settings.Backward)) MoveFwdInput -= 1f;
                 if (IsKeyHeld(Settings.Right)) MoveRightInput += 1f;
@@ -210,21 +213,24 @@ namespace TacticalArena
                     if (IsKeyPressed(Settings.Inspect)) Weapons.TriggerInspect();
                     if (kb != null && kb.gKey.wasPressedThisFrame) Weapons.DropActiveWeapon();
                     if (kb != null && kb.eKey.wasPressedThisFrame) Weapons.TryPickupWeapon();
-                    if (IsKeyPressed(Settings.Flare)) Weapons.ThrowUtility(UtilityType.Flare);
-                    if (IsKeyPressed(Settings.Flashbang)) Weapons.ThrowUtility(UtilityType.Flashbang);
-                    if (IsKeyPressed(Settings.Decoy)) Weapons.ThrowUtility(UtilityType.Decoy);
+                    if (IsKeyPressed(Settings.Flare)) Weapons.ThrowUtility(UtilityType.Flare, planarVel);
+                    if (IsKeyPressed(Settings.Flashbang)) Weapons.ThrowUtility(UtilityType.Flashbang, planarVel);
+                    if (IsKeyPressed(Settings.Decoy)) Weapons.ThrowUtility(UtilityType.Decoy, planarVel);
                 }
             }
 
-            // Flashlight and night vision also work in the freeze time.
+            // Flashlight and night vision also work in the freeze time (NVG only in night mode).
+            bool isNight = ArenaLightingController.Instance != null && ArenaLightingController.Instance.IsNight;
+            if (!isNight) NightVisionOn = false;
             if (canControl && IsAlive)
             {
                 if (Weapons != null && IsKeyPressed(Settings.Flashlight)) Weapons.ToggleFlashlight();
-                if (IsKeyPressed(Settings.NightVision))
+                if (isNight && IsKeyPressed(Settings.NightVision))
                 {
+                    bool prev = NightVisionOn;
                     if (NightVisionOn) NightVisionOn = false;
                     else if (NightVisionBattery > 0.12f) NightVisionOn = true;
-                    ProceduralAudio.Instance?.PlayFlashlightToggle();
+                    if (NightVisionOn != prev) ProceduralAudio.Instance?.PlayFlashlightToggle();
                 }
             }
             if (NightVisionOn)

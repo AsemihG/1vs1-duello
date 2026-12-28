@@ -124,15 +124,64 @@ namespace TacticalArena.EditorTools
 
         // ------------------------------------------------------------------ materials
 
+        /// <summary>
+        /// Poly Haven props (CC0, Art/Source/polyhaven_kit.py): materials, darkroom tone, then scene placement.
+        /// Batch mode: -executeMethod TacticalArena.EditorTools.ArenaSceneBuilder.InstallPolyHaven
+        /// </summary>
+        [MenuItem("TacticalArena/5. Poly Haven Parçalarını Kur")]
+        public static void InstallPolyHaven()
+        {
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            CreateTexturedMaterials("T_PH_");
+            AssetDatabase.SaveAssets();
+            Darkroom35mmBuilder.ApplyPolyHaven();
+            AddMissing();
+        }
+
         private static void CreateMaterials()
         {
             Directory.CreateDirectory(MaterialDir);
             Shader lit = Shader.Find("Universal Render Pipeline/Lit");
             if (lit == null) throw new InvalidOperationException("URP Lit shader bulunamadı.");
+            CreateTexturedMaterials("T_");
+
+            Material glass = LoadOrCreateMaterial("MAT_Glass_Dirty", lit);
+            glass.SetColor("_BaseColor", new Color(0.25f, 0.32f, 0.34f, 0.35f));
+            glass.SetFloat("_Smoothness", 0.85f);
+            glass.SetFloat("_Metallic", 0f);
+            glass.SetFloat("_Surface", 1f);                        // transparent, alpha blended
+            glass.SetFloat("_Blend", 0f);
+            BaseShaderGUI.SetupMaterialBlendMode(glass);
+            EditorUtility.SetDirty(glass);
+
+            Material head = LoadOrCreateMaterial("MAT_Headlight", lit);
+            head.SetColor("_BaseColor", new Color(0.88f, 0.86f, 0.78f));
+            head.SetFloat("_Smoothness", 0.85f);
+            EditorUtility.SetDirty(head);
+
+            Material tail = LoadOrCreateMaterial("MAT_Taillight", lit);
+            tail.SetColor("_BaseColor", new Color(0.74f, 0.14f, 0.12f));
+            tail.SetFloat("_Smoothness", 0.8f);
+            EditorUtility.SetDirty(tail);
+
+            Material window = LoadOrCreateMaterial("MAT_Window_Dark", lit);
+            window.SetColor("_BaseColor", new Color(0.03f, 0.03f, 0.035f));
+            window.SetFloat("_Smoothness", 0.4f);
+            window.SetFloat("_Metallic", 0f);
+            EditorUtility.SetDirty(window);
+
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>One URP Lit material per T_*_BaseColor texture whose file name starts with the prefix.</summary>
+        private static void CreateTexturedMaterials(string texturePrefix)
+        {
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+            if (lit == null) throw new InvalidOperationException("URP Lit shader bulunamadı.");
 
             string[] baseMaps = AssetDatabase.FindAssets("t:Texture2D", new[] { ArenaAssetPostprocessor.TextureDir.TrimEnd('/') })
                 .Select(AssetDatabase.GUIDToAssetPath)
-                .Where(p => p.EndsWith("_BaseColor.png"))
+                .Where(p => p.EndsWith("_BaseColor.png") && Path.GetFileName(p).StartsWith(texturePrefix))
                 .ToArray();
 
             foreach (string basePath in baseMaps)
@@ -167,33 +216,6 @@ namespace TacticalArena.EditorTools
 
                 EditorUtility.SetDirty(m);
             }
-
-            Material glass = LoadOrCreateMaterial("MAT_Glass_Dirty", lit);
-            glass.SetColor("_BaseColor", new Color(0.25f, 0.32f, 0.34f, 0.35f));
-            glass.SetFloat("_Smoothness", 0.85f);
-            glass.SetFloat("_Metallic", 0f);
-            glass.SetFloat("_Surface", 1f);                        // transparent, alpha blended
-            glass.SetFloat("_Blend", 0f);
-            BaseShaderGUI.SetupMaterialBlendMode(glass);
-            EditorUtility.SetDirty(glass);
-
-            Material head = LoadOrCreateMaterial("MAT_Headlight", lit);
-            head.SetColor("_BaseColor", new Color(0.88f, 0.86f, 0.78f));
-            head.SetFloat("_Smoothness", 0.85f);
-            EditorUtility.SetDirty(head);
-
-            Material tail = LoadOrCreateMaterial("MAT_Taillight", lit);
-            tail.SetColor("_BaseColor", new Color(0.74f, 0.14f, 0.12f));
-            tail.SetFloat("_Smoothness", 0.8f);
-            EditorUtility.SetDirty(tail);
-
-            Material window = LoadOrCreateMaterial("MAT_Window_Dark", lit);
-            window.SetColor("_BaseColor", new Color(0.03f, 0.03f, 0.035f));
-            window.SetFloat("_Smoothness", 0.4f);
-            window.SetFloat("_Metallic", 0f);
-            EditorUtility.SetDirty(window);
-
-            AssetDatabase.SaveAssets();
         }
 
         private static Material LoadOrCreateMaterial(string name, Shader shader)
@@ -289,17 +311,20 @@ namespace TacticalArena.EditorTools
         {
             return t.name.StartsWith("Wheel_") || t.name.StartsWith("Rim_") ||
                    t.name.StartsWith("Glass_") || t.name.StartsWith("Lamp_") ||
-                   t.name.StartsWith("LampGlass") || t.name.StartsWith("StatusLamp");
+                   t.name.StartsWith("LampGlass") || t.name.StartsWith("StatusLamp") ||
+                   t.name.StartsWith("WallLampGlass") || t.name.StartsWith("WarningLamp");
         }
 
         private static string GroupOf(string prefab)
         {
-            if (prefab.StartsWith("SM_Crate")) return "Cover";
-            if (prefab.StartsWith("SM_Building")) return "Background";
+            if (prefab.StartsWith("SM_Crate") || prefab.StartsWith("SM_Barrier")) return "Cover";
+            if (prefab.StartsWith("SM_Building") || prefab.StartsWith("SM_FireEscape")) return "Background";
             if (prefab.StartsWith("SM_Grass")) return "Grass";
             if (prefab.StartsWith("SM_DirtMound")) return "Details";
-            if (prefab.StartsWith("SM_Car") || prefab.StartsWith("SM_Tire") || prefab.StartsWith("SM_Generator")) return "Props";
-            if (prefab.StartsWith("SM_Floodlight")) return "Lights";
+            if (prefab.StartsWith("SM_Car") || prefab.StartsWith("SM_Tire") ||
+                prefab.StartsWith("SM_Generator") || prefab.StartsWith("SM_UtilityBox") || prefab.StartsWith("SM_MetalBarrel")) return "Props";
+            if (prefab.StartsWith("SM_Floodlight") || prefab.StartsWith("SM_WallLamp") ||
+                prefab.StartsWith("SM_WarningBeacon")) return "Lights";
             return "Structure";
         }
 

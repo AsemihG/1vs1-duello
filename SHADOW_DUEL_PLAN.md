@@ -20,7 +20,7 @@
 
 Aşağıdaki sistemler projede **çalışır durumdadır** — yeni geliştirme yaparken bunları bozma:
 
-- **Silahlar & Gunplay (`WeaponSystem.cs`):** AK-47, Desert Eagle, Karambit (`1/2/3`), öğrenilebilir sabit sprey deseni, hareket/hava sekmesi, counter-strafe frenleme, silah ağırlığına göre yürüme hızı, silah çekme süresi & animasyonu, `G` ile silah atma / `E` ile yerden alma, `F` Karambit inceleme, arkadan bıçak (*Backstab = 100*, önden sağ tık `65`, sol tık `40`), duvardan/tahta kutudan %25 wallbang, 3D fiziksel boş kovan + yüzey sesi, yüzeye özel vuruş VFX (kıvılcım/kıymık/toz/cam), organik kan sıçraması + arka duvar kan izi + kafa vuruşu kask kıvılcımı, AK-47 seri atış sonrası namlu dumanı.
+- **Silahlar & Gunplay (`WeaponSystem.cs`):** AK-47, Tabanca, Karambit (`1/2/3`), öğrenilebilir sabit sprey deseni, hareket/hava sekmesi, counter-strafe frenleme, silah ağırlığına göre yürüme hızı, silah çekme süresi & animasyonu, `G` ile silah atma / `E` ile yerden alma, `F` Karambit inceleme, arkadan bıçak (*Backstab = 100*, önden sağ tık `65`, sol tık `40`), duvardan/tahta kutudan %25 wallbang, 3D fiziksel boş kovan + yüzey sesi, yüzeye özel vuruş VFX (kıvılcım/kıymık/toz/cam), organik kan sıçraması + arka duvar kan izi + kafa vuruşu kask kıvılcımı, AK-47 seri atış sonrası namlu dumanı.
 - **Hareket & Fizik (`PlayerController.cs`):** Rock-steady rekabetçi FPS kamerası (**yürürken kamera sallantısı/head-bob KESİNLİKLE EKLENMEYECEK**), CS2 tagging (mermi yiyince 0.32 sn yavaşlama), Aim Punch, Source/CS2 Air-Strafe, eğilme kumaş hışırtısı, iniş tozu.
 - **Ses (`ProceduralAudio.cs`, `ProceduralAudio.Recorded.cs`):** 48 adet kayıtlı `.wav` (`Assets/Resources/Audio/`), 3D konumsal ses, engel arkası boğuklaşma (*Audio Occlusion — Low-Pass Filter*), Bullet Whiz (yakından geçen mermi vızıltısı), 3D şarjör/silah çekme/iniş ipuçları, kill onay sesi.
 - **Arayüz (`GameUIManager*.cs`):** Modüler UI (`.Kit`, `.Menu`, `.Hud`), CS2 renkli & simgeli sağ üst killfeed (silah, zıplama, wallbang, kafa), round sonu hasar raporu, hasar yönü göstergesi, kill rozeti, minimal radar, TAB skor tablosu, Follow Recoil nişangâh ayarı.
@@ -51,7 +51,7 @@ Unity C# mekanikleri, ışıklandırma kontrolü, ağ senkronizasyonu (LAN), bot
   - Varsayılan mod: **Gölge Düellosu (Gece)** — soğuk ay ışığı (düşük yoğunluklu yönlü ışık `#7B9BC4`), koyu lacivert-gece gökyüzü, hafif gece sisi (`RenderSettings.fog`, `#0C131F`), dengeli ortam ışığı (zifiri siyah değil, silüet okunabilir).
   - Menüde *"Gece (Gölge Düellosu) / Gündüz"* seçimi (gündüz haritası da korunur).
 - [x] **Taktik Silah Feneri (`T` tuşu — `WeaponSystem.cs`, `HumanCharacter.cs`, `LanNetworkManager.cs`):**
-  - AK-47 ve Desert Eagle ucunda gerçekçi `Spot Light` (menzil ~24m, açı ~46°, yumuşak kenar).
+  - AK-47 ve tabanca ucunda gerçekçi `Spot Light` (menzil ~24m, açı ~46°, yumuşak kenar).
   - Açma/kapama anında 3D duyulabilir metalik *"tık"* sesi (`PlayFlashlightToggle` / `PlayFlashlightToggleAt`).
   - Rakip feneri açtığında 3D karakterin silah ucunda gerçek spot ışığı + parlak lens parlaması görünür; doğrudan yüzüne tutulursa hafif ekran kamaşması (*glare*).
   - LAN paketi (`NetPacket.flashlight`) ile anlık senkronize.
@@ -102,7 +102,7 @@ Unity C# mekanikleri, ışıklandırma kontrolü, ağ senkronizasyonu (LAN), bot
 
 **3D Sanat / Blender Görevleri (Aşama 3):**
 - [x] `Assets/Art/Models/Arena/SM_GeneratorBox.fbx` — Arenanın kenarında duran endüstriyel elektrik jeneratörü / trafo kutusu (Blackout görsel atmosferi için).
-- [ ] Gece atmosferi için isteğe bağlı arena detayları (kırmızı uyarı lambaları, duvar lambaları, metal variller).
+- [x] Gece atmosferi için isteğe bağlı arena detayları (kırmızı uyarı lambaları, duvar lambaları, metal variller).
 
 ---
 
@@ -114,7 +114,7 @@ Herhangi bir 3D model güncellenirken şu hiyerarşi ve isimler **birebir korunm
 |---|---|---|---|
 | **Asker** | `Assets/Resources/Characters/SM_Soldier.fbx` | `Hips`, `Spine`, `Chest`, `Neck`, `Head`, `UpperArmL/R`, `ForearmL/R`, `HandL/R`, `ThighL/R`, `ShinL/R`, `FootL/R` | A-Pose, `1.80 m`, ayak `Y=0`, yüz `+Z` |
 | **AK-47** | `Assets/Resources/Weapons/SM_AK47.fbx` | `MagGroup`, `BoltGroup` | `~1.04 m`, namlu `+Z`, `Scale=(1,1,1)` |
-| **Desert Eagle** | `Assets/Resources/Weapons/SM_Deagle.fbx` | `SlideGroup`, `MagGroup`, `Hammer` | `~0.30 m`, namlu `+Z`, `Scale=(1,1,1)` |
+| **Tabanca** (dosya adı `SM_Deagle` korunur) | `Assets/Resources/Weapons/SM_Deagle.fbx` | `SlideGroup`, `MagGroup`, `Hammer` | `~0.24 m`, namlu `+Z`, `Scale=(1,1,1)` |
 | **Karambit** | `Assets/Resources/Weapons/SM_Karambit.fbx` | Tek parça | `~0.27 m`, uç `+Z`, kıvrım `-Y`, halka `-Z` |
-| **1. Şahıs Eller** | `Assets/Resources/Weapons/SM_FP_{AK,DG,KN}_{L,R}.fbx` | Tek parça (`MAT_FPHands`) | Silahla aynı pivot `(0,0,0)` |
+| **1. Şahıs Eller** | `Assets/Resources/Weapons/SM_FP_{AK,DG,KN}_{L,R}.fbx` | `MAT_FPHands`; kemikler `Hand`, `Fore`, `Index/Middle/Ring/Pinky/Thumb1-3`; sağ elde silahı taşıyan `S_Rig`, `S_Mag`, `S_Slide`; klipler `Reload`, `ReloadEmpty`, `Equip`, `Inspect` (bıçakta yalnızca son ikisi) | Silahla aynı pivot `(0,0,0)` |
 | **Sesler** | `Assets/Resources/Audio/*.wav` | `ak_shot_01`, `deagle_shot_01`, `flashlight_01`, `flare_01`, `flashbang_01` vb. | 44.1 kHz, 16-bit **Mono** WAV |

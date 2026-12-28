@@ -40,19 +40,24 @@ Running it again rebuilds the scene from the layout and drops manual scene edits
 
 ## Weapons, first-person arms and soldier
 
-All original models, built by script. No third-party meshes or textures, no brand marks.
+Original models, built by script, without brand marks. One exception: the pistol is a CC0 model from Poly Haven.
 
 | File | Purpose |
 |---|---|
 | `kitlib.py` | Shared helpers: hard-surface builder, organic forms, unique-UV baking, FBX export (Unity coordinates) |
-| `weapons_kit.py` | AK-47, Desert Eagle, Karambit -> `Weapons.blend`, `Assets/Resources/Weapons/` |
+| `weapons_kit.py` | AK-47, Karambit -> `Weapons.blend`, `Assets/Resources/Weapons/` (takes the pistol over unchanged) |
+| `pistol_kit.py` | Pistol: https://polyhaven.com/a/service_pistol (CC0, 2K, MD5-checked) -> `SM_Deagle.fbx`, `T_Deagle_*`, `Weapons.blend`. 16 650 triangles, 10% larger than the source to fit the gloves |
 | `hands.py` | Gloved hand and the grip of every weapon (`GRIPS`; wrist frames are repeated in `HumanCharacter.cs`) |
-| `fp_hands_kit.py` | One first-person arm mesh per grip -> `SM_FP_*` |
+| `grip_solver.py` | Finds a natural grip by contact with the weapon and prints a row for `GRIPS`; then run `fp_anims.py` (no new bake needed) |
+| `fp_hands_kit.py` | One first-person arm mesh per grip -> `FPArms.blend` (its `SM_FP_*` files have no bones: always run `fp_anims.py` afterwards) |
+| `fp_anims.py` | Finger bones and the reload, draw and inspect clips (own work) -> `SM_FP_*`, `FPAnims.blend`; `preview=<folder> noexport only=DG_Reload` renders a clip from the player's eye |
 | `soldier_kit.py` | Rigged soldier -> `Soldier.blend`, `Assets/Resources/Characters/` |
 
 ```
 %B% -b --python Art/Source/weapons_kit.py
+%B% -b Art/Source/Weapons.blend --disable-autoexec --python Art/Source/pistol_kit.py -- <download folder>
 %B% -b Art/Source/Weapons.blend --python Art/Source/fp_hands_kit.py
+%B% -b Art/Source/FPArms.blend --python Art/Source/fp_anims.py
 %B% -b --python Art/Source/soldier_kit.py
 ```
 
@@ -91,14 +96,38 @@ Recorded sounds go to `Assets/Resources/Audio/`; the file names are listed in
 `ProceduralAudio.Recorded.cs`. Missing sounds fall back to the generated ones.
 Note the source and license of every recorded sound here.
 
-All current files were generated with ElevenLabs Sound Effects (text to sound, 12 December 2026) and cut with
-`process_audio.py`. **Before release:** make sure the ElevenLabs account was on a paid plan; free-plan
-output needs attribution to elevenlabs.io.
+All current files were generated with ElevenLabs Sound Effects (text to sound, 12 December 2026; night mode
+clips `flashlight_01`, `flare_01`, `flashbang_01` added 17 December 2026) and cut with `process_audio.py`.
+**Before release:** make sure the ElevenLabs account was on a paid plan; free-plan output needs attribution
+to elevenlabs.io.
 
 ## Interface
 
 Images and fonts are in `Assets/Resources/UI/`; the interface itself is built in `GameUIManager*.cs`.
 
-- `MenuHero.jpg`, `SettingsPreview.jpg` and `Weapon_0..2.png` (AK-47, Desert Eagle, Karambit) are our own
+- `MenuHero.jpg`, `SettingsPreview.jpg` and `Weapon_0..2.png` (AK-47, pistol, Karambit) are our own
   pictures, rendered from the models above. Render them again if the models change.
 - Fonts: Anton and Archivo, both SIL Open Font License. Keep the two `*-OFL.txt` files next to them.
+
+## Poly Haven props (CC0)
+
+`polyhaven_kit.py` downloads the 1K sources (MD5-checked, into a cache folder outside the repo), merges parts,
+adds collision proxies and writes `SM_*.fbx` plus `T_PH_*` textures.
+
+```
+%B% -b --factory-startup --disable-autoexec --python Art/Source/polyhaven_kit.py -- <download folder>
+python Art/Source/make_layout.py
+```
+
+Then in Unity: **TacticalArena > 5. Poly Haven Parçalarını Kur** (materials, darkroom tone, scene placement).
+
+| Model | Source | Triangles |
+|---|---|---|
+| `SM_CarCovered` | https://polyhaven.com/a/covered_car | 12 592 |
+| `SM_BarrierConcrete` | https://polyhaven.com/a/concrete_road_barrier_02 (LOD2) | 5 002 |
+| `SM_UtilityBox_A` | https://polyhaven.com/a/utility_box_01 | 4 404 |
+| `SM_UtilityBox_B` | https://polyhaven.com/a/utility_box_02 | 6 268 |
+| `SM_RollerShutter` | https://polyhaven.com/a/rollershutter_door (plain variant) | 552 |
+| `SM_FireEscape` | https://polyhaven.com/a/modular_fire_escape | 11 322 |
+
+License: CC0 (https://polyhaven.com/license, checked 2026-12-18): commercial use and redistribution allowed, no credit required.

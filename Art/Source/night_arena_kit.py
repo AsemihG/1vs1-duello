@@ -1,13 +1,18 @@
-"""Night arena props (Gölge Düellosu): SM_FloodlightTower and SM_GeneratorBox.
+"""Night arena props (Gölge Düellosu): SM_FloodlightTower, SM_GeneratorBox,
+SM_MetalBarrel, SM_WallLamp, SM_WarningBeacon.
 
 blender -b Art/Source/Arena.blend --python Art/Source/night_arena_kit.py
-Adds both assets to COL_Kit of Arena.blend (replacing older versions), exports only these two to
+Adds the night arena assets to COL_Kit of Arena.blend (replacing older versions), exports them to
 Assets/Art/Models/Arena/ and saves the file. They reuse the arena's tiling materials, so no new
 textures are baked. Original designs.
 
 - SM_FloodlightTower: child LampGlass becomes a BreakableFloodlight on import (shoot it out, goes
   dark in a blackout). The lamp faces -Y in Blender (+Z in Unity after export).
 - SM_GeneratorBox: child StatusLamp blinks red during a blackout (ArenaLightingController.cs).
+- SM_WallLamp: child WallLampGlass becomes a BreakableLight (warm amber sconce at night, shootable,
+  off in a blackout). Mounts flush at Y=0, projects toward -Y (+Z in Unity).
+- SM_WarningBeacon: child WarningLamp pulses red at night and flashes fast during a blackout.
+- SM_MetalBarrel: 200L ribbed steel oil drum, pivot at bottom center.
 """
 import math
 import os
@@ -115,6 +120,84 @@ def generator_box(M, coll):
     return gen
 
 
+def metal_barrel(M, coll):
+    """200L ribbed industrial steel drum, pivot at bottom center."""
+    b = A.Builder("SM_MetalBarrel", [M["blue"], M["dark"], M["rust"], M["galv"]])
+    b.cylinder(M["blue"], (0, 0, 0.44), 0.285, 0.85, segments=20)            # drum shell
+    b.cylinder(M["rust"], (0, 0, 0.09), 0.289, 0.11, segments=20)            # weathered rust band
+    b.torus(M["rust"], (0, 0, 0.016), 0.288, 0.016, seg=20, ring=8)          # bottom chime
+    b.torus(M["dark"], (0, 0, 0.865), 0.288, 0.015, seg=20, ring=8)          # top chime lip
+    b.torus(M["dark"], (0, 0, 0.30), 0.288, 0.014, height_scale=1.35, seg=20, ring=8)  # lower rib
+    b.torus(M["dark"], (0, 0, 0.58), 0.288, 0.014, height_scale=1.35, seg=20, ring=8)  # upper rib
+    b.cylinder(M["dark"], (0, 0, 0.855), 0.275, 0.014, segments=20)          # recessed lid
+    b.cylinder(M["galv"], (0.14, 0.04, 0.873), 0.032, 0.022, segments=10)    # 2" fill bung
+    b.cylinder(M["galv"], (-0.14, -0.04, 0.871), 0.018, 0.018, segments=8)   # vent bung
+    barrel = b.finish(coll, bevel=0.0)
+    A.weight_normals(barrel)
+    A.add_ucx(barrel, coll, [((0, 0, 0.44), (0.59, 0.59, 0.88), (0, 0, 0))])
+    return barrel
+
+
+def wall_lamp(M, coll):
+    """Industrial hooded bulkhead wall light; backplate sits on Y=0, projects toward -Y (+Z Unity)."""
+    b = A.Builder("SM_WallLamp", [M["dark"], M["galv"], M["rust"]])
+    b.box(M["dark"], (0, -0.015, 0), (0.28, 0.03, 0.32))                     # wall backplate
+    for x in (-0.11, 0.11):
+        for z in (-0.12, 0.12):
+            b.cylinder(M["galv"], (x, -0.035, z), 0.012, 0.016, segments=6, rot=(90, 0, 0))
+    b.cylinder(M["galv"], (0, -0.025, 0.36), 0.016, 0.44, segments=8)        # upper conduit
+    b.box(M["dark"], (0, -0.035, 0.17), (0.07, 0.05, 0.07))                  # conduit junction
+    b.box(M["dark"], (0, -0.09, 0.01), (0.16, 0.15, 0.12))                   # bracket neck
+
+    # Angled housing & glare visor tilted 24 deg downward toward -Y
+    head = Vector((0, -0.22, 0.0))
+    R = Euler((math.radians(24), 0, 0)).to_matrix()
+    b.box(M["dark"], tuple(head), (0.42, 0.22, 0.17), rot=(24, 0, 0))
+    b.box(M["galv"], tuple(head + R @ Vector((0, -0.10, 0.095))), (0.45, 0.18, 0.022), rot=(24, 0, 0))  # hood visor
+    for x in (-0.14, 0.0, 0.14):                                             # protective wire cage ribs
+        b.box(M["dark"], tuple(head + R @ Vector((x, -0.135, -0.005))), (0.012, 0.012, 0.15), rot=(24, 0, 0))
+    b.box(M["dark"], tuple(head + R @ Vector((0, -0.138, -0.005))), (0.40, 0.012, 0.012), rot=(24, 0, 0))
+
+    lamp = b.finish(coll, bevel=0.006)
+    A.weight_normals(lamp)
+
+    g = A.Builder("WallLampGlass", [M["lamp"]])
+    g.box(M["lamp"], tuple(head + R @ Vector((0, -0.115, -0.005))), (0.35, 0.03, 0.12), rot=(24, 0, 0))
+    child(g, coll, lamp, bevel=0.004)
+
+    A.add_ucx(lamp, coll, [((0, -0.15, 0.02), (0.44, 0.32, 0.32), (0, 0, 0))])
+    return lamp
+
+
+def warning_beacon(M, coll):
+    """Caged red industrial warning beacon; backplate on Y=0, projects toward -Y (+Z Unity)."""
+    b = A.Builder("SM_WarningBeacon", [M["dark"], M["galv"], M["rust"]])
+    b.box(M["dark"], (0, -0.015, 0), (0.16, 0.03, 0.24))                     # wall/pillar mount plate
+    for z in (-0.08, 0.08):
+        for x in (-0.055, 0.055):
+            b.cylinder(M["galv"], (x, -0.033, z), 0.009, 0.014, segments=6, rot=(90, 0, 0))
+    b.box(M["dark"], (0, -0.12, -0.045), (0.055, 0.23, 0.045))               # horizontal arm
+    b.box(M["dark"], (0, -0.09, 0.035), (0.035, 0.17, 0.03), rot=(-36, 0, 0))  # diagonal brace
+    b.cylinder(M["dark"], (0, -0.22, 0.005), 0.082, 0.075, segments=14)      # beacon base collar
+    b.cylinder(M["galv"], (0, -0.22, 0.048), 0.090, 0.018, segments=14)      # collar flange
+    for ang in (0, 90, 180, 270):                                            # protective steel cage ribs
+        r = math.radians(ang + 45)
+        b.cylinder(M["dark"], (0.082 * math.cos(r), -0.22 + 0.082 * math.sin(r), 0.145), 0.008, 0.19, segments=6)
+    b.torus(M["dark"], (0, -0.22, 0.145), 0.084, 0.008, seg=16, ring=6)      # middle guard ring
+    b.cylinder(M["dark"], (0, -0.22, 0.242), 0.086, 0.022, segments=14)      # top weather cap
+
+    beacon = b.finish(coll, bevel=0.005)
+    A.weight_normals(beacon)
+
+    w = A.Builder("WarningLamp", [M["red"]])
+    w.cylinder(M["red"], (0, -0.22, 0.13), 0.062, 0.14, segments=14)
+    w.cylinder(M["red"], (0, -0.22, 0.21), 0.062, 0.028, segments=14, radius2=0.036)
+    child(w, coll, beacon)
+
+    A.add_ucx(beacon, coll, [((0, -0.15, 0.08), (0.20, 0.30, 0.36), (0, 0, 0))])
+    return beacon
+
+
 def export(ob):
     saved = ob.location.copy()
     ob.location = (0, 0, 0)
@@ -132,14 +215,15 @@ def export(ob):
 
 
 def main():
-    for name in ("SM_FloodlightTower", "SM_GeneratorBox"):
+    for name in ("SM_FloodlightTower", "SM_GeneratorBox", "SM_MetalBarrel", "SM_WallLamp", "SM_WarningBeacon"):
         old = bpy.data.objects.get(name)
         if old:
             for o in list(old.children) + [old]:
                 bpy.data.objects.remove(o, do_unlink=True)
     M = mats()
     coll = bpy.data.collections["COL_Kit"]
-    obs = [floodlight_tower(M, coll), generator_box(M, coll)]
+    obs = [floodlight_tower(M, coll), generator_box(M, coll),
+           metal_barrel(M, coll), wall_lamp(M, coll), warning_beacon(M, coll)]
     for ob in obs:
         export(ob)
         print("TRIS", ob.name, sum(len(p.vertices) - 2 for o in [ob] + [c for c in ob.children if not c.name.startswith("UCX_")]
@@ -148,7 +232,7 @@ def main():
     x = max((o.location.x + o.dimensions.x for o in coll.objects if o.parent is None and o not in obs), default=0) + 2
     for ob in obs:
         ob.location = (x, 60, 0)
-        x += ob.dimensions.x + 2
+        x += max(ob.dimensions.x, 1.0) + 2
     prev = os.environ.get("KIT_PREVIEW")
     if prev:
         for o in bpy.data.objects:
@@ -162,10 +246,16 @@ def main():
             sc = bpy.context.scene
             cam = bpy.data.objects.new("PREV_Cam", bpy.data.cameras.new("PREV_Cam"))
             sc.collection.objects.link(cam)
-            h = 8.2 if ob.name == "SM_FloodlightTower" else 1.6
-            d = 7.5 if ob.name == "SM_FloodlightTower" else 3.4
+            if ob.name == "SM_FloodlightTower":
+                h, d = 8.2, 7.5
+            elif ob.name == "SM_GeneratorBox":
+                h, d = 1.6, 3.4
+            elif ob.name == "SM_MetalBarrel":
+                h, d = 0.9, 1.8
+            else:
+                h, d = 0.3, 1.0
             cam.location = p + Vector((d * 0.55, -d, h * 0.6))
-            cam.rotation_euler = (p + Vector((0, 0, h * 0.5)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+            cam.rotation_euler = (p + Vector((0, 0, h * 0.35)) - cam.location).to_track_quat("-Z", "Y").to_euler()
             sc.camera = cam
             sc.render.engine = "BLENDER_EEVEE"
             sc.render.resolution_x, sc.render.resolution_y = 900, 1100 if h > 2 else 700

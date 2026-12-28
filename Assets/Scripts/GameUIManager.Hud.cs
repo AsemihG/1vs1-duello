@@ -90,46 +90,72 @@ namespace TacticalArena
 
         private void BuildTopBar(RectTransform hud)
         {
-            RectTransform bar = At(hud, "TopBar", TopCenter, 0, 0, 688, 76);
-            RectTransform p1 = At(bar, "P1", TopLeft, 0, 0, 300, 76);
-            Paint(p1, Blue);
-            nameP1 = ShrinkToFit(Body(At(p1, "Name", TopLeft, 20, 0, 180, 76), "", 23, TextAnchor.MiddleRight));
-            scoreP1 = Heading(At(p1, "Score", TopRight, 12, 0, 80, 76), "0", 54, TextAnchor.MiddleCenter);
-            RectTransform mid = At(bar, "Round", TopCenter, 0, 0, 88, 76);
-            Paint(mid, Ink);
-            Body(At(mid, "Label", TopCenter, 0, 8, 88, 22), "Raunt", 17, TextAnchor.MiddleCenter);
-            roundText = Heading(At(mid, "Number", TopCenter, 0, 28, 88, 42), "1", 28, TextAnchor.MiddleCenter);
-            RectTransform p2 = At(bar, "P2", TopRight, 0, 0, 300, 76);
-            Paint(p2, Red);
-            scoreP2 = Heading(At(p2, "Score", TopLeft, 12, 0, 80, 76), "0", 54, TextAnchor.MiddleCenter);
-            nameP2 = ShrinkToFit(Body(At(p2, "Name", TopRight, 20, 0, 180, 76), "", 23));
+            // DARKROOM 35mm: sleek smoked film-strip score header with hairline silver viewfinder border.
+            RectTransform bar = At(hud, "TopBar", TopCenter, 0, 14, 660, 56);
+            Paint(bar, new Color(Ink.r, Ink.g, Ink.b, 0.84f));
+            Frame(bar, Rule, 1.5f);
+
+            RectTransform p1 = At(bar, "P1", TopLeft, 0, 0, 286, 56);
+            Paint(Stretch(p1, "Accent", BottomLeft, BottomRight, 0, 0, 0, -2), FilmSilver);
+            nameP1 = ShrinkToFit(Body(At(p1, "Name", TopLeft, 18, 0, 180, 56), "", 21, TextAnchor.MiddleRight));
+            nameP1.color = FilmSilver;
+            scoreP1 = Heading(At(p1, "Score", TopRight, 10, 0, 74, 56), "0", 42, TextAnchor.MiddleCenter);
+            scoreP1.color = FilmSilver;
+
+            RectTransform mid = At(bar, "Round", TopCenter, 0, 0, 88, 56);
+            Paint(mid, new Color(0.06f, 0.06f, 0.07f, 0.94f));
+            Text lbl = Body(At(mid, "Label", TopCenter, 0, 4, 88, 18), "RAUNT", 13, TextAnchor.MiddleCenter);
+            lbl.color = FilmGrey;
+            roundText = Heading(At(mid, "Number", TopCenter, 0, 20, 88, 34), "1", 24, TextAnchor.MiddleCenter);
+            roundText.color = FilmSilver;
+
+            RectTransform p2 = At(bar, "P2", TopRight, 0, 0, 286, 56);
+            Paint(Stretch(p2, "Accent", BottomLeft, BottomRight, 0, 0, 0, -2), Red);
+            scoreP2 = Heading(At(p2, "Score", TopLeft, 10, 0, 74, 56), "0", 42, TextAnchor.MiddleCenter);
+            scoreP2.color = Red;
+            nameP2 = ShrinkToFit(Body(At(p2, "Name", TopRight, 18, 0, 180, 56), "", 21));
+            nameP2.color = FilmSilver;
         }
 
         private void BuildHealth(RectTransform hud)
         {
-            RectTransform box = At(hud, "Health", BottomLeft, 56, 46, 300, 160);
-            hpText = OnScene(Heading(At(box, "Value", BottomLeft, 0, 14, 300, 140), "100", 112));
-            RectTransform bar = At(box, "Bar", BottomLeft, 0, 0, 300, 8);
-            Paint(bar, new Color(0, 0, 0, 0.55f));
+            // Minimalist 35mm film-spec health frame
+            RectTransform box = At(hud, "Health", BottomLeft, 56, 44, 248, 108);
+            Paint(box, new Color(Ink.r, Ink.g, Ink.b, 0.78f));
+            Frame(box, Rule, 1.5f);
+            Paint(Stretch(box, "LeftTick", BottomLeft, TopLeft, 0, 0, -3, 0), FilmSilver);
+            hpText = Heading(At(box, "Value", BottomLeft, 18, 14, 212, 88), "100", 78);
+            hpText.color = FilmSilver;
+            RectTransform bar = At(box, "Bar", BottomLeft, 16, 10, 216, 5);
+            Paint(bar, new Color(1f, 1f, 1f, 0.14f));
             hpFill = Fill(bar, "Fill");
-            hpFillImage = Paint(hpFill, Color.white);
+            hpFillImage = Paint(hpFill, FilmSilver);
         }
 
         private void BuildWeapons(RectTransform hud)
         {
-            RectTransform box = At(hud, "Weapons", BottomRight, 56, 46, 420, 340);
+            // Minimalist 35mm SLR frame-counter ammo box + clean weapon strip
+            RectTransform box = At(hud, "Weapons", BottomRight, 56, 44, 420, 326);
             for (int i = 0; i < 3; i++)
             {
-                RectTransform row = weaponRows[i] = At(box, "Weapon" + i, BottomRight, 0, 0, 300, 50);
-                weaponImages[i] = OnScene(Icon(row, i, new Vector2(1, 0.5f), 44, 0, 84));
-                weaponKeys[i] = OnScene(Body(At(row, "Key", new Vector2(1, 0.5f), 0, 0, 34, 40), "", 20, TextAnchor.MiddleRight));
+                RectTransform row = weaponRows[i] = At(box, "Weapon" + i, BottomRight, 0, 0, 300, 48);
+                weaponImages[i] = OnScene(Icon(row, i, new Vector2(1, 0.5f), 44, 0, 82));
+                weaponKeys[i] = OnScene(Body(At(row, "Key", new Vector2(1, 0.5f), 0, 0, 34, 38), "", 19, TextAnchor.MiddleRight));
             }
-            ammoText = OnScene(Heading(At(box, "Ammo", BottomRight, 112, 4, 260, 140), "30", 112, TextAnchor.MiddleRight));
-            magText = OnScene(Heading(At(box, "Mag", BottomRight, 0, 12, 104, 70), "/ 30", 48, TextAnchor.MiddleRight));
-            ammoNote = OnScene(Body(At(box, "Note", BottomRight, 0, 26, 420, 40), "", 24, TextAnchor.MiddleRight));
-            RectTransform bar = At(box, "Reload", BottomRight, 0, 0, 300, 8);
-            Paint(bar, new Color(0, 0, 0, 0.55f));
-            Paint(reloadFill = Fill(bar, "Fill"), Color.white);
+            RectTransform ammoCard = At(box, "AmmoFrame", BottomRight, 0, 0, 260, 108);
+            Paint(ammoCard, new Color(Ink.r, Ink.g, Ink.b, 0.78f));
+            Frame(ammoCard, Rule, 1.5f);
+            Paint(Stretch(ammoCard, "RightTick", BottomRight, TopRight, -3, 0, 0, 0), Tungsten);
+
+            ammoText = Heading(At(ammoCard, "Ammo", BottomRight, 94, 12, 152, 88), "30", 78, TextAnchor.MiddleRight);
+            ammoText.color = FilmSilver;
+            magText = Heading(At(ammoCard, "Mag", BottomRight, 16, 18, 76, 54), "/ 30", 34, TextAnchor.MiddleRight);
+            magText.color = FilmGrey;
+            ammoNote = Body(At(ammoCard, "Note", BottomRight, 16, 30, 228, 38), "", 21, TextAnchor.MiddleRight);
+            ammoNote.color = FilmSilver;
+            RectTransform bar = At(ammoCard, "Reload", BottomRight, 16, 10, 228, 5);
+            Paint(bar, new Color(1f, 1f, 1f, 0.14f));
+            Paint(reloadFill = Fill(bar, "Fill"), Tungsten);
             reloadGroup = bar.gameObject;
         }
 

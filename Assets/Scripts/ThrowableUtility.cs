@@ -80,6 +80,8 @@ namespace TacticalArena
             for (int i = All.Count - 1; i >= 0; i--)
                 if (All[i] != null) Destroy(All[i].gameObject);
             All.Clear();
+            foreach (ThrowableUtility stray in FindObjectsByType<ThrowableUtility>(FindObjectsInactive.Include))
+                if (stray != null) Destroy(stray.gameObject);
         }
 
         /// <summary>A burning flare within <paramref name="radius"/> of this point.</summary>
@@ -88,6 +90,45 @@ namespace TacticalArena
             foreach (ThrowableUtility u in All)
                 if (u != null && u.Type == UtilityType.Flare && u.flareLight != null && u.flareLight.enabled &&
                     (u.transform.position - pos).sqrMagnitude < radius * radius) return true;
+            return false;
+        }
+
+        /// <summary>How strongly a burning flare dazzles someone looking toward it (used for NVG glare, 0..0.45).</summary>
+        public static float ComputeFlareGlare(Vector3 eye, Vector3 forward)
+        {
+            float maxGlare = 0f;
+            Vector3 fwd = forward.normalized;
+            for (int i = 0; i < All.Count; i++)
+            {
+                ThrowableUtility u = All[i];
+                if (u == null || u.Type != UtilityType.Flare || u.flareLight == null || !u.flareLight.enabled) continue;
+                Vector3 target = u.transform.position + Vector3.up * 0.14f;
+                Vector3 to = target - eye;
+                float dist = to.magnitude;
+                if (dist > 18f || dist < 0.15f) continue;
+                Vector3 dir = to / dist;
+                float dot = Vector3.Dot(fwd, dir);
+                if (dot < 0.45f) continue;
+                if (HasOpaqueBlocker(eye, dir, dist - 0.2f)) continue;
+                float k = Mathf.InverseLerp(18f, 2.5f, dist) * Mathf.InverseLerp(0.45f, 0.96f, dot);
+                maxGlare = Mathf.Max(maxGlare, k * 0.45f);
+            }
+            return maxGlare;
+        }
+
+        private static bool HasOpaqueBlocker(Vector3 origin, Vector3 dir, float distance)
+        {
+            if (distance <= 0.05f) return false;
+            RaycastHit[] hits = Physics.RaycastAll(origin, dir, distance, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider c = hits[i].collider;
+                if (c is CharacterController || c.gameObject.layer == HumanCharacter.CorpseLayer ||
+                    c.gameObject.layer == WeaponSystem.ViewmodelLayer) continue;
+                // Light passes through transparent car windows.
+                if (c.GetComponent<BreakableGlass>() != null) continue;
+                return true;
+            }
             return false;
         }
 
@@ -140,7 +181,18 @@ namespace TacticalArena
         private void OnDestroy()
         {
             All.Remove(this);
-            if (flareLight != null) ArenaLightingController.UnregisterExtraLight(flareLight);
+            if (flareLight != null)
+            {
+                ArenaLightingController.UnregisterExtraLight(flareLight);
+                Destroy(flareLight.gameObject);
+                flareLight = null;
+            }
+            if (flareLoop != null)
+            {
+                flareLoop.Stop();
+                if (flareLoop.gameObject != gameObject) Destroy(flareLoop.gameObject);
+                flareLoop = null;
+            }
         }
 
         private void OnCollisionEnter(Collision col)
@@ -188,41 +240,41 @@ namespace TacticalArena
                 return;
             }
 
-            // Burning magnesium never holds still.
+            // Burning magnesium never holds still — rich DARKROOM 35mm safelight crimson bleed (#E01E28).
             float fade = Mathf.Clamp01(left / 1.2f);
-            float flick = 0.78f + 0.22f * Mathf.PerlinNoise(Time.time * 11f, 0.3f) + UnityEngine.Random.Range(-0.06f, 0.06f);
-            flareLight.intensity = 7f * flick * fade;
-            flareLight.transform.position = transform.position + Vector3.up * 0.12f;
+            float flick = 0.80f + 0.20f * Mathf.PerlinNoise(Time.time * 11f, 0.3f) + UnityEngine.Random.Range(-0.06f, 0.06f);
+            flareLight.intensity = 16.5f * flick * fade;
+            flareLight.transform.position = transform.position + Vector3.up * 0.14f;
             if (flareLoop != null) flareLoop.volume = 0.42f * fade;
 
             smokeTimer -= Time.deltaTime;
             if (smokeTimer <= 0f)
             {
-                smokeTimer = 0.16f;
-                SpawnSmoke(transform.position + Vector3.up * 0.06f, new Color(0.62f, 0.34f, 0.32f, 0.32f * fade));
+                smokeTimer = 0.11f;
+                SpawnSmoke(transform.position + Vector3.up * 0.06f, new Color(0.92f, 0.20f, 0.24f, 0.38f * fade), 0.10f, 0.85f, 2.1f);
             }
         }
 
         private void Ignite()
         {
             GameObject lg = new GameObject("FlareLight");
-            lg.transform.position = transform.position + Vector3.up * 0.12f;
+            lg.transform.position = transform.position + Vector3.up * 0.14f;
             flareLight = lg.AddComponent<Light>();
             flareLight.type = LightType.Point;
-            flareLight.color = new Color(1f, 0.16f, 0.1f);
-            flareLight.range = 10.5f;
-            flareLight.intensity = 7f;
+            flareLight.color = new Color(0.94f, 0.08f, 0.12f); // Safelight Crimson #E01E28
+            flareLight.range = 14.5f;
+            flareLight.intensity = 16.5f;
             flareLight.shadows = LightShadows.Soft;
-            flareLight.shadowStrength = 0.75f;
+            flareLight.shadowStrength = 0.82f;
             ArenaLightingController.RegisterExtraLight(flareLight);
 
             GameObject glow = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Destroy(glow.GetComponent<Collider>());
             glow.name = "FlareGlow";
             glow.transform.SetParent(lg.transform, false);
-            glow.GetComponent<Renderer>().sharedMaterial = ArenaLightingController.CreateGlowMaterial(new Color(1f, 0.25f, 0.15f, 0.9f));
+            glow.GetComponent<Renderer>().sharedMaterial = ArenaLightingController.CreateGlowMaterial(new Color(0.98f, 0.18f, 0.22f, 0.96f));
             glow.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            glow.AddComponent<FaceCamera>().Init(0.7f, null);
+            glow.AddComponent<FaceCamera>().Init(0.92f, null);
 
             ProceduralAudio.Instance?.PlayFlareIgniteAt(transform.position);
             if (ProceduralAudio.Instance != null) flareLoop = ProceduralAudio.Instance.StartFlareLoop(transform);
@@ -254,27 +306,32 @@ namespace TacticalArena
 
         /// <summary>
         /// How hard a flashbang at <paramref name="bang"/> hits someone looking along <paramref name="forward"/>
-        /// from <paramref name="eye"/>: 0 = not at all, 1 = full whiteout. Walls block it completely.
+        /// from <paramref name="eye"/>: 0 = not at all (turned away or blocked by wall), 1 = full whiteout.
         /// </summary>
         public static float FlashExposure(Vector3 eye, Vector3 forward, Vector3 bang)
         {
             Vector3 to = bang - eye;
             float dist = to.magnitude;
             if (dist > 26f) return 0f;
-            if (dist > 0.4f)
-            {
-                RaycastHit[] hits = Physics.RaycastAll(eye, to / dist, dist - 0.25f, ~0, QueryTriggerInteraction.Ignore);
-                foreach (RaycastHit h in hits)
-                {
-                    Collider c = h.collider;
-                    if (c is CharacterController || c.gameObject.layer == HumanCharacter.CorpseLayer || c.gameObject.layer == WeaponSystem.ViewmodelLayer) continue;
-                    return 0f;
-                }
-            }
+            Vector3 dir = dist > 0.01f ? to / dist : forward.normalized;
+            if (dist > 0.35f && HasOpaqueBlocker(eye, dir, dist - 0.25f)) return 0f;
+
+            // Turning away (> ~81 deg off-axis or behind you) avoids blinding whiteout completely.
+            float dot = dist > 0.01f ? Vector3.Dot(forward.normalized, dir) : 1f;
+            if (dot <= 0.15f) return 0f;
+
             float distK = dist < 6f ? 1f : Mathf.InverseLerp(26f, 6f, dist);
-            float dot = dist > 0.01f ? Vector3.Dot(forward.normalized, to / dist) : 1f;
-            float angleK = dot > 0.5f ? 1f : (dot > -0.2f ? Mathf.Lerp(0.35f, 1f, (dot + 0.2f) / 0.7f) : 0.22f);
+            float angleK = dot >= 0.65f ? 1f : Mathf.Lerp(0.18f, 1f, (dot - 0.15f) / 0.50f);
             return Mathf.Clamp01(distK * angleK);
+        }
+
+        /// <summary>True when a flashbang has unblocked line of sight from <paramref name="eye"/> within <paramref name="maxDist"/>.</summary>
+        public static bool HasClearLineOfSight(Vector3 eye, Vector3 target, float maxDist)
+        {
+            Vector3 to = target - eye;
+            float dist = to.magnitude;
+            if (dist > maxDist) return false;
+            return dist <= 0.35f || !HasOpaqueBlocker(eye, to / dist, dist - 0.25f);
         }
 
         // ------------------------------------------------------------------ decoy
@@ -307,10 +364,20 @@ namespace TacticalArena
             else
             {
                 Vector3 step = p + new Vector3(Mathf.Sin(decoyStep * 1.3f), 0f, Mathf.Cos(decoyStep * 1.3f)) * 0.35f;
-                ProceduralAudio.Instance?.PlayFootstepAt(step, SurfaceType.Dirt);
+                ProceduralAudio.Instance?.PlayFootstepAt(step, DetectGroundSurface(p));
                 NoiseBus.Emit(step, 17f, NoiseKind.Decoy, false);
                 decoyTimer = UnityEngine.Random.Range(0.33f, 0.41f);
             }
+        }
+
+        private static SurfaceType DetectGroundSurface(Vector3 pos)
+        {
+            if (Physics.Raycast(pos + Vector3.up * 0.25f, Vector3.down, out RaycastHit hit, 0.85f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                SurfaceMaterial sm = hit.collider.GetComponent<SurfaceMaterial>() ?? hit.collider.GetComponentInParent<SurfaceMaterial>();
+                if (sm != null) return sm.Surface;
+            }
+            return SurfaceType.Dirt;
         }
 
         // ------------------------------------------------------------------ smoke

@@ -10,14 +10,19 @@ namespace TacticalArena
     /// </summary>
     public partial class GameUIManager
     {
-        private static readonly Color Blue = new Color32(0x1D, 0x47, 0x77, 255);
-        private static readonly Color Red = new Color32(0xB3, 0x2D, 0x22, 255);
-        private static readonly Color Ink = new Color32(0x11, 0x11, 0x11, 255);
-        private static readonly Color InkHover = new Color32(0x34, 0x34, 0x34, 255);
-        private static readonly Color PaperHover = new Color32(0xD3, 0xDE, 0xEA, 255);
-        private static readonly Color Danger = new Color32(0xFF, 0x5A, 0x4C, 255);
-        private static readonly Color Well = new Color(0f, 0f, 0f, 0.28f);
-        private static readonly Color Rule = new Color(1f, 1f, 1f, 0.19f);
+        // DARKROOM 35mm Palette: Silver Black, Film Grain Grey, Warm Tungsten, Safelight Crimson, Chemical NVG Green.
+        private static readonly Color Blue = new Color32(0x2B, 0x2D, 0x32, 255);
+        private static readonly Color Red = new Color32(0xE0, 0x1E, 0x28, 255);
+        private static readonly Color Ink = new Color32(0x0B, 0x0B, 0x0D, 255);
+        private static readonly Color InkHover = new Color32(0x26, 0x27, 0x2B, 255);
+        private static readonly Color PaperHover = new Color32(0xE2, 0xE0, 0xDC, 255);
+        private static readonly Color FilmSilver = new Color32(0xE6, 0xE4, 0xDF, 255);
+        private static readonly Color FilmGrey = new Color32(0x6E, 0x70, 0x75, 255);
+        private static readonly Color Tungsten = new Color32(0xFF, 0xE4, 0xB5, 255);
+        private static readonly Color ChemGreen = new Color32(0x52, 0xF2, 0x7A, 255);
+        private static readonly Color Danger = new Color32(0xE0, 0x1E, 0x28, 255);
+        private static readonly Color Well = new Color(0.04f, 0.04f, 0.05f, 0.72f);
+        private static readonly Color Rule = new Color(0.90f, 0.89f, 0.87f, 0.34f);
         private static readonly Color Clear = new Color(1f, 1f, 1f, 0f);
 
         private static readonly Vector2 TopLeft = new Vector2(0f, 1f), TopRight = new Vector2(1f, 1f), TopCenter = new Vector2(0.5f, 1f);
@@ -105,6 +110,15 @@ namespace TacticalArena
             img.color = color;
             img.raycastTarget = blocksMouse;
             return img;
+        }
+
+        /// <summary>Draws a crisp 4-edge hairline border inside the given RectTransform.</summary>
+        private static void Frame(RectTransform rt, Color color, float thickness = 1.5f)
+        {
+            Paint(Stretch(rt, "BorderT", TopLeft, TopRight, 0, -thickness, 0, 0), color);
+            Paint(Stretch(rt, "BorderB", BottomLeft, BottomRight, 0, 0, 0, -thickness), color);
+            Paint(Stretch(rt, "BorderL", BottomLeft, TopLeft, 0, 0, -thickness, 0), color);
+            Paint(Stretch(rt, "BorderR", BottomRight, TopRight, -thickness, 0, 0, 0), color);
         }
 
         private static RawImage Picture(RectTransform rt, Texture tex, Color color)

@@ -10,14 +10,17 @@ namespace TacticalArena
     /// </summary>
     public partial class GameUIManager
     {
-        private static readonly Color Blue = new Color32(0x1D, 0x47, 0x77, 255);
-        private static readonly Color Red = new Color32(0xB3, 0x2D, 0x22, 255);
-        private static readonly Color Ink = new Color32(0x11, 0x11, 0x11, 255);
-        private static readonly Color InkHover = new Color32(0x34, 0x34, 0x34, 255);
-        private static readonly Color PaperHover = new Color32(0xD3, 0xDE, 0xEA, 255);
-        private static readonly Color Danger = new Color32(0xFF, 0x5A, 0x4C, 255);
-        private static readonly Color Well = new Color(0f, 0f, 0f, 0.28f);
-        private static readonly Color Rule = new Color(1f, 1f, 1f, 0.19f);
+        // CARBON CHALK graphic-novel palette: obsidian ink, chalk white, vermilion red, sonar cyan.
+        private static readonly Color Blue = new Color32(0x14, 0x17, 0x1F, 255);
+        private static readonly Color Red = new Color32(0xFF, 0x24, 0x38, 255);
+        private static readonly Color Ink = new Color32(0x0D, 0x0E, 0x12, 255);
+        private static readonly Color Chalk = new Color32(0xF2, 0xEF, 0xE9, 255);
+        private static readonly Color SonarCyan = new Color32(0x7C, 0xE8, 0xFF, 255);
+        private static readonly Color InkHover = new Color32(0x2A, 0x2D, 0x36, 255);
+        private static readonly Color PaperHover = new Color32(0xDA, 0xD6, 0xCD, 255);
+        private static readonly Color Danger = new Color32(0xFF, 0x24, 0x38, 255);
+        private static readonly Color Well = new Color(0f, 0f, 0f, 0.36f);
+        private static readonly Color Rule = new Color(0.95f, 0.94f, 0.91f, 0.24f);
         private static readonly Color Clear = new Color(1f, 1f, 1f, 0f);
 
         private static readonly Vector2 TopLeft = new Vector2(0f, 1f), TopRight = new Vector2(1f, 1f), TopCenter = new Vector2(0.5f, 1f);
@@ -177,6 +180,15 @@ namespace TacticalArena
         }
 
         private static void Line(RectTransform row) => Paint(Stretch(row, "Line", TopLeft, TopRight, 0, -2, 0, 0), Rule);
+
+        /// <summary>CARBON CHALK 2px crisp chalk frame border around a dark ink HUD block.</summary>
+        private static void Frame(RectTransform box, Color col, float t = 2f)
+        {
+            Paint(Stretch(box, "BorderT", TopLeft, TopRight, 0, -t, 0, 0), col);
+            Paint(Stretch(box, "BorderB", BottomLeft, BottomRight, 0, 0, 0, -t), col);
+            Paint(Stretch(box, "BorderL", BottomLeft, TopLeft, 0, 0, -t, 0), col);
+            Paint(Stretch(box, "BorderR", BottomRight, TopRight, -t, 0, 0, 0), col);
+        }
 
         // --- Controls ---------------------------------------------------------------------------
 

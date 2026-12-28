@@ -43,6 +43,9 @@ namespace TacticalArena
         public readonly int[] UtilityCount = { 1, 1, 1 };
         private Light flashlightBeam;
         private float throwCooldown;
+        private float swayX, swayY, strafeTilt, landingDip;
+        private bool wasOwnerGrounded = true;
+        private float lastCamYaw, lastCamPitch;
 
         // Deterministic learnable AK-47 spray pattern: (pitchUpDeg, yawSideDeg)
         private static readonly Vector2[] AkPattern =
@@ -66,13 +69,13 @@ namespace TacticalArena
             new Vector2(6.50f,  0.45f)
         };
 
-        // First-person rest positions & CS2-style angles of the weapons, relative to the camera.
-        private static readonly Vector3 AkHip = new Vector3(0.165f, -0.168f, 0.34f);
-        private static readonly Vector3 AkBaseRot = new Vector3(0.5f, -2.5f, 0f);
-        private static readonly Vector3 DeagleHip = new Vector3(0.140f, -0.130f, 0.41f);
-        private static readonly Vector3 DeagleBaseRot = new Vector3(1.5f, -5.0f, 0.5f);
-        private static readonly Vector3 KarambitHip = new Vector3(0.24f, -0.20f, 0.40f);
-        private static readonly Vector3 KarambitBaseRot = new Vector3(-4f, -10f, 4f);
+        // First-person rest positions & tactical angles of the weapons, relative to the camera.
+        private static readonly Vector3 AkHip = new Vector3(0.178f, -0.174f, 0.385f);
+        private static readonly Vector3 AkBaseRot = new Vector3(0.2f, -2.0f, -1.0f);
+        private static readonly Vector3 DeagleHip = new Vector3(0.148f, -0.114f, 0.405f);
+        private static readonly Vector3 DeagleBaseRot = new Vector3(0.5f, -3.5f, 0.4f);
+        private static readonly Vector3 KarambitHip = new Vector3(0.205f, -0.172f, 0.375f);
+        private static readonly Vector3 KarambitBaseRot = new Vector3(-3f, -9f, 3.5f);
         // Knife and right hand inside the rig: back of the hand to the camera, ring left, blade right and up
         private static readonly Vector3 KarambitGripPos = new Vector3(-0.065f, 0.065f, 0f);
         private static readonly Vector3 KarambitGripRot = new Vector3(-18.8f, 68f, -163.8f);
@@ -258,14 +261,15 @@ namespace TacticalArena
             beamGo.transform.localRotation = Quaternion.identity;
             flashlightBeam = beamGo.AddComponent<Light>();
             flashlightBeam.type = LightType.Spot;
-            flashlightBeam.color = new Color(1f, 0.97f, 0.9f);
-            flashlightBeam.range = FlashlightRange;
-            flashlightBeam.spotAngle = FlashlightAngle;
-            flashlightBeam.innerSpotAngle = 16f;
-            flashlightBeam.intensity = 60f;
+            flashlightBeam.color = new Color(1f, 0.97f, 0.92f);
+            flashlightBeam.range = FlashlightRange + 4f;
+            flashlightBeam.spotAngle = FlashlightAngle + 2f;
+            flashlightBeam.innerSpotAngle = 18f;
+            flashlightBeam.intensity = 78f;
             flashlightBeam.shadows = LightShadows.Soft;
             flashlightBeam.shadowStrength = 0.9f;
             // Don't light our own gun: the front sight would glow white right in front of the eye.
+            // First-person uses the real shadow-casting SpotLight directly (no fake cone mesh clipping through crates).
             flashlightBeam.cullingMask = ~(1 << ViewmodelLayer);
             flashlightBeam.enabled = false;
         }
@@ -530,7 +534,22 @@ namespace TacticalArena
             InspectTimer = Mathf.Max(0f, InspectTimer - dt);
             if (viewmodelRoot != null && viewmodelRoot.gameObject.activeSelf != OwnerAlive)
                 viewmodelRoot.gameObject.SetActive(OwnerAlive);
-            if (flashlightBeam != null && flashlightBeam.enabled != FlashlightActive) flashlightBeam.enabled = FlashlightActive;
+            if (flashlightBeam != null && flashlightBeam.enabled != FlashlightActive)
+                flashlightBeam.enabled = FlashlightActive;
+            // Weapon-only tactile weight & mouse sway (camera stays 100% rock-steady per AGENTS.md!).
+            if (PlayerCamera != null)
+            {
+                float dYaw = Mathf.DeltaAngle(lastCamYaw, player.Yaw);
+                float dPitch = player.Pitch - lastCamPitch;
+                lastCamYaw = player.Yaw;
+                lastCamPitch = player.Pitch;
+                swayX = Mathf.Lerp(swayX, Mathf.Clamp(-dYaw * 0.0042f, -0.022f, 0.022f), dt * 11f);
+                swayY = Mathf.Lerp(swayY, Mathf.Clamp(dPitch * 0.0034f, -0.018f, 0.018f), dt * 11f);
+            }
+            strafeTilt = Mathf.Lerp(strafeTilt, -player.MoveRightInput * 2.4f, dt * 10f);
+            if (!wasOwnerGrounded && player.IsGrounded) landingDip = -0.032f;
+            wasOwnerGrounded = player.IsGrounded;
+            landingDip = Mathf.Lerp(landingDip, 0f, dt * 11f);
             barrelHeat = Mathf.Max(0f, barrelHeat - dt * 0.28f);
             if (ActiveWeapon == 0 && !IsReloading && !IsEquipping && barrelHeat > 0.42f && fireCooldown <= 0f && akRig != null && viewmodelRoot != null)
             {
@@ -899,8 +918,8 @@ namespace TacticalArena
             flashTimer = Mathf.Max(0f, flashTimer - dt);
             if (flashGroup != null) flashGroup.SetActive(flashTimer > 0f && ActiveWeapon != 2);
 
-            float bobX = Mathf.Cos(time * 8f) * 0.010f * speedRatio;
-            float bobY = Mathf.Abs(Mathf.Sin(time * 8f)) * 0.012f * speedRatio;
+            float bobX = Mathf.Cos(time * 8f) * 0.010f * speedRatio + swayX;
+            float bobY = Mathf.Abs(Mathf.Sin(time * 8f)) * 0.012f * speedRatio - swayY - landingDip + Mathf.Sin(time * 1.9f) * 0.0022f;
             float rp = IsReloading ? 1f - (reloadTimer / reloadDuration) : 0f;
             float ep = IsEquipping ? 1f - (equipTimer / Mathf.Max(0.01f, equipDuration)) : 1f;
 
@@ -946,7 +965,7 @@ namespace TacticalArena
                         if (akMag != null) akMag.localPosition = Vector3.zero;
                         if (akLeftHand != null) akLeftHand.localPosition = Vector3.zero;
                         akRig.transform.localPosition = AkHip + new Vector3(bobX, -bobY + recoilPos * 0.015f, -recoilPos * 0.075f);
-                        akRig.transform.localRotation = Quaternion.Euler(AkBaseRot + new Vector3(-recoilPos * 7.2f, 0f, recoilRoll * 0.70f));
+                        akRig.transform.localRotation = Quaternion.Euler(AkBaseRot + new Vector3(-recoilPos * 7.2f, 0f, recoilRoll * 0.70f + strafeTilt));
                     }
                 }
             }
@@ -982,7 +1001,7 @@ namespace TacticalArena
                         if (deagleMag != null) deagleMag.localPosition = Vector3.zero;
                         if (deagleLeftHand != null) deagleLeftHand.localPosition = Vector3.zero;
                         deagleRig.transform.localPosition = DeagleHip + new Vector3(bobX, -bobY + recoilPos * 0.035f, -recoilPos * 0.12f);
-                        deagleRig.transform.localRotation = Quaternion.Euler(DeagleBaseRot + new Vector3(-recoilPos * 25f, 0f, recoilRoll * 1.3f));
+                        deagleRig.transform.localRotation = Quaternion.Euler(DeagleBaseRot + new Vector3(-recoilPos * 25f, 0f, recoilRoll * 1.3f + strafeTilt));
                     }
                 }
             }

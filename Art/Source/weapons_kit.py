@@ -34,14 +34,16 @@ def mats():
                            bump_scale=160, grain=(1.6, 0.14, 1.6), wear=(0.42, 0.22, 0.10), wear_amount=0.5)
     M["bakelite"] = K.material("W_Bakelite", (0.22, 0.055, 0.02), 0.33, 0, (0.17, 0.040, 0.015), 70,
                                wear=(0.36, 0.14, 0.07), wear_amount=0.5)
-    M["polymer"] = K.material("W_Polymer", (0.022, 0.022, 0.024), 0.62, 0, (0.03, 0.03, 0.032), 300, bump=0.35,
-                              bump_scale=900)
-    M["dark"] = K.material("W_Dark", (0.006, 0.006, 0.007), 0.8)
-    M["chrome"] = K.material("W_Chrome", (0.60, 0.60, 0.61), 0.27, 1.0, (0.54, 0.54, 0.555), 200,
-                             wear=(0.8, 0.8, 0.8), wear_amount=0.6)
-    M["blade"] = K.material("W_Blade", (0.26, 0.27, 0.29), 0.33, 1.0, (0.21, 0.215, 0.23), 160,
-                            wear=(0.72, 0.73, 0.75), wear_amount=1.0)
-    M["gold"] = K.material("W_Gold", (0.75, 0.46, 0.13), 0.28, 1.0, (0.6, 0.33, 0.08), 70)
+    M["polymer"] = K.material("W_Polymer", (0.016, 0.017, 0.022), 0.62, 0, (0.026, 0.027, 0.032), 300, bump=0.35,
+                              bump_scale=900, wear=(0.55, 0.54, 0.52), wear_amount=0.65)
+    M["dark"] = K.material("W_Dark", (0.005, 0.005, 0.007), 0.85)
+    M["chrome"] = K.material("W_Chrome", (0.76, 0.75, 0.72), 0.27, 0.9, (0.64, 0.63, 0.60), 200,
+                             wear=(0.92, 0.91, 0.88), wear_amount=0.7)
+    # CARBON CHALK Karambit: obsidian carbon claw blade with razor chalk-white bevel & deep crimson ring/rivets
+    M["blade"] = K.material("W_Blade", (0.040, 0.042, 0.050), 0.28, 0.92, (0.024, 0.026, 0.032), 160,
+                            wear=(0.96, 0.95, 0.92), wear_amount=1.0, wear_radius=0.0018)
+    M["gold"] = K.material("W_Gold", (0.65, 0.025, 0.045), 0.34, 0.20, (0.45, 0.015, 0.030), 70,
+                           wear=(0.88, 0.12, 0.16), wear_amount=0.45)
     return M
 
 
@@ -81,31 +83,32 @@ def laminate(nt, co):
              node("ShaderNodeMath", fibre, 0.55, op="MULTIPLY"), op="ADD")
     r = N("ShaderNodeValToRGB")
     L(f, r.inputs[0])
-    r.color_ramp.elements[0].position, r.color_ramp.elements[0].color = 0.18, (0.050, 0.010, 0.004, 1)
-    r.color_ramp.elements[1].position, r.color_ramp.elements[1].color = 0.95, (0.230, 0.056, 0.016, 1)
+    r.color_ramp.elements[0].position, r.color_ramp.elements[0].color = 0.18, (0.140, 0.055, 0.014, 1)
+    r.color_ramp.elements[1].position, r.color_ramp.elements[1].color = 0.95, (0.740, 0.390, 0.095, 1)
     e = r.color_ramp.elements.new(0.55)
-    e.color = (0.125, 0.027, 0.009, 1)
+    e.color = (0.460, 0.220, 0.048, 1)
     m = N("ShaderNodeMix")
     m.data_type = "RGBA"
-    L(node("ShaderNodeMath", glue, 0.6, op="MULTIPLY"), m.inputs[0])
+    L(node("ShaderNodeMath", glue, 0.75, op="MULTIPLY"), m.inputs[0])
     L(r.outputs[0], m.inputs[6])
-    m.inputs[7].default_value = (0.034, 0.007, 0.003, 1)
+    m.inputs[7].default_value = (0.035, 0.018, 0.008, 1)
     return m.outputs[2]
 
 
 def akm_mats(M):
+    """CARBON CHALK AK-47: obsidian carbon steel, crisp chalk-white worn edges, kraft-ochre wood & vermilion marks."""
     k = K.material
-    M["gun"] = k("A_Gunmetal", (0.118, 0.122, 0.131), 0.43, 0.92, (0.082, 0.085, 0.093), 70, bump=0.10, bump_scale=1500,
-                 wear=(0.46, 0.46, 0.46), wear_amount=0.85, wear_radius=0.0011, rounded=0.0009, scratch=0.45)
-    M["gunmag"] = k("A_MagSteel", (0.100, 0.103, 0.110), 0.47, 0.92, (0.068, 0.070, 0.076), 26, bump=0.14, bump_scale=1300,
-                    wear=(0.44, 0.44, 0.44), wear_amount=0.95, wear_radius=0.0013, rounded=0.0009, scratch=0.65)
-    M["bright"] = k("A_BrightSteel", (0.44, 0.44, 0.45), 0.30, 1.0, (0.34, 0.34, 0.35), 110, bump=0.12, bump_scale=900,
-                    grain=(1, 0.06, 1), wear=(0.62, 0.62, 0.62), wear_amount=0.7, wear_radius=0.001, rounded=0.0007, scratch=0.4)
-    M["lam"] = k("A_Laminate", (0.2, 0.05, 0.015), 0.34, 0, None, 60, bump=0.14, bump_scale=420, grain=(1.6, 0.10, 1.6),
-                 wear=(0.40, 0.17, 0.07), wear_amount=0.55, wear_radius=0.0016, rounded=0.0012, color_fn=laminate)
-    M["bake"] = k("A_Bakelite", (0.185, 0.038, 0.013), 0.36, 0, (0.115, 0.022, 0.009), 46, bump=0.35, bump_scale=1100,
-                  wear=(0.34, 0.12, 0.055), wear_amount=0.5, wear_radius=0.0014, rounded=0.0010)
-    M["mark"] = k("A_Mark", (0.72, 0.105, 0.022), 0.6, 0, (0.60, 0.085, 0.020), 300)
+    M["gun"] = k("A_Gunmetal", (0.022, 0.024, 0.030), 0.44, 0.85, (0.015, 0.017, 0.022), 70, bump=0.10, bump_scale=1500,
+                 wear=(0.88, 0.86, 0.83), wear_amount=0.95, wear_radius=0.0014, rounded=0.0009, scratch=0.40)
+    M["gunmag"] = k("A_MagSteel", (0.016, 0.018, 0.024), 0.48, 0.85, (0.012, 0.013, 0.018), 26, bump=0.14, bump_scale=1300,
+                    wear=(0.82, 0.80, 0.77), wear_amount=0.95, wear_radius=0.0015, rounded=0.0009, scratch=0.55)
+    M["bright"] = k("A_BrightSteel", (0.78, 0.76, 0.73), 0.30, 0.92, (0.58, 0.57, 0.54), 110, bump=0.12, bump_scale=900,
+                    grain=(1, 0.06, 1), wear=(0.95, 0.94, 0.91), wear_amount=0.75, wear_radius=0.001, rounded=0.0007, scratch=0.35)
+    M["lam"] = k("A_Laminate", (0.55, 0.27, 0.06), 0.42, 0, None, 60, bump=0.14, bump_scale=420, grain=(1.6, 0.10, 1.6),
+                 wear=(0.86, 0.56, 0.22), wear_amount=0.60, wear_radius=0.0018, rounded=0.0012, color_fn=laminate)
+    M["bake"] = k("A_Bakelite", (0.032, 0.033, 0.038), 0.52, 0, (0.020, 0.021, 0.026), 46, bump=0.35, bump_scale=1100,
+                  wear=(0.56, 0.55, 0.52), wear_amount=0.65, wear_radius=0.0015, rounded=0.0010)
+    M["mark"] = k("A_Mark", (0.98, 0.06, 0.12), 0.5, 0, (0.85, 0.05, 0.10), 300)
     return M
 
 
@@ -460,19 +463,22 @@ def ak47(M):
 
 
 def deagle_mats(M):
+    """CARBON CHALK Deagle: two-tone obsidian frame, bone-chalk machined slide/barrel & vermilion sights."""
     k = K.material
-    M["dg"] = k("D_Gunmetal", (0.125, 0.128, 0.135), 0.38, 0.95, (0.092, 0.094, 0.100), 60, bump=0.10, bump_scale=1100, grain=(1, 0.06, 1),
-                wear=(0.50, 0.50, 0.50), wear_amount=0.85, wear_radius=0.0010, rounded=0.0008, scratch=0.45)
-    M["dgdark"] = k("D_DarkSteel", (0.060, 0.061, 0.065), 0.46, 0.92, (0.042, 0.043, 0.046), 70, bump=0.12, bump_scale=1300,
-                    wear=(0.42, 0.42, 0.42), wear_amount=0.8, wear_radius=0.0009, rounded=0.0006, scratch=0.35)
-    M["dgbright"] = k("D_BareSteel", (0.275, 0.275, 0.282), 0.33, 1.0, (0.235, 0.235, 0.242), 60, bump=0.05, bump_scale=1400,
-                      wear=(0.60, 0.60, 0.60), wear_amount=0.6, wear_radius=0.001, rounded=0.0006, scratch=0.4)
-    M["dgrub"] = k("D_Rubber", (0.034, 0.035, 0.037), 0.74, 0, (0.026, 0.027, 0.028), 60, bump=0.35, bump_scale=1400,
-                   wear=(0.085, 0.085, 0.085), wear_amount=0.5, wear_radius=0.0016, rounded=0.0010)
-    M["dgstip"] = k("D_Stipple", (0.030, 0.031, 0.033), 0.82, 0, (0.046, 0.047, 0.049), 620, bump=1.0, bump_scale=620,
-                    wear=(0.090, 0.090, 0.090), wear_amount=0.5, wear_radius=0.0014, rounded=0.0008)
-    M["dgsight"] = k("D_Sight", (0.016, 0.016, 0.017), 0.80, 0.3, None, 200, bump=0.1, bump_scale=1500,
-                     wear=(0.20, 0.20, 0.20), wear_amount=0.4, wear_radius=0.0006, rounded=0.0005)
+    M["dg"] = k("D_Gunmetal", (0.022, 0.024, 0.030), 0.40, 0.90, (0.015, 0.016, 0.022), 60, bump=0.10, bump_scale=1100, grain=(1, 0.06, 1),
+                wear=(0.88, 0.87, 0.84), wear_amount=0.95, wear_radius=0.0013, rounded=0.0008, scratch=0.40)
+    M["dgslide"] = k("D_ChalkSlide", (0.74, 0.72, 0.69), 0.36, 0.85, (0.56, 0.55, 0.52), 70, bump=0.08, bump_scale=1200, grain=(1, 0.06, 1),
+                     wear=(0.94, 0.93, 0.90), wear_amount=0.75, wear_radius=0.0011, rounded=0.0008, scratch=0.35)
+    M["dgdark"] = k("D_DarkSteel", (0.012, 0.013, 0.017), 0.50, 0.85, (0.008, 0.009, 0.012), 70, bump=0.12, bump_scale=1300,
+                    wear=(0.55, 0.54, 0.52), wear_amount=0.80, wear_radius=0.0009, rounded=0.0006, scratch=0.35)
+    M["dgbright"] = k("D_BareSteel", (0.82, 0.81, 0.78), 0.28, 0.95, (0.66, 0.65, 0.62), 60, bump=0.05, bump_scale=1400,
+                      wear=(0.95, 0.94, 0.91), wear_amount=0.65, wear_radius=0.001, rounded=0.0006, scratch=0.35)
+    M["dgrub"] = k("D_Rubber", (0.014, 0.015, 0.018), 0.78, 0, (0.010, 0.011, 0.014), 60, bump=0.35, bump_scale=1400,
+                   wear=(0.24, 0.24, 0.25), wear_amount=0.5, wear_radius=0.0016, rounded=0.0010)
+    M["dgstip"] = k("D_Stipple", (0.012, 0.013, 0.016), 0.86, 0, (0.022, 0.023, 0.026), 620, bump=1.0, bump_scale=620,
+                    wear=(0.22, 0.22, 0.23), wear_amount=0.5, wear_radius=0.0014, rounded=0.0008)
+    M["dgsight"] = k("D_Sight", (0.014, 0.015, 0.019), 0.65, 0.3, None, 200, bump=0.1, bump_scale=1500,
+                     wear=(0.65, 0.64, 0.62), wear_amount=0.55, wear_radius=0.0007, rounded=0.0005)
     return M
 
 
@@ -480,7 +486,7 @@ def deagle(M):
     """Heavy .50 pistol: fixed triangular barrel, short slide. Grip size is what hands.py solved the fingers on: keep it."""
     R = K.ring
     deagle_mats(M)
-    G, D, B = M["dg"], M["dgdark"], M["dgbright"]
+    G, S, D, B = M["dg"], M["dgslide"], M["dgdark"], M["dgbright"]
     cy = 0.0300                                             # bore axis
 
     def sec(half):
@@ -491,7 +497,7 @@ def deagle(M):
     # --- fixed barrel: flat rib, bevelled flanks, two scope slots, recessed bore
     bar = sec([(0.0150, 0.0000), (0.0170, 0.0026), (0.0172, 0.0285), (0.0164, 0.0315), (0.0080, 0.0520), (0.0070, 0.0545), (0.0062, 0.0572)])
     b = K.Part()
-    b.loft(G, [bar(0.0550, 0.94), bar(0.0565), bar(0.1745), bar(0.1760, 0.985), bar(0.1770, 0.95)])
+    b.loft(S, [bar(0.0550, 0.94), bar(0.0565), bar(0.1745), bar(0.1760, 0.985), bar(0.1770, 0.95)])
     barrel = b.to_object("barrel", smooth=24)
     cuts = []
     for z in (0.0820, 0.1180):
@@ -597,7 +603,7 @@ def deagle(M):
     # --- short slide: angled serrations, arms reaching along the chamber
     sl = sec([(0.0155, 0.0000), (0.0174, 0.0024), (0.0177, 0.0290), (0.0168, 0.0320), (0.0102, 0.0500), (0.0086, 0.0550), (0.0070, 0.0566)])
     s = K.Part()
-    s.loft(G, [sl(-0.0835, 0.93), sl(-0.0825, 0.975), sl(-0.0808), sl(-0.0125), sl(-0.0112, 0.975)])
+    s.loft(S, [sl(-0.0835, 0.93), sl(-0.0825, 0.975), sl(-0.0808), sl(-0.0125), sl(-0.0112, 0.975)])
     block = s.to_object("block", smooth=24)
     cuts = []
     for sd in (-1, 1):
@@ -611,7 +617,7 @@ def deagle(M):
     sparts = [carve(block, *cuts)]
     s = K.Part()
     for sd in (-1, 1):
-        s.side(G, [(-0.0140, 0.0004), (-0.0140, 0.0240), (-0.0070, 0.0190), (0.0440, 0.0165), (0.0530, 0.0100), (0.0530, 0.0004)], 0.0019, x=sd * 0.0157, bevel=0.0008, seg=2)
+        s.side(S, [(-0.0140, 0.0004), (-0.0140, 0.0240), (-0.0070, 0.0190), (0.0440, 0.0165), (0.0530, 0.0100), (0.0530, 0.0004)], 0.0019, x=sd * 0.0157, bevel=0.0008, seg=2)
         # thumb safety: hub, lever, serrated pad
         s.tube(D, [(sd * 0.0170, 0.0120, -0.0705), (sd * 0.0196, 0.0120, -0.0705), (sd * 0.0203, 0.0120, -0.0705)], [0.0056, 0.0056, 0.0046], 22)
         s.side(D, [(-0.0735, 0.0150), (-0.0660, 0.0160), (-0.0520, 0.0125), (-0.0490, 0.0090), (-0.0520, 0.0062), (-0.0680, 0.0078), (-0.0740, 0.0090)], 0.0013, x=sd * 0.0193, bevel=0.0005, seg=1)
